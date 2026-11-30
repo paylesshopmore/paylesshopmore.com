@@ -45,7 +45,7 @@ from invoicing.models import (
     InvoiceLine,
     InvoiceNumberSequence,
 )
-from invoicing.pdf import document_from_values, render_document
+from invoicing.pdf import document_from_values, invoice_number, render_document
 from invoicing.serializers import (
     InvoiceEditorReadSerializer,
     InvoiceEditorSerializer,
@@ -101,6 +101,28 @@ def _save_lines(invoice, lines):
         InvoiceLine(invoice=invoice, position=position, kind=kind, description=description, amount=amount)
         for position, (kind, description, amount) in enumerate(lines)
     )
+
+
+def deletion_record(invoice):
+    """What InvoiceHistory keeps of a deleted invoice, as plain JSON.
+
+    The full snapshot for one written in the editor, and for every invoice the
+    facts needed to find it again: whose it was, whether and when it was sent,
+    the amount, and where its PDF still is.
+    """
+    amount = invoice.amount_due
+    return {
+        **(snapshot(invoice) if invoice.composed else {}),
+        "deleted_invoice": {
+            "number": invoice_number(invoice),
+            "status": invoice.status,
+            "sent_at": invoice.sent_at.isoformat() if invoice.sent_at else None,
+            "customer_id": invoice.package.user_id,
+            "tracking_number": invoice.package.tracking_number,
+            "amount_eur": None if amount is None else str(amount),
+            "pdf": invoice.pdf.name,
+        },
+    }
 
 
 class InvoiceEditorMixin:
@@ -367,30 +389,32 @@ class InvoiceEditorMixin:
         return Response(self._invoice_payload(invoice), status=http_status.HTTP_201_CREATED)
 
     def destroy(self, request, pk=None):
-        """Delete an invoice that has not been sent. Admins only.
+        """Delete a wrong invoice, whether or not it was sent. Admins only.
 
-        A sent invoice is in the customer's hands and in the books; it is
-        corrected with a new (credit) invoice, never deleted. A deletion is
-        written to InvoiceHistory with the invoice's number, so the gap it
-        leaves in the numbering can be explained to an accountant.
+        It leaves the dashboard and the customer's profile, and the shipment can
+        be given a new invoice. The e-mail the customer already received cannot
+        be taken back.
+
+        Invoices have to be kept (seven years, see the privacy page), so what
+        was deleted stays on record: InvoiceHistory (read-only in the Django
+        admin) keeps the number, who deleted it, when and the details
+        (deletion_record), and the PDF file is left in storage.
         """
         if not request.user.is_admin:
             raise PermissionDenied("Only an admin can delete an invoice.")
 
-        invoice = self.get_object()
-        if invoice.status in (Invoice.Status.APPROVED, Invoice.Status.SENT):
-            raise InvoiceLocked(
-                "An approved or sent invoice cannot be deleted. Correct it with a "
-                "credit invoice instead."
-            )
+        pk = self.get_object().pk
 
         with transaction.atomic():
+            # Locked, so the record is of the invoice as it is deleted, not as
+            # it was before somebody else approved or sent it.
+            invoice = Invoice.objects.select_for_update().get(pk=pk)
             InvoiceHistory.objects.create(
                 invoice=invoice,
-                reference=invoice.reference or "",
+                reference=invoice_number(invoice),
                 action=InvoiceHistory.Action.DELETED,
                 actor=request.user,
-                snapshot=snapshot(invoice) if invoice.composed else {},
+                snapshot=deletion_record(invoice),
             )
             invoice.delete()
 

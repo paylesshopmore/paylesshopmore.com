@@ -52,6 +52,8 @@ import styles from './AttachmentList.module.css';
  * @param {string} [props.language] for the euro amounts
  * @param {(product: object, order: object) => import('react').ReactNode} [props.renderProductExtra]
  *   anything to show under a product - the office's price check
+ * @param {boolean} [props.tourTargets]  adds the data-tour attributes the
+ *   customer's booking tour points at: the list, and the FIRST store's files
  */
 export default function OrderList({
   orders,
@@ -66,11 +68,25 @@ export default function OrderList({
   productLabels,
   language,
   renderProductExtra,
+  tourTargets = false,
 }) {
   if (!orders?.length) return null;
 
+  // Which of the first store's files the tour highlights: the documents added
+  // to it, else the screenshot sent with the booking, else a product's. A
+  // store without files has none of these.
+  const [firstOrder] = orders;
+  let filesAt = null;
+  if (tourTargets) {
+    if (firstOrder.documents?.length > 0) filesAt = 'documents';
+    else if (firstOrder.screenshot) filesAt = 'screenshot';
+    else if (firstOrder.products?.some((product) => product.screenshot)) filesAt = 'products';
+  }
+  const filesMark = (order, place) =>
+    order === firstOrder && filesAt === place ? 'booking-files' : undefined;
+
   return (
-    <ol className={styles.orders}>
+    <ol className={styles.orders} data-tour={tourTargets ? 'booking-orders' : undefined}>
       {orders.map((order) => (
         <li key={order.id} className={styles.order}>
           <div className={styles.orderTop}>
@@ -81,7 +97,7 @@ export default function OrderList({
               <ReceivedBadge receivedAt={order.received_at} />
             </span>
             {order.screenshot && (
-              <span className={styles.orderShot}>
+              <span className={styles.orderShot} data-tour={filesMark(order, 'screenshot')}>
                 <AttachmentList attachments={[order.screenshot]} openLabel={openLabel} />
               </span>
             )}
@@ -94,10 +110,11 @@ export default function OrderList({
             language={language}
             openLabel={openLabel}
             renderExtra={renderProductExtra}
+            tourTarget={filesMark(order, 'products')}
           />
 
           {(order.documents?.length > 0 || order.tracking_code || (orderNumberLabel && order.order_number)) && (
-            <ul className={styles.docs}>
+            <ul className={styles.docs} data-tour={filesMark(order, 'documents')}>
               {/* The webshop's own order number, typed by the customer. */}
               {orderNumberLabel && order.order_number && (
                 <li className={styles.doc}>

@@ -37,16 +37,22 @@ export default defineConfig({
       // Forwards /api to Django in development. Going through the proxy means
       // the browser sees one origin, so the session and CSRF cookies are
       // first-party — no CORS preflight, no SameSite surprises.
+      //
+      // changeOrigin stays false so Django receives the address the browser is
+      // really on (Host: localhost:<port>). Django then sees that a saved form
+      // comes from its own site, on whatever port Vite picked. With true, a
+      // signed-in user's every save was refused (403, "Origin checking
+      // failed") as soon as port 5173 was taken and Vite moved to 5174.
       '/api': {
         target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
+        changeOrigin: false,
       },
       // Django's own admin (the sidebar's "Django admin" link) and the
       // stylesheets and scripts it loads from /static/. .do/app.yaml sends the
       // same two paths to Django in production.
       '/admin': {
         target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
+        changeOrigin: false,
       },
       '/static': {
         target: 'http://127.0.0.1:8000',

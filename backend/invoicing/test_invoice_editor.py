@@ -11,7 +11,7 @@ What is covered, by class:
 * PackageTests      - multiple measured packages, and missing shipment data.
 * NumberingTests    - gapless numbers, configurable format.
 * EditTests         - correcting an invoice keeps its number; locked once sent.
-* DeleteTests       - admins only, unsent only, recorded in the history.
+* DeleteTests       - admins only, sent ones too, kept on record.
 * PreviewTests      - the PDF contains what the preview showed.
 * DefaultsTests     - what the form starts with, and finding shipments.
 * ConfigTests       - everyone reads the settings, only admins change them.
@@ -456,16 +456,71 @@ class DeleteTests(EditorTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_a_sent_invoice_cannot_be_deleted(self):
+    def send_one(self):
         with self.captureOnCommitCallbacks(execute=True):
             self.compose(status="sent")
+        invoice = Invoice.objects.get()
+        self.assertEqual(invoice.status, Invoice.Status.SENT)
+        return invoice
+
+    def delete(self, invoice, user=None):
+        self.client.force_authenticate(user or self.admin)
+        return self.client.delete(reverse("staff-invoice-detail", args=[invoice.pk]))
+
+    def test_an_admin_can_delete_a_sent_invoice(self):
+        invoice = self.send_one()
+        owner = invoice.package.user
+
+        response = self.delete(invoice)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Invoice.objects.exists())
+        # Gone from the customer's profile.
+        self.client.force_authenticate(owner)
+        self.assertEqual(self.client.get(reverse("invoice-list")).data["results"], [])
+
+    def test_a_deleted_sent_invoice_stays_on_record_with_its_pdf(self):
+        invoice = self.send_one()
+        pdf, storage = invoice.pdf.name, invoice.pdf.storage
+
+        self.delete(invoice)
+
+        deleted = InvoiceHistory.objects.get(action="deleted")
+        record = deleted.snapshot["deleted_invoice"]
+        self.assertEqual(deleted.reference, "PLSM20260001")
+        self.assertEqual(deleted.actor, self.admin)
+        self.assertEqual(record["status"], "sent")
+        self.assertIsNotNone(record["sent_at"])
+        self.assertEqual(record["pdf"], pdf)
+        self.assertTrue(storage.exists(pdf))
+
+    def test_the_shipment_can_then_get_a_new_invoice(self):
+        self.delete(self.send_one())
+
+        response = self.compose()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        # A new number: the deleted one is not handed out again.
+        self.assertEqual(Invoice.objects.get().reference, "PLSM20260002")
+
+    def test_an_office_worker_cannot_delete_a_sent_invoice(self):
+        invoice = self.send_one()
+
+        self.client.force_authenticate(self.staff)
+        listed = self.client.get(reverse("staff-invoice-list"), {"status": "all"})
+        response = self.delete(invoice, user=self.staff)
+
+        self.assertFalse(listed.data["results"][0]["can_delete"])
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Invoice.objects.exists())
+
+    def test_the_list_says_an_admin_may_delete(self):
+        self.send_one()
         self.client.force_authenticate(self.admin)
 
-        response = self.client.delete(
-            reverse("staff-invoice-detail", args=[Invoice.objects.get().pk])
-        )
+        listed = self.client.get(reverse("staff-invoice-list"), {"status": "all"})
 
-        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(listed.data["results"][0]["can_delete"])
 
 
 class PreviewTests(EditorTestCase):

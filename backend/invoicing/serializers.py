@@ -61,6 +61,8 @@ class StaffInvoiceSerializer(serializers.ModelSerializer):
     print_url = serializers.SerializerMethodField()
     customer = serializers.SerializerMethodField()
     reviewed_by_name = serializers.SerializerMethodField()
+    # Whether the person asking may delete it (admins). The server checks again.
+    can_delete = serializers.SerializerMethodField()
 
     # The human-facing reference, the same string the customer sees on their
     # own copy and the same one the PDF is named after. Sent rather than
@@ -156,8 +158,13 @@ class StaffInvoiceSerializer(serializers.ModelSerializer):
             "composed",
             "lines",
             "shipment_number",
+            "can_delete",
         ]
         read_only_fields = fields
+
+    def get_can_delete(self, obj):
+        request = self.context.get("request")
+        return bool(request and getattr(request.user, "is_admin", False))
 
     def get_lines(self, obj):
         """The charges on a composed invoice, in order. Empty on any other."""
@@ -601,8 +608,8 @@ class CustomerInvoiceSerializer(serializers.ModelSerializer):
 
     There is no pdf_url either. The stored path must not reach the browser: it
     would be a MEDIA_URL link to somebody's name, address and shipment value,
-    guarded by nothing but the filename. `download_url` points at the view that
-    checks the session instead.
+    guarded by nothing but the filename. `view_url` and `download_url` point at
+    the view that checks the session instead.
     """
 
     number = serializers.SerializerMethodField()
@@ -616,6 +623,12 @@ class CustomerInvoiceSerializer(serializers.ModelSerializer):
         decimal_places=2,
         read_only=True,
     )
+    # "paid", "unpaid" or "cancelled" - see Invoice.payment_status. The page
+    # words it in the customer's language.
+    payment_status = serializers.CharField(read_only=True)
+    # The same document twice: view_url opens it in the browser, download_url
+    # saves it as a file.
+    view_url = serializers.SerializerMethodField()
     download_url = serializers.SerializerMethodField()
     # The name the file downloads under and how big it is, so the list can say
     # "PDF, 84 KB" before somebody commits to fetching it on a phone. Nothing
@@ -638,6 +651,8 @@ class CustomerInvoiceSerializer(serializers.ModelSerializer):
             "dated_on",
             "sent_at",
             "created_at",
+            "payment_status",
+            "view_url",
             "download_url",
             "filename",
             "size_bytes",
@@ -663,6 +678,10 @@ class CustomerInvoiceSerializer(serializers.ModelSerializer):
         ever does.
         """
         return reverse("invoice-pdf", kwargs={"pk": obj.pk})
+
+    def get_view_url(self, obj):
+        """The same route, asked to show the PDF instead of saving it."""
+        return f"{self.get_download_url(obj)}?view=1"
 
 
 class InvoiceDocumentSerializer(serializers.Serializer):

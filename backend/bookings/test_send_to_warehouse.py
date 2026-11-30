@@ -13,13 +13,14 @@ warehouse_measurements.
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from accounts.models import Package
 from config.testing import ThrottleFreeAPITestCase
 from warehouse.models import IntakeSheet, Measurement, PackageMeasurement
 
-from .models import Booking
+from .models import Booking, ShippingNumberSequence
 from .tests import URL, payload
 
 User = get_user_model()
@@ -224,6 +225,73 @@ class IntakeAndNumberingTests(SendToWarehouseTests):
         old = self.book()
         Booking.objects.filter(pk=old.pk).update(shipping_number="PLSM-00041")
         self.assertEqual(self.send(self.book()).json()["shipping_number"], "PLSM-00042")
+
+    # ---- numbers too long to be part of the series ----------------------------
+
+    HUGE = "PLSM-748383922938928329"
+
+    def test_a_huge_number_is_not_counted_from(self):
+        old, older = self.book(), self.book()
+        Booking.objects.filter(pk=old.pk).update(shipping_number=self.HUGE)
+        Booking.objects.filter(pk=older.pk).update(shipping_number="PLSM-22222")
+
+        self.assertEqual(self.send(self.book()).json()["shipping_number"], "PLSM-22223")
+
+    def test_a_counter_already_pushed_too_far_corrects_itself(self):
+        old = self.book()
+        Booking.objects.filter(pk=old.pk).update(shipping_number="PLSM-00041")
+        ShippingNumberSequence.objects.update_or_create(
+            pk=1, defaults={"last_number": 748383922938928336}
+        )
+
+        self.assertEqual(self.send(self.book()).json()["shipping_number"], "PLSM-00042")
+        self.assertEqual(ShippingNumberSequence.objects.get().last_number, 42)
+
+    def test_seven_digits_cannot_be_typed(self):
+        booking = self.book()
+
+        for typed in (self.HUGE, "plsm-4373829", "PLSM-1000000"):
+            response = self.patch(booking, shipping_number=typed)
+            self.assertEqual(response.status_code, 400, typed)
+            self.assertIn("at most 6 digits", response.json()["shipping_number"][0])
+        booking.refresh_from_db()
+        self.assertEqual(booking.shipping_number, "")
+        self.assertIsNone(booking.package)
+
+    def test_six_digits_leading_zeros_and_other_references_can_be_typed(self):
+        for typed in ("PLSM-999999", "PLSM-0000011", "CI-748383922938928329"):
+            self.assertEqual(self.patch(self.book(), shipping_number=typed).status_code, 200, typed)
+
+    def test_a_long_number_already_on_a_record_can_still_be_saved(self):
+        booking = self.book()
+        Booking.objects.filter(pk=booking.pk).update(shipping_number=self.HUGE)
+
+        response = self.patch(booking, shipping_number=self.HUGE, weight_kg="12.00")
+
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_a_manager_cannot_type_one_on_a_new_intake_sheet(self):
+        admin = User.objects.create_user(
+            username="baas@example.com", email="baas@example.com",
+            password="a-long-enough-password", role=User.Role.ADMIN,
+        )
+        self.client.force_authenticate(admin)
+
+        response = self.client.post("/api/staff/intake/", {"reference": self.HUGE}, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("reference", response.json())
+        self.assertFalse(IntakeSheet.objects.exists())
+
+    def test_the_django_admin_checks_it_too(self):
+        for record in (
+            Booking(shipping_number=self.HUGE),
+            Package(tracking_number=self.HUGE),
+            IntakeSheet(reference=self.HUGE),
+        ):
+            with self.assertRaises(ValidationError) as caught:
+                record.clean()
+            self.assertIn("at most 6 digits", str(caught.exception))
 
     def test_a_number_typed_by_hand_is_kept(self):
         booking = self.book()

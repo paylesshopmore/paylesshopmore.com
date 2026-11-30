@@ -1,0 +1,167 @@
+/* src/pages/Dashboard/offer/ValidityCalendar.module.css
+ *
+ * Two parts side by side: the dates on a navy panel, the calendar beside it.
+ * Under each other on a narrow screen.
+ */
+
+.calendar {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+/* ---- the dates ----------------------------------------------------------- */
+
+.summary {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 1.5rem;
+  background: linear-gradient(145deg, #0b2545, #13406f);
+  color: #ffffff;
+}
+
+.heading {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.count {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  background: #facc15;
+  color: #0b2545;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.edges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.edge {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.edgeLabel,
+.edgeMonth {
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  text-transform: capitalize;
+}
+
+.edgeDay {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.edge[data-kind='last'] .edgeDay {
+  color: #facc15;
+}
+
+.arrow {
+  color: #94a3b8;
+  font-size: 1.4rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- the calendar -------------------------------------------------------- */
+
+.grid {
+  flex: 2 1 18rem;
+  align-self: center;
+  margin: 1rem;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  table-layout: fixed;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.grid th {
+  padding-bottom: 0.25rem;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.grid td {
+  height: 2.5rem;
+  padding: 0;
+  color: #cbd5e1;
+}
+
+.day {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  line-height: 1.1;
+}
+
+.day small {
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* The days the price is valid: one soft band from the first to the last. */
+.grid td[data-place] {
+  background: #fef9c3;
+  color: #0b2545;
+  font-weight: 600;
+}
+
+/* The band is rounded where it starts and ends, and at the edge of a week. */
+.grid td[data-place='first'],
+.grid td[data-place]:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.grid td[data-place='last'],
+.grid td[data-place]:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.grid td[data-place='first'] .day {
+  background: #facc15;
+  font-weight: 800;
+}
+
+.grid td[data-place='last'] .day {
+  background: #0b2545;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.grid td[data-today] .day {
+  box-shadow: 0 0 0 2px #1d4ed8;
+}

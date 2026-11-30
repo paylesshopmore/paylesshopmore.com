@@ -29,6 +29,8 @@ urlpatterns = [
     path('api/', include('bookings.urls')),
     path('api/', include('notifications.urls')),
     path('api/', include('invoicing.urls')),
+    # A customer's own offers ("My offers" on the profile page).
+    path('api/', include('offers.urls')),
     # The shops the services page lists. Read-only and public; the office
     # edits them through /api/staff/shops/ below.
     path('api/', include('shops.urls')),

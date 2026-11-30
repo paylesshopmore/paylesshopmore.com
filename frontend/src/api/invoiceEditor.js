@@ -83,7 +83,7 @@ export function updateInvoice(id, body) {
   return request(`/staff/invoices/${id}/edit/`, { method: 'PUT', body });
 }
 
-/** Delete an unsent invoice. Admins only. */
+/** Delete an invoice, sent or not. Admins only; the server keeps a record. */
 export function deleteInvoice(id) {
   return request(`/staff/invoices/${id}/`, { method: 'DELETE' });
 }

@@ -21,6 +21,7 @@ import {
   sendInvoice,
   uploadInvoiceDocument,
 } from '../../api/staff';
+import { deleteInvoice } from '../../api/invoiceEditor';
 import { useCollection } from './useCollection';
 import { formatDate, formatDateTime, formatMoney } from './format';
 import AddInvoice from './AddInvoice';
@@ -226,6 +227,29 @@ export default function Invoices() {
       setDone(success);
     } catch (failure) {
       setError(fault(failure));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /** Delete a wrong invoice, after asking "are you sure?". */
+  async function remove(invoice) {
+    // A sent one needs a clearer warning: the customer has seen it.
+    const question = invoice.status === 'sent' ? 'confirmDeleteSent' : 'confirmDelete';
+    const values = { number: invoice.number, customer: invoice.customer };
+    if (!window.confirm(d(question, values))) return;
+
+    setBusyId(invoice.id);
+    setError('');
+    setDone('');
+    try {
+      await deleteInvoice(invoice.id);
+      list.removeRow(invoice.id);
+      setRejectingId(null);
+      setViewingId(null);
+      setDone(d('deleted', values));
+    } catch {
+      setError(d('deleteFailed'));
     } finally {
       setBusyId(null);
     }
@@ -597,6 +621,18 @@ export default function Invoices() {
                         >
                           {d('print')}
                         </button>
+
+                        {/* Admins only; the server says who (can_delete). */}
+                        {invoice.can_delete && (
+                          <button
+                            type="button"
+                            className={styles.deleteButton}
+                            disabled={busyId === invoice.id}
+                            onClick={() => remove(invoice)}
+                          >
+                            {d('delete')}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

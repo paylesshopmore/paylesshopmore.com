@@ -24,14 +24,17 @@
 // once the office confirms it, it is only under "My shipments"
 // (MyBookingListView) - so that line is a fallback, not the usual sight.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { listMyBookings, removeBookingDocument, setOrderTracking } from '../../api/booking';
 import OrderList from '../../components/AttachmentList/OrderList';
+import GuidedTour from '../../components/GuidedTour/GuidedTour';
+import { hasSeenTour, markTourSeen } from '../../components/GuidedTour/tourStorage';
 import HelpDialog from '../../components/HelpDialog/HelpDialog';
 import { ChevronRightIcon } from '../../components/Icons/icons';
 import { useLanguage } from '../../i18n/useLanguage';
 import AddOrderDocument from './OrderDocuments';
+import { BOOKING_DOCUMENTS_TOUR_KEY, bookingDocumentsSteps } from './bookingDocumentsTour';
 import { bookingReference } from '../../utils/bookingReference';
 import styles from './Profile.module.css';
 
@@ -75,6 +78,10 @@ function Block({ title, children }) {
 // changes to its documents, so the buttons are not offered.
 const DOCUMENTS_CLOSED = ['shipped', 'cancelled'];
 
+// How long after the pop-up opens the tour starts by itself (ms). The pop-up
+// first finishes appearing and takes the keyboard focus.
+const TOUR_DELAY = 400;
+
 function BookingDetails({ booking, onOrderUpdated }) {
   const { t, language } = useLanguage();
   const b = (key) => t(`booking.${key}`);
@@ -86,6 +93,21 @@ function BookingDetails({ booking, onOrderUpdated }) {
   // added and removed until the booking is shipped or cancelled.
   const documentsOpen = !DOCUMENTS_CLOSED.includes(booking.status);
   const [removeError, setRemoveError] = useState('');
+
+  // The tour of this pop-up (bookingDocumentsTour.js). Only where there is a
+  // store to add a document to: otherwise there is nothing to show, and the
+  // tour stays "not seen" for a booking where there is.
+  const canAddDocuments = documentsOpen && booking.orders?.length > 0;
+  const [tourOpen, setTourOpen] = useState(false);
+  useEffect(() => {
+    if (!canAddDocuments || hasSeenTour(BOOKING_DOCUMENTS_TOUR_KEY)) return undefined;
+    const timer = window.setTimeout(() => setTourOpen(true), TOUR_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [canAddDocuments]);
+  const closeTour = useCallback(() => {
+    markTourSeen(BOOKING_DOCUMENTS_TOUR_KEY);
+    setTourOpen(false);
+  }, []);
 
   async function removeTracking(order) {
     if (!window.confirm(p('documents.confirmRemoveTracking'))) return;
@@ -215,28 +237,47 @@ function BookingDetails({ booking, onOrderUpdated }) {
             orderNumberLabel={p('documents.kinds.order_number')}
             trackingLabel={p('documents.kinds.tracking')}
             onRemoveTracking={documentsOpen ? removeTracking : undefined}
+            tourTargets={documentsOpen}
             renderOrderExtra={
               documentsOpen
-                ? (order) => (
-                    <AddOrderDocument
-                      bookingId={booking.id}
-                      order={order}
-                      onUpdated={onOrderUpdated}
-                    />
-                  )
+                ? (order) => {
+                    const isFirst = order.id === booking.orders[0].id;
+                    return (
+                      <>
+                        <AddOrderDocument
+                          bookingId={booking.id}
+                          order={order}
+                          onUpdated={onOrderUpdated}
+                          tourTarget={isFirst ? 'add-document' : undefined}
+                        />
+                        {/* Replays the tour. Once, with the first store. */}
+                        {isFirst && (
+                          <button
+                            type="button"
+                            className={styles.tourReplay}
+                            onClick={() => setTourOpen(true)}
+                          >
+                            {p('tour.replay')}
+                          </button>
+                        )}
+                      </>
+                    );
+                  }
                 : undefined
             }
           />
-          {documentsOpen ? (
-            <p className={styles.docIntro}>{p('documents.intro')}</p>
-          ) : (
-            <p className={styles.docIntro}>{p('documents.closed')}</p>
-          )}
+          {!documentsOpen && <p className={styles.docIntro}>{p('documents.closed')}</p>}
           {removeError && (
             <p className={styles.failure} role="alert">
               {removeError}
             </p>
           )}
+          <GuidedTour
+            steps={bookingDocumentsSteps(t)}
+            // Closed too if the booking stops taking documents meanwhile.
+            open={tourOpen && canAddDocuments}
+            onClose={closeTour}
+          />
         </section>
       )}
 

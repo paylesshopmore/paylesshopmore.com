@@ -19,7 +19,17 @@ import { newLine } from './invoiceForm';
 import { formatEuro } from './invoiceMath';
 import { useInvoiceText } from './useInvoiceText';
 
-export default function ChargesSection({ form, update, errors, lineErrors, disabled, config, computed }) {
+export default function ChargesSection({
+  form,
+  update,
+  errors,
+  lineErrors,
+  disabled,
+  config,
+  computed,
+  // Another heading than the invoice editor's "4. Charges" (the offer builder).
+  title,
+}) {
   const tr = useInvoiceText();
   const canAdjust = config.permissions.can_adjust;
   const offered = config.charge_types.filter(
@@ -124,7 +134,7 @@ export default function ChargesSection({ form, update, errors, lineErrors, disab
   return (
     <section aria-labelledby="charges-title" className="mb-4">
       <h2 id="charges-title" className="invoice-section-title">
-        {tr('charges.title', { method: tr(form.freight === 'air' ? 'charges.air' : 'charges.sea') })}
+        {title ?? tr('charges.title', { method: tr(form.freight === 'air' ? 'charges.air' : 'charges.sea') })}
       </h2>
 
       {!disabled && (

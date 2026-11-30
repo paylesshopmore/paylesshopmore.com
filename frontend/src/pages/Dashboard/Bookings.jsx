@@ -712,8 +712,10 @@ export default function Bookings() {
       } else if (changes.shipping_number && saved.shipment_blocked === 'no_account') {
         setError(d('cannotSendNoAccount'));
       }
-    } catch {
-      setError(c('changeFailed'));
+    } catch (failure) {
+      // A refused shipping number comes with the server's reason: show that.
+      const reason = failure?.fields?.shipping_number;
+      setError(reason ? [reason].flat()[0] : c('changeFailed'));
     } finally {
       setSavingId(null);
     }

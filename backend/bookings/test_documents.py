@@ -182,6 +182,26 @@ class OrderDocumentTests(BookingWithOrdersTestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertTrue(BookingAttachment.objects.filter(pk=shot.pk).exists())
 
+    def test_nobody_else_can_open_it(self):
+        document_id = self.add().data["documents"][0]["id"]
+        url = reverse("my-booking-attachment", args=[self.booking.pk, document_id])
+
+        self.client.force_authenticate(self.stranger)
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_not_through_a_booking_of_ones_own_either(self):
+        """The classic hole: your own booking id with somebody else's file id."""
+        document_id = self.add().data["documents"][0]["id"]
+        theirs = Booking.objects.create(**payload(), user=self.stranger)
+        url = reverse("my-booking-attachment", args=[theirs.pk, document_id])
+        self.client.force_authenticate(self.stranger)
+
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(BookingAttachment.objects.filter(pk=document_id).exists())
+
     def test_nor_somebody_elses(self):
         document_id = self.add().data["documents"][0]["id"]
         self.client.force_authenticate(self.stranger)

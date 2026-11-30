@@ -343,7 +343,7 @@ export function validate(form, settings, permissions) {
  * A number typed by a person -> what the API wants. "" means "not filled in".
  *   "1,55" -> "1.55"     "1.250,5" -> "1250.5"     "199" -> "199"     "" -> null
  */
-function apiNumber(text) {
+export function apiNumber(text) {
   const value = String(text ?? '').trim();
   if (value === '') return null;
   // With a comma, the comma is the decimal mark and any dots are thousands.

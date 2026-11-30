@@ -111,10 +111,12 @@ function DocumentRow({ number, title, files, busy, error, labels, onPick }) {
 }
 
 /**
- * @param {{ bookingId: number, order: object, onUpdated: (order: object) => void }} props
- *   onUpdated gets the store row as it reads after saving
+ * @param {{ bookingId: number, order: object, onUpdated: (order: object) => void,
+ *   tourTarget?: string }} props
+ *   onUpdated gets the store row as it reads after saving; tourTarget is the
+ *   data-tour name the booking tour finds this button (or its panel) by
  */
-export default function AddOrderDocument({ bookingId, order, onUpdated }) {
+export default function AddOrderDocument({ bookingId, order, onUpdated, tourTarget }) {
   const { t } = useLanguage();
   const d = (key) => t(`profile.bookings.documents.${key}`);
   const [open, setOpen] = useState(false);
@@ -228,7 +230,12 @@ export default function AddOrderDocument({ bookingId, order, onUpdated }) {
 
   if (!open) {
     return (
-      <button type="button" className={styles.docAdd} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={styles.docAdd}
+        data-tour={tourTarget}
+        onClick={() => setOpen(true)}
+      >
         + {d('add')}
       </button>
     );
@@ -249,7 +256,7 @@ export default function AddOrderDocument({ bookingId, order, onUpdated }) {
   const carrierId = `doc-carrier-${order.id}`;
 
   return (
-    <div className={styles.docPanel}>
+    <div className={styles.docPanel} data-tour={tourTarget}>
       <div className={styles.docPanelHead}>
         <p className={styles.docPanelTitle}>{d('add')}</p>
         <button type="button" className={styles.linkButton} onClick={closePanel}>

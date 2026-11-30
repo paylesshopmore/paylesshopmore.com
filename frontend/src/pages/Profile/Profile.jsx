@@ -17,8 +17,13 @@ import {
   updateNotifications,
   updateProfile,
 } from '../../api/profile';
-import { listInvoices } from '../../api/invoices';
 import MyBookings from './MyBookings';
+import MyInvoices from './MyInvoices';
+import MyOffers from './MyOffers';
+import MyRequests from './MyRequests';
+import { listMyRequests } from '../../api/myRequests';
+import { useLiveList, useMyInvoices } from './useMyInvoices';
+import { listMyOffers } from '../../api/offers';
 import NextSteps from './NextSteps';
 import WarehouseUnlock from './WarehouseUnlock';
 import Shipments from './Shipments';
@@ -143,6 +148,18 @@ function SectionIcon({ name }) {
         <path d="m8.5 12.5 2.2 2.2 4.8-4.8" />
       </>
     ),
+    requests: (
+      <>
+        <path d="M4 5.500h16v11H9l-5 4Z" />
+        <path d="M8 9.500h8M8 12.800h5" />
+      </>
+    ),
+    offers: (
+      <>
+        <path d="M20 12.5 12.5 20 4 11.500V4h7.500Z" />
+        <circle cx="8.500" cy="8.500" r="1.400" />
+      </>
+    ),
     invoices: (
       <>
         <path d="M6 3h9l3.5 3.5V21H6Z" />
@@ -197,6 +214,8 @@ const SECTIONS = [
   { id: 'tracking', labelKey: 'profile.sections.tracking' },
   { id: 'shipments', labelKey: 'profile.sections.shipments' },
   { id: 'bookings', labelKey: 'profile.sections.bookings' },
+  { id: 'requests', labelKey: 'profile.sections.requests' },
+  { id: 'offers', labelKey: 'profile.sections.offers' },
   { id: 'invoices', labelKey: 'profile.sections.invoices' },
   { id: 'password', labelKey: 'profile.sections.password' },
   { id: 'two-factor', labelKey: 'profile.sections.twoFactor' },
@@ -221,13 +240,6 @@ export default function Profile() {
   const [details, setDetails] = useState(null);
   const [passwords, setPasswords] = useState(EMPTY_PASSWORDS);
   const [notifications, setNotifications] = useState(null);
-
-  // The invoices load on their own, separately from the profile above.
-  // They are one card on a page of six, so a slow or failing invoice list
-  // must not keep the visitor from changing their password.
-  const [invoices, setInvoices] = useState([]);
-  // 'loading' | 'ready' | 'error'
-  const [invoiceState, setInvoiceState] = useState('loading');
 
   // Asked for only while the e-mail box differs from the saved address: the
   // server refuses an e-mail change without it, because that address is
@@ -273,29 +285,43 @@ export default function Profile() {
     };
   }, [attempt]);
 
-  useEffect(() => {
-    let cancelled = false;
+  // The invoices load on their own, separately from the profile above: a slow
+  // or failing invoice list must not keep the visitor from changing their
+  // password. Asked again after a retry and on arriving at #invoices.
+  const {
+    invoices,
+    state: invoiceState,
+    reload: reloadInvoices,
+  } = useMyInvoices(`${attempt}:${hash === '#invoices'}`);
+  // "My invoices" - the card and its link - is only on the page when there is
+  // an invoice to show, or when we could not find out (so it can be retried).
+  const showInvoices =
+    invoiceState === 'error' || (invoiceState === 'ready' && invoices.length > 0);
+  // The card appears after the page does, so a jump to a section waits for it:
+  // the sections below it move down, and #invoices does not exist until then.
+  const invoicesSettled = invoiceState !== 'loading';
+  const invoicesTargeted = hash === '#invoices' && showInvoices;
 
-    // No setInvoiceState('loading') here: 'loading' is the initial value, and
-    // a retry re-runs this effect from behind the page-level spinner, so the
-    // card is not on screen to show a stale message in the meantime.
-    listInvoices()
-      .then((loaded) => {
-        if (cancelled) return;
-        setInvoices(loaded);
-        setInvoiceState('ready');
-      })
-      .catch(() => {
-        if (cancelled) return;
-        // Reported inside the card rather than thrown at the page, for the
-        // same reason it is fetched separately.
-        setInvoiceState('error');
-      });
+  // The offers sent to this account, shown the same way as the invoices.
+  const {
+    rows: offers,
+    state: offerState,
+    reload: reloadOffers,
+  } = useLiveList(listMyOffers, `${attempt}:${hash === '#offers'}`);
+  const showOffers = offerState === 'error' || (offerState === 'ready' && offers.length > 0);
+  const offersSettled = offerState !== 'loading';
+  const offersTargeted = hash === '#offers' && showOffers;
 
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
+  // Their quote requests and our answers.
+  const {
+    rows: requests,
+    state: requestState,
+    reload: reloadRequests,
+  } = useLiveList(listMyRequests, `${attempt}:${hash === '#requests'}`);
+  const showRequests =
+    requestState === 'error' || (requestState === 'ready' && requests.length > 0);
+  const requestsSettled = requestState !== 'loading';
+  const requestsTargeted = hash === '#requests' && showRequests;
 
   // Arriving from another page with a section in the address - the header's
   // Track & Trace link, the old /tracking address - lands on that card. The
@@ -306,7 +332,16 @@ export default function Profile() {
     document
       .getElementById(decodeURIComponent(hash.slice(1)))
       ?.scrollIntoView({ block: 'start' });
-  }, [loadState, hash]);
+  }, [
+    loadState,
+    hash,
+    invoicesSettled,
+    invoicesTargeted,
+    offersSettled,
+    offersTargeted,
+    requestsSettled,
+    requestsTargeted,
+  ]);
 
   // Back to the spinner, then bump `attempt` to re-run the effect above.
   function retry() {
@@ -480,18 +515,6 @@ export default function Profile() {
     month: 'long',
   }).format(new Date(profile.memberSince));
 
-  const invoiceDate = new Intl.DateTimeFormat(language, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-
-  // Euros, because that is what the API sends and what the document says.
-  const money = new Intl.NumberFormat(language, {
-    style: 'currency',
-    currency: 'EUR',
-  });
-
   async function handleSignOut() {
     setBusy((current) => ({ ...current, logout: true }));
 
@@ -616,14 +639,19 @@ export default function Profile() {
       <div className={styles.layout}>
         {/* Five sections is enough that jumping beats scrolling. */}
         <nav className={styles.sideNav} aria-label={t('profile.title')}>
-          {SECTIONS.filter(
+          {SECTIONS.filter((section) => {
+            // No invoices, no "My invoices" link.
+            if (section.id === 'invoices') return showInvoices;
+            if (section.id === 'offers') return showOffers;
+            if (section.id === 'requests') return showRequests;
             // The two-factor card only exists while the admin has it on -
             // or for an admin, who sets up their own app before switching it on.
-            (section) =>
+            return (
               section.id !== 'two-factor' ||
               (signedIn?.twoFactorMode ?? 'disabled') !== 'disabled' ||
-              Boolean(signedIn?.isAdmin),
-          ).map((section) => (
+              Boolean(signedIn?.isAdmin)
+            );
+          }).map((section) => (
             <a
               key={section.id}
               href={`#${section.id}`}
@@ -781,10 +809,6 @@ export default function Profile() {
             />
           </section>
 
-          
-
-          {/* Invoices. Read-only: an invoice is a record of what was
-              charged, so there is nothing here to edit. */}
           {/* Every shipment on its own, in the order they happened. A
               customer whose first shipment has already gone has a second one
               for what they bought afterwards, and telling which things are on
@@ -814,80 +838,35 @@ export default function Profile() {
             <MyBookings />
           </section>
 
-          <section className={styles.card} id="invoices">
-            <h2 className={styles.cardTitle}>
-              <SectionIcon name="invoices" />
-              {t('profile.sections.invoices')}
-            </h2>
+          {/* Their quote requests with our answers - see MyRequests.jsx. */}
+          {showRequests && (
+            <MyRequests
+              requests={requests}
+              failed={requestState === 'error'}
+              onRetry={reloadRequests}
+              icon={<SectionIcon name="requests" />}
+            />
+          )}
 
-            <p className={styles.cardIntro}>{t('profile.invoices.intro')}</p>
+          {/* Offers the office has sent to this account - see MyOffers.jsx. */}
+          {showOffers && (
+            <MyOffers
+              offers={offers}
+              failed={offerState === 'error'}
+              onRetry={reloadOffers}
+              icon={<SectionIcon name="offers" />}
+            />
+          )}
 
-            {invoiceState === 'loading' && (
-              <p className={styles.invoiceMessage} role="status">
-                {t('profile.invoices.loading')}
-              </p>
-            )}
-
-            {invoiceState === 'error' && (
-              <p className={styles.failure} role="alert">
-                {t('profile.invoices.failed')}{' '}
-                <button type="button" className={styles.linkButton} onClick={retry}>
-                  {t('profile.invoices.retry')}
-                </button>
-              </p>
-            )}
-
-            {invoiceState === 'ready' && invoices.length === 0 && (
-              <p className={styles.invoiceMessage}>{t('profile.invoices.empty')}</p>
-            )}
-
-            {invoiceState === 'ready' && invoices.length > 0 && (
-              <ul className={styles.invoiceList}>
-                {invoices.map((invoice) => (
-                  <li key={invoice.id} className={styles.invoice}>
-                    <div className={styles.invoiceText}>
-                      <p className={styles.invoiceNumber}>{invoice.number}</p>
-                      <p className={styles.invoiceMeta}>
-                        {/* The date on the document rather than the moment
-                            it was e-mailed. Those are usually the same day
-                            and occasionally are not, and the one the customer
-                            can check against the PDF is this one. */}
-                        {invoice.datedOn || invoice.sentAt
-                          ? invoiceDate.format(
-                              new Date(invoice.datedOn ?? invoice.sentAt),
-                            )
-                          : ''}
-                        {(invoice.datedOn || invoice.sentAt) && ' · '}
-                        {t('profile.invoices.tracking')} {invoice.trackingNumber}
-                      </p>
-                      {invoice.description && (
-                        <p className={styles.invoiceMeta}>{invoice.description}</p>
-                      )}
-                    </div>
-
-                    <div className={styles.invoiceRight}>
-                      {invoice.valueEur != null && (
-                        <span className={styles.invoiceAmount}>
-                          {money.format(Number(invoice.valueEur))}
-                        </span>
-                      )}
-                      {/* A plain link, not a fetch: the session cookie rides
-                          along on a normal navigation, and the browser's own
-                          download handling beats rebuilding it with a blob.
-                          The server sends Content-Disposition: attachment. */}
-                      <a
-                        className={styles.invoiceDownload}
-                        href={invoice.downloadUrl}
-                        download
-                      >
-                        {t('profile.invoices.download')}
-                      </a>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {/* Invoices the office has sent - see MyInvoices.jsx. */}
+          {showInvoices && (
+            <MyInvoices
+              invoices={invoices}
+              failed={invoiceState === 'error'}
+              onRetry={reloadInvoices}
+              icon={<SectionIcon name="invoices" />}
+            />
+          )}
 
           {/* Change password */}
           <section className={styles.card} id="password">

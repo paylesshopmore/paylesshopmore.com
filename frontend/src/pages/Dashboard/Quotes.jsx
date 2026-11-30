@@ -3,12 +3,12 @@
 // CONNECTED PAGES  (the whole map: docs/WEBSITE-MAP.md)
 //   Address:      /dashboard/quotes
 //   Who can open: office staff
-//   Links to:     nothing
+//   Links to:     /dashboard/offers/new ("Build an offer")
 //   Linked from:  the dashboard sidebar, Overview
 //   Backend:      api/staff.js
 
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Loading from '../../components/Loading/Loading';
 import ConnectionError from '../../components/ConnectionError/ConnectionError';
 import HelpDialog from '../../components/HelpDialog/HelpDialog';
@@ -46,6 +46,7 @@ export default function Quotes() {
   const [params] = useSearchParams();
   const d = usePageText('quotes');
   const c = usePageText('common');
+  const o = usePageText('offers');
   const statuses = translatedOptions(QUOTE_STATUSES, c, 'quoteStatus');
 
   const list = useCollection(
@@ -319,6 +320,13 @@ export default function Quotes() {
               )}
             </Field>
           </Group>
+
+          {/* A priced offer for this request, in the offer builder. */}
+          <p>
+            <Link className={styles.primaryButton} to={`/dashboard/offers/new?quote=${open.id}`}>
+              {o('buildOffer')}
+            </Link>
+          </p>
 
           {/* The answers sent, and the box to write one (with "Write with AI"). */}
           <QuoteAnswer quote={open} onUpdated={list.replaceRow} d={d} />

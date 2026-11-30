@@ -13,7 +13,17 @@
 import { formatEuro, formatPercent, isCredit } from './invoiceMath';
 import { useInvoiceText } from './useInvoiceText';
 
-export default function SummarySection({ form, update, disabled, config, computed, serverCheck }) {
+export default function SummarySection({
+  form,
+  update,
+  disabled,
+  config,
+  computed,
+  serverCheck,
+  // The offer builder's own heading and name for the total.
+  title,
+  dueLabel,
+}) {
   const tr = useInvoiceText();
   const { totals, vatRate } = computed;
   const credit = totals ? isCredit(totals.total) : false;
@@ -22,7 +32,7 @@ export default function SummarySection({ form, update, disabled, config, compute
   return (
     <section aria-labelledby="summary-title" className="mb-4">
       <h2 id="summary-title" className="invoice-section-title">
-        {tr('summary.title')}
+        {title ?? tr('summary.title')}
       </h2>
 
       <div className="form-check mb-3">
@@ -66,7 +76,7 @@ export default function SummarySection({ form, update, disabled, config, compute
             <td className="text-end" data-testid="summary-vat">{formatEuro(totals?.vat)}</td>
           </tr>
           <tr className={credit ? 'table-warning' : 'table-light'}>
-            <th scope="row">{tr(credit ? 'summary.credit' : 'summary.due')}</th>
+            <th scope="row">{credit ? tr('summary.credit') : (dueLabel ?? tr('summary.due'))}</th>
             <td className={`text-end fw-bold ${credit ? 'text-danger' : ''}`} data-testid="summary-total">
               {formatEuro(totals?.total)}
             </td>

@@ -12,6 +12,7 @@ cannot read a notification that has not landed yet.
 """
 
 import logging
+from datetime import timedelta
 
 from django.db import transaction
 
@@ -174,6 +175,9 @@ def _notify_order_document_requested(order, status):
             "shop": order.shop_name,
             "item": order.description,
             "booking_number": booking.reference,
+            # Which store order was asked about, so the office can be shown
+            # whether the customer has read THIS request (find_invoice_request).
+            "order_id": order.pk,
         },
     )
 
@@ -185,6 +189,41 @@ def notify_invoice_requested(order):
     """The office is missing the invoice of this store order ("Factuur
     opvragen" on Dashboard -> Bookings). `order` is a BookingOrder."""
     return _notify_order_document_requested(order, "invoice_requested")
+
+
+def find_invoice_request(order):
+    """The notification of the LATEST invoice request for this store order, or
+    None. The office uses it to see whether the customer has read the request
+    (`read_at`) and whether the e-mail went out (`emailed_at`).
+
+    Requests sent before the order's id was stored in `context` are matched on
+    the shop and the item instead - and on the booking number where it has one
+    (the oldest notifications do not).
+    """
+    booking = order.booking
+    if order.invoice_requested_at is None or booking.user_id is None:
+        return None
+
+    # The notification is made just after the request is stamped. The minute of
+    # slack keeps an older request's notification from being taken for this one.
+    recent = Notification.objects.filter(
+        user_id=booking.user_id,
+        context__status="invoice_requested",
+        created_at__gte=order.invoice_requested_at - timedelta(minutes=1),
+    ).order_by("-created_at")
+
+    for notification in recent:
+        context = notification.context
+        if "order_id" in context:
+            if context["order_id"] == order.pk:
+                return notification
+        elif (
+            context.get("booking_number", booking.reference) == booking.reference
+            and context.get("shop") == order.shop_name
+            and context.get("item") == order.description
+        ):
+            return notification
+    return None
 
 
 def notify_confirmation_requested(order):

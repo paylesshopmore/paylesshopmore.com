@@ -51,6 +51,9 @@ class InvoiceViewSet(
     def pdf(self, request, pk=None):
         """Stream the document itself.
 
+        Downloaded by default; with ?view=1 the browser shows it instead. Both
+        go through the same ownership check.
+
         get_object() applies the queryset above, so this is already limited to
         a sent invoice belonging to the caller. The remaining failure is a row
         that points at a file which is not there — a media directory restored
@@ -67,11 +70,11 @@ class InvoiceViewSet(
         except FileNotFoundError as error:
             raise Http404("This invoice's document is missing.") from error
 
-        # as_attachment, so a browser saves it under a name that means something
-        # rather than rendering it in a tab called by its storage path.
+        # The filename is set either way, so a saved copy is named after the
+        # invoice number rather than after its storage path.
         return FileResponse(
             handle,
-            as_attachment=True,
+            as_attachment=request.query_params.get("view") != "1",
             filename=f"{invoice_number(invoice)}.pdf",
             content_type="application/pdf",
         )

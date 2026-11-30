@@ -30,16 +30,27 @@ from django.core.mail import EmailMessage
 from django.db import transaction
 from django.utils import timezone
 
-from .models import ContactReply, QuoteReply, QuoteRequest
+from .models import ContactReply, QuoteReply, QuoteRequest, account_for_email
 
 logger = logging.getLogger(__name__)
 
 # The few words around the reply, in the language the visitor wrote in.
 # Unknown or empty language -> Dutch, the site's default language.
 WORDING = {
-    "nl": {"wrote": "Op {date} schreef u:", "your_message": "Uw bericht", "your_quote": "Uw offerteaanvraag"},
-    "en": {"wrote": "On {date} you wrote:", "your_message": "Your message", "your_quote": "Your quote request"},
+    "nl": {
+        "wrote": "Op {date} schreef u:",
+        "your_message": "Uw bericht",
+        "your_quote": "Uw offerteaanvraag",
+        "profile": "U kunt dit antwoord ook op uw profielpagina lezen: {url}",
+    },
+    "en": {
+        "wrote": "On {date} you wrote:",
+        "your_message": "Your message",
+        "your_quote": "Your quote request",
+        "profile": "You can also read this answer on your profile page: {url}",
+    },
     "pap": {
+        "profile": "Bo por lesa e kontesta aki tambe riba bo página di perfil: {url}",
         "wrote": "Riba {date} bo a skirbi:",
         "your_message": "Bo mensahe",
         "your_quote": "Bo petishon di ofèrta",
@@ -130,7 +141,10 @@ def build_quote_email(quote, body):
     sent_on = timezone.localtime(quote.created_at).strftime("%d-%m-%Y %H:%M")
     quoted = "\n".join(f"> {line}" for line in (quote.message or "").splitlines())
 
-    text = f"{body.strip()}\n\n--\nPayLesShopMore.com\n"
+    text = f"{body.strip()}\n\n"
+    if quote.customer_id:
+        text += words["profile"].format(url=f"{settings.FRONTEND_URL}/profile#requests") + "\n\n"
+    text += "--\nPayLesShopMore.com\n"
     # The message box is optional on the quote form: nothing to quote then.
     if quoted:
         text += f"\n{words['wrote'].format(date=sent_on)}\n{quoted}\n"
@@ -150,6 +164,13 @@ def send_quote_reply(quote, author, body):
     went out, a request that was still "New" becomes "Quote sent" - answering
     it is how the office sends the quote.
     """
+    # An account made after the request was sent gets it now.
+    if quote.customer_id is None:
+        account = account_for_email(quote.email)
+        if account is not None:
+            quote.customer = account
+            quote.save(update_fields=["customer", "updated_at"])
+
     with transaction.atomic():
         reply = QuoteReply.objects.create(quote=quote, author=author, body=body.strip())
 

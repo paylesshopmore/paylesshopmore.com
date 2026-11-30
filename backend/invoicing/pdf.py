@@ -318,9 +318,11 @@ def document_for(invoice):
 class _Pen:
     """A canvas plus a cursor (`y`) that moves down the page as we draw."""
 
-    def __init__(self, pdf, number_text):
+    def __init__(self, pdf, number_text, title="Factuur"):
         self.pdf = pdf
         self.number = number_text
+        # What the document is called; offers (offers/pdf.py) use "Offerte".
+        self.title = title
         self.y = PAGE_HEIGHT - TOP_MARGIN
 
     def font(self, size=BODY_SIZE, bold=False, italic=False, colour=BLACK):
@@ -335,11 +337,11 @@ class _Pen:
         self.pdf.setFillColor(colour)
 
     def new_page(self):
-        """A fresh page, headed so a loose sheet still says which invoice it is."""
+        """A fresh page, headed so a loose sheet still says which document it is."""
         self.pdf.showPage()
         self.y = PAGE_HEIGHT - TOP_MARGIN
         self.font(BODY_SIZE, italic=True)
-        self.pdf.drawString(MARGIN, self.y, f"Factuur {self.number} (vervolg)")
+        self.pdf.drawString(MARGIN, self.y, f"{self.title} {self.number} (vervolg)")
         self.y -= LINE * 2.5
 
     def rule(self, y, double=False, left=MARGIN, right=RIGHT, colour=YELLOW):
@@ -356,13 +358,13 @@ def _fit(text, font, size, width):
     return simpleSplit(text or "", font, size, width) or [""]
 
 
-def _draw_header(pen, doc, company):
-    """FACTUUR, the logo, the customer and our own details."""
+def _draw_header(pen, doc, company, heading="FACTUUR"):
+    """The heading, the logo, the customer and our own details."""
     pdf = pen.pdf
     top = PAGE_HEIGHT - TOP_MARGIN
 
     pen.font(22, bold=True, colour=BLUE)
-    pdf.drawString(MARGIN + 12 * mm, top - 16 * mm, "FACTUUR")
+    pdf.drawString(MARGIN + 12 * mm, top - 16 * mm, heading)
 
     # The logo, top right. The numbers 173/189 are the image's own height and
     # width in pixels, so it is never stretched.
@@ -419,8 +421,10 @@ def _draw_header(pen, doc, company):
     pen.y = min(y, cursor) - 6 * mm
 
 
-def _draw_shipment(pen, doc):
-    """The blue-headed columns and the measurements between yellow lines."""
+def _draw_shipment(pen, doc, first_row=None):
+    """The blue-headed columns and the measurements between yellow lines.
+
+    first_row  (labels, values) for the top row, when it is not an invoice's."""
     pdf = pen.pdf
     quarter = CONTENT_WIDTH / 4
     # The x position of the middle of each of the four columns.
@@ -438,8 +442,13 @@ def _draw_shipment(pen, doc):
                 pdf.drawCentredString(centre, pen.y, value[:34])
 
     row(
-        ("Factuurnummer", "Factuurdatum", "Zendingsnummer", "Relatienummer"),
-        (doc.number, f"{doc.dated:%d-%m-%Y}", doc.shipment_number, doc.relation_number),
+        *(
+            first_row
+            or (
+                ("Factuurnummer", "Factuurdatum", "Zendingsnummer", "Relatienummer"),
+                (doc.number, f"{doc.dated:%d-%m-%Y}", doc.shipment_number, doc.relation_number),
+            )
+        )
     )
     pen.y -= 6.5 * mm
 
@@ -499,7 +508,7 @@ def _draw_lines(pen, doc):
             pen.y -= CHARGE_LINE
 
 
-def _draw_totals(pen, doc):
+def _draw_totals(pen, doc, total_label="Totaal te betalen:"):
     """Subtotal, adjustments, VAT and the amount to pay."""
     pdf = pen.pdf
     totals = doc.totals() or {}
@@ -536,7 +545,7 @@ def _draw_totals(pen, doc):
     credit = is_credit(totals.get("total"))
     pen.font(BODY_SIZE + 0.5, bold=True)
     pdf.drawRightString(
-        labels_x, pen.y, "Creditbedrag (te ontvangen):" if credit else "Totaal te betalen:"
+        labels_x, pen.y, "Creditbedrag (te ontvangen):" if credit else total_label
     )
     pdf.drawRightString(RIGHT, pen.y, money(totals.get("total")))
     pen.y -= LINE * 1.5

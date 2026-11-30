@@ -12,7 +12,7 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from config import abuse
 
-from .models import ContactMessage, QuoteRequest
+from .models import ContactMessage, QuoteRequest, account_for_email
 from .serializers import ContactMessageSerializer, QuoteRequestSerializer
 from .sorting import sort_when_received
 
@@ -57,7 +57,12 @@ class QuoteRequestView(generics.CreateAPIView):
         abuse.check("quote")
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        # On the sender's profile page: theirs when signed in, else the
+        # account with the address they typed (see models.QuoteRequest).
+        sender = request.user if request.user.is_authenticated else None
+        serializer.save(
+            customer=sender or account_for_email(serializer.validated_data["email"])
+        )
         abuse.record("quote")
 
         return Response(status=status.HTTP_201_CREATED)

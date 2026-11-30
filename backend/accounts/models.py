@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models, transaction
 from django.db.models import Q
@@ -816,6 +817,16 @@ class Package(models.Model):
                 name="accounts_pa_wh_stage_idx",
             ),
         ]
+
+    def clean(self):
+        """Checks for the Django admin's form."""
+        # Imported here: the bookings app builds on this one.
+        from bookings.models import ShippingNumberSequence
+
+        super().clean()
+        error = ShippingNumberSequence.typed_error(self.tracking_number)
+        if error:
+            raise ValidationError({"tracking_number": error})
 
     def __str__(self):
         return f"{self.tracking_number} ({self.get_status_display()})"

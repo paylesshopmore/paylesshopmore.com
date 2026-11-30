@@ -23,7 +23,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from accounts.events import record_event
-from accounts.models import PackageEvent
+from accounts.models import Package, PackageEvent
+from payments.models import NUMBER_RE, PaymentInvoice
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,13 @@ class Invoice(models.Model):
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
         SENT = "sent", "Sent"
+
+    class PaymentStatus(models.TextChoices):
+        """Whether the money is in. Not a column: see Invoice.payment_status."""
+
+        PAID = "paid", "Paid"
+        UNPAID = "unpaid", "Not paid"
+        CANCELLED = "cancelled", "Shipment cancelled"
 
     # Which moves are legal, as data rather than as a chain of ifs. Read as
     # "to enter this state, the invoice must currently be in one of these".
@@ -387,6 +395,37 @@ class Invoice(models.Model):
         if not self.composed:
             return self.package.value_eur
         return self.totals()["total"]
+
+    @property
+    def payment_status(self):
+        """Has the customer paid? One of PaymentStatus.
+
+        Nothing about payment is stored on the invoice itself, so it is read
+        from the two places where it already is recorded:
+
+        1. The online payment page: a PaymentInvoice with this invoice's number
+           that Stripe has confirmed as paid.
+        2. Otherwise the shipment: Package.PAID_STATUSES are the stages that
+           mean the money is in (the dashboard's reports use the same list),
+           and "Quote sent" means it is still owed. A cancelled shipment is
+           neither.
+        """
+        # Only a number shaped like PLSM-10231 can exist on the payment page,
+        # so every other invoice is answered without an extra database query.
+        if (
+            self.reference
+            and NUMBER_RE.match(self.reference)
+            and PaymentInvoice.objects.filter(
+                number=self.reference, status=PaymentInvoice.Status.PAID
+            ).exists()
+        ):
+            return self.PaymentStatus.PAID
+
+        if self.package.status in Package.PAID_STATUSES:
+            return self.PaymentStatus.PAID
+        if self.package.status in Package.AWAITING_PAYMENT_STATUSES:
+            return self.PaymentStatus.UNPAID
+        return self.PaymentStatus.CANCELLED
 
     def totals(self):
         """The financial summary of a composed invoice. See calculation.py."""

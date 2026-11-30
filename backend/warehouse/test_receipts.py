@@ -636,6 +636,32 @@ class InvoiceRequestTests(ReceiptsTestCase):
         self.assertIsNotNone(order["invoice_requested_at"])
         self.assertEqual(order["invoice_requested_by_name"], "kantoor@example.com")
 
+    def test_the_office_sees_whether_the_customer_read_the_request(self):
+        response = self.ask()
+        delivery = response.data["orders"][0]["invoice_request_delivery"]
+        # Not read yet. (The e-mail goes out after the request is saved.)
+        self.assertIsNone(delivery["read_at"])
+
+        [note] = self.notes()
+        self.assertEqual(note.context["order_id"], self.order.pk)
+        note.mark_read()
+        self.client.force_authenticate(self.office)
+        booking = self.client.get(reverse("staff-booking-detail", args=[self.booking.pk])).data
+        delivery = booking["orders"][0]["invoice_request_delivery"]
+        self.assertIsNotNone(delivery["read_at"])
+        self.assertIsNotNone(delivery["emailed_at"])
+
+    def test_a_request_from_before_the_order_id_was_stored_is_still_found(self):
+        self.ask()
+        [note] = self.notes()
+        del note.context["order_id"]
+        # The oldest ones have no booking number either.
+        del note.context["booking_number"]
+        note.save(update_fields=["context"])
+        self.client.force_authenticate(self.office)
+        booking = self.client.get(reverse("staff-booking-detail", args=[self.booking.pk])).data
+        self.assertIsNotNone(booking["orders"][0]["invoice_request_delivery"])
+
     def test_an_english_customer_gets_english(self):
         from django.core import mail
 

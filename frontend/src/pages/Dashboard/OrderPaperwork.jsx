@@ -19,6 +19,13 @@
 //   is never stored as a word: it is worked out from what exists (a document
 //   -> Uploaded, else Missing), so it can never disagree with the documents.
 //
+// DID THE CUSTOMER GET IT?
+//   Under "Asked on ..." the card says whether the customer has seen the
+//   request. "Seen" means they clicked the notification on the website (or
+//   used "mark all read"). Opening the e-mail cannot be detected, so a
+//   customer who only read the e-mail still shows as not seen. The page shows
+//   the state as it was when it loaded: reload it for news.
+//
 // THE "REQUEST INVOICE" BUTTON
 //   Sends the customer a notification and an e-mail (in their language) with a
 //   link to their booking, and records when and by whom. The server decides
@@ -108,9 +115,10 @@ function FileLinks({ files }) {
  * @param {string} busyLabel     the button's text while sending
  * @param {string} hint          one line saying what the button does
  * @param {string} [history]     "Asked on ... by ..." once it has been asked
+ * @param {object} [delivery]    did the request arrive (RequestDelivery)
  * @param {{busy: boolean, error: string, ask: () => void}} request  see useRequest
  */
-function RequestAction({ canAsk, unavailable, label, busyLabel, hint, history, request }) {
+function RequestAction({ canAsk, unavailable, label, busyLabel, hint, history, delivery, request }) {
   return (
     <div className={styles.paperworkAction}>
       {canAsk ? (
@@ -124,12 +132,37 @@ function RequestAction({ canAsk, unavailable, label, busyLabel, hint, history, r
         <p className={styles.paperworkHint}>{unavailable}</p>
       )}
       {history && <p className={styles.paperworkHistory}>{history}</p>}
+      {delivery}
       {request.error && (
         <p className={styles.receivedError} role="alert">
           {request.error}
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Whether the customer got the request: a chip saying if they have seen it,
+ * and a line saying if the e-mail went out.
+ *
+ * @param {{ emailed_at: string|null, read_at: string|null }} delivery
+ * @param {(key: string, values?: object) => string} d  this page's words
+ */
+function RequestDelivery({ delivery, d }) {
+  const { emailed_at: emailedAt, read_at: readAt } = delivery;
+
+  return (
+    <>
+      <p className={styles.paperworkHistory}>
+        <Chip tone={readAt ? 'good' : 'off'}>
+          {readAt ? d('requestRead', { when: formatDateTime(readAt) }) : d('requestNotRead')}
+        </Chip>
+      </p>
+      <p className={styles.paperworkHint}>
+        {emailedAt ? d('requestEmailed', { when: formatDateTime(emailedAt) }) : d('requestNotEmailed')}
+      </p>
+    </>
   );
 }
 
@@ -182,6 +215,11 @@ export default function OrderPaperwork({ booking, order, onChanged }) {
                         name: order.invoice_requested_by_name || '—',
                       })
                     : ''
+                }
+                delivery={
+                  order.invoice_request_delivery && (
+                    <RequestDelivery delivery={order.invoice_request_delivery} d={d} />
+                  )
                 }
                 request={invoiceRequest}
               />

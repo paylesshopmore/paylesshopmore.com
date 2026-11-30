@@ -13,6 +13,7 @@ import re
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
@@ -236,6 +237,13 @@ class Booking(models.Model):
             models.Index(fields=["status", "-created_at"]),
             models.Index(fields=["shipping_number"]),
         ]
+
+    def clean(self):
+        """Checks for the Django admin's form."""
+        super().clean()
+        error = ShippingNumberSequence.typed_error(self.shipping_number)
+        if error:
+            raise ValidationError({"shipping_number": error})
 
     def __str__(self):
         who = f"{self.sender_first_name} {self.sender_last_name}".strip()
@@ -609,10 +617,17 @@ class ShippingNumberSequence(models.Model):
     never get the same number. Starts above the highest PLSM-<digits> number
     already on a booking, so numbers typed by hand before this existed are not
     handed out again.
+
+    A number above MAX_NUMBER (more than six digits) is not part of the series:
+    it is a typing mistake or a scanned barcode. It is never counted from, and
+    typing a new one is refused (typed_error). Without this, one such number
+    made every later booking continue from it - and a number that large does
+    not fit the counter's column on PostgreSQL.
     """
 
     PREFIX = "PLSM-"
     DIGITS = 5
+    MAX_NUMBER = 999_999
 
     last_number = models.PositiveIntegerField(default=0)
 
@@ -642,14 +657,39 @@ class ShippingNumberSequence(models.Model):
             yield from manager.filter(**{f"{field}__istartswith": cls.PREFIX}).values_list(field, flat=True)
 
     @classmethod
+    def value_of(cls, text):
+        """The counting part of a PLSM-<digits> number: "PLSM-00041" -> 41.
+        None for anything else ("CI-7", "PLSM-B00003", a courier's code)."""
+        match = re.match(rf"^{re.escape(cls.PREFIX)}(\d+)$", (text or "").strip(), re.IGNORECASE)
+        return int(match.group(1)) if match else None
+
+    @classmethod
     def highest_in_use(cls):
-        highest = 0
-        pattern = re.compile(rf"^{re.escape(cls.PREFIX)}(\d+)$", re.IGNORECASE)
-        for number in cls._in_use():
-            match = pattern.match(number.strip())
-            if match:
-                highest = max(highest, int(match.group(1)))
-        return highest
+        """The highest number of the series already given out (0 when none).
+        Numbers above MAX_NUMBER are left out: see the class docstring."""
+        values = (cls.value_of(number) for number in cls._in_use())
+        return max(
+            (value for value in values if value is not None and value <= cls.MAX_NUMBER),
+            default=0,
+        )
+
+    @classmethod
+    def typed_error(cls, text):
+        """Why a number somebody typed cannot be used, or None when it can.
+
+        Refused: a PLSM- number above MAX_NUMBER that nothing has yet. One
+        that is already on a booking, shipment or intake sheet is accepted, so
+        older records can still be saved and linked as they are. Leading zeros
+        do not count: PLSM-0000011 is number 11.
+        """
+        value = cls.value_of(text)
+        if value is None or value <= cls.MAX_NUMBER or cls.taken(text.strip()):
+            return None
+        return (
+            f"A {cls.PREFIX} number can have at most {len(str(cls.MAX_NUMBER))} digits "
+            f"(up to {cls.format(cls.MAX_NUMBER)}). Check for a typing mistake or a "
+            "scanned barcode."
+        )
 
     @classmethod
     def taken(cls, value):
@@ -681,7 +721,10 @@ class ShippingNumberSequence(models.Model):
     def next_number(cls):
         """The next free shipping number. Call inside a transaction."""
         row, _ = cls.objects.select_for_update().get_or_create(pk=1)
-        number = max(row.last_number, cls.highest_in_use()) + 1
+        # A counter already pushed past the limit is ignored, and overwritten
+        # below: the series carries on from the highest real number.
+        counted = row.last_number if row.last_number <= cls.MAX_NUMBER else 0
+        number = max(counted, cls.highest_in_use()) + 1
         while cls.taken(cls.format(number)):
             number += 1
         row.last_number = number

@@ -107,8 +107,16 @@ function ProductLink({ url, labels }) {
  * @param {string} [props.language] for the euro amounts
  * @param {(name: string) => string} [props.openLabel] see AttachmentList
  * @param {(product: object, order: object) => import('react').ReactNode} [props.renderExtra]
+ * @param {string} [props.tourTarget] data-tour name for the first product picture
  */
-export default function ProductList({ order, labels: given, language: chosen, openLabel, renderExtra }) {
+export default function ProductList({
+  order,
+  labels: given,
+  language: chosen,
+  openLabel,
+  renderExtra,
+  tourTarget,
+}) {
   // The site's language when there is one; the office passes its own words.
   const site = useContext(LanguageContext);
   const products = order.products ?? [];
@@ -123,6 +131,7 @@ export default function ProductList({ order, labels: given, language: chosen, op
   }
   const labels = { ...DEFAULT_LABELS, ...translated, ...given };
   const language = chosen ?? site?.language ?? 'nl';
+  const firstPictured = products.find((product) => product.screenshot);
 
   return (
     <div className={styles.products}>
@@ -151,7 +160,11 @@ export default function ProductList({ order, labels: given, language: chosen, op
               )}
             </div>
             {product.screenshot && (
-              <span className={styles.orderShot}>
+              <span
+                className={styles.orderShot}
+                // The first product picture, when the tour asks for it.
+                data-tour={product === firstPictured ? tourTarget : undefined}
+              >
                 <AttachmentList attachments={[product.screenshot]} openLabel={openLabel} />
               </span>
             )}

@@ -884,6 +884,7 @@ class PackageViewSet(
             # A link only when there is a file to download.
             if not invoice.pdf:
                 invoice_data["download_url"] = None
+                invoice_data["view_url"] = None
             # The money lines of a composed invoice ("Zeevracht  € 120,00"),
             # so the customer can read the invoice without opening the PDF.
             invoice_data["lines"] = [

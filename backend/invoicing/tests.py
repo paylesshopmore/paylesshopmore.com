@@ -20,6 +20,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -31,6 +32,7 @@ from invoicing.models import InvalidInvoiceTransition, Invoice
 from invoicing.pdf import invoice_number, render_invoice_pdf
 from invoicing.services import ensure_invoice_for_package
 from invoicing.tasks import render_approved_invoice
+from payments.models import PaymentInvoice
 
 User = get_user_model()
 
@@ -1274,6 +1276,71 @@ class CustomerInvoiceEndpointTests(InvoiceRenderTests):
         response = self.client.get(reverse("invoice-pdf", args=[invoice.pk]))
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_the_owner_can_view_the_pdf_in_the_browser(self):
+        self.sent_invoice()
+
+        self.client.force_authenticate(self.customer)
+        listed = self.client.get(reverse("invoice-list")).data["results"][0]
+        response = self.client.get(listed["view_url"])
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response["Content-Disposition"].startswith("inline"))
+        self.assertTrue(b"".join(response.streaming_content).startswith(b"%PDF"))
+        download = self.client.get(listed["download_url"])
+        self.assertTrue(download["Content-Disposition"].startswith("attachment"))
+        download.close()
+
+    def test_viewing_is_refused_to_anyone_but_the_owner(self):
+        invoice = self.sent_invoice()
+        url = reverse("invoice-pdf", args=[invoice.pk]) + "?view=1"
+
+        self.client.force_authenticate(self.other_customer)
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_404_NOT_FOUND)
+        self.client.force_authenticate(None)
+        self.assertIn(
+            self.client.get(url).status_code,
+            (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN),
+        )
+
+    def test_an_unsent_invoice_cannot_be_fetched_even_by_its_owner(self):
+        invoice = ensure_invoice_for_package(self.package)
+
+        self.client.force_authenticate(self.customer)
+        for name in ("invoice-detail", "invoice-pdf"):
+            response = self.client.get(reverse(name, args=[invoice.pk]))
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def payment_status_shown(self):
+        self.client.force_authenticate(self.customer)
+        return self.client.get(reverse("invoice-list")).data["results"][0]["payment_status"]
+
+    def test_the_payment_status_follows_the_shipment(self):
+        self.sent_invoice()
+
+        for shipment_status, expected in (
+            (Package.Status.QUOTED, "unpaid"),
+            (Package.Status.PAID, "paid"),
+            (Package.Status.DELIVERED, "paid"),
+            (Package.Status.CANCELLED, "cancelled"),
+        ):
+            # A plain QuerySet: Package's own refuses to change a shipment that
+            # has left, and this only needs the column set for the test.
+            QuerySet(model=Package).filter(pk=self.package.pk).update(status=shipment_status)
+            self.assertEqual(self.payment_status_shown(), expected, shipment_status)
+
+    def test_a_payment_made_online_shows_as_paid(self):
+        invoice = self.sent_invoice()
+        Package.objects.filter(pk=self.package.pk).update(status=Package.Status.QUOTED)
+        Invoice.objects.filter(pk=invoice.pk).update(reference="PLSM-10231")
+        online = PaymentInvoice.objects.create(number="PLSM-10231", amount=100)
+        # Asked for but not paid yet: still owed.
+        self.assertEqual(self.payment_status_shown(), "unpaid")
+
+        online.status = PaymentInvoice.Status.PAID
+        online.save()
+
+        self.assertEqual(self.payment_status_shown(), "paid")
 
     def test_a_row_whose_file_is_missing_is_a_404_not_a_500(self):
         """A media directory restored without its contents. The row is still

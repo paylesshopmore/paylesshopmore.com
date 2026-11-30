@@ -30,6 +30,7 @@ that is an internal record, not a shipment update.
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q, Value
@@ -370,6 +371,16 @@ class IntakeSheet(models.Model):
             # The dashboard's default view: one status, newest first.
             models.Index(fields=["status", "-created_at"]),
         ]
+
+    def clean(self):
+        """Checks for the Django admin's form."""
+        # Imported here, like the other bookings imports in this app.
+        from bookings.models import ShippingNumberSequence
+
+        super().clean()
+        error = ShippingNumberSequence.typed_error(self.reference)
+        if error:
+            raise ValidationError({"reference": error})
 
     def __str__(self):
         return f"Intake sheet {self.label}"

@@ -24,9 +24,14 @@ function toInvoice(data) {
     // customer downloads agree.
     datedOn: data.dated_on,
     sentAt: data.sent_at,
-    // Points at the API view that checks the session, never at /media. The
+    // 'paid', 'unpaid' or 'cancelled' (the shipment was). Decided by the
+    // server, see Invoice.payment_status.
+    paymentStatus: data.payment_status,
+    // Both point at the API view that checks the session, never at /media. The
     // PDF is a document with somebody's name, address and shipment value on
-    // it, so it is not something a guessed filename should reach.
+    // it, so it is not something a guessed filename should reach. viewUrl
+    // opens it in the browser, downloadUrl saves it.
+    viewUrl: data.view_url,
     downloadUrl: data.download_url,
   };
 }
@@ -37,6 +42,7 @@ function toInvoice(data) {
  * only the shape.
  */
 export async function listInvoices() {
-  const data = await request('/invoices/');
+  // 200 is the API's largest page; without it only the newest 25 would show.
+  const data = await request('/invoices/?page_size=200');
   return (data.results ?? data).map(toInvoice);
 }

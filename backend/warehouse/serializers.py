@@ -398,6 +398,15 @@ class IntakeSheetSerializer(serializers.ModelSerializer):
             for key, value in totals.items()
         }
 
+    def validate_reference(self, value):
+        # Imported here, like the other bookings imports in this app.
+        from bookings.models import ShippingNumberSequence
+
+        error = ShippingNumberSequence.typed_error(value)
+        if error:
+            raise serializers.ValidationError(error)
+        return value
+
     def create(self, validated_data):
         lines = validated_data.pop("measurements", None)
         # "Datum aanname goederen": the day the sheet is started, unless the

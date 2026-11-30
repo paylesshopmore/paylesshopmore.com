@@ -986,6 +986,8 @@ export const translations = {
         tracking: 'Track & Trace',
         shipments: 'Mijn zendingen',
         bookings: 'Mijn boekingen',
+        requests: 'Mijn aanvragen',
+        offers: 'Mijn offertes',
         invoices: 'Mijn facturen',
         password: 'Wachtwoord wijzigen',
         twoFactor: 'Tweestapsverificatie',
@@ -1034,8 +1036,26 @@ export const translations = {
         no: 'Nee',
         orders: 'Uw bestellingen',
         openFile: 'Openen:',
+        tour: {
+          replay: 'Laat zien hoe ik mijn factuur toevoeg',
+          intro: {
+            title: 'Voeg uw factuur in een paar klikken toe',
+            text: 'De douane berekent de invoerrechten aan de hand van uw factuur.',
+          },
+          stores: {
+            title: 'Elke winkel heeft een eigen vak',
+            text: 'Zet elke factuur in het vak van de winkel waar u hebt gekocht.',
+          },
+          add: {
+            title: 'Klik op ‘+ Document toevoegen’',
+            text: 'PDF, JPG, PNG of WebP. De factuur (het belangrijkst), de orderbevestiging en de track-and-trace.',
+          },
+          files: {
+            title: 'Hier verschijnen uw bestanden',
+            text: 'Klik op een bestand om te controleren of de naam van de winkel, het ordernummer en de totaalprijs leesbaar zijn.',
+          },
+        },
         documents: {
-          intro: 'Documenten zoals de orderbevestiging, factuur of track-and-trace kunt u ook later per winkel toevoegen.',
           closed: 'Deze boeking is verzonden of geannuleerd: documenten kunnen niet meer worden gewijzigd.',
           add: 'Document toevoegen',
           kind: 'Soort document',
@@ -1218,15 +1238,44 @@ export const translations = {
           cancelled: 'Deze zending is geannuleerd en kan niet meer worden gewijzigd.',
         },
       },
+      requests: {
+        intro: 'Uw offerteaanvragen en onze antwoorden, als gesprek.',
+        failed: 'Uw aanvragen konden niet worden geladen.',
+        asked: 'Uw aanvraag voor {destination}',
+        you: 'U',
+        company: 'Pay Less Shop More',
+        noMessage: 'Geen bericht toegevoegd.',
+        waiting: 'Wij hebben uw aanvraag ontvangen. Ons antwoord verschijnt hier.',
+        offer: 'Offerte {number}',
+        state: {
+          waiting: 'Wacht op antwoord',
+          answered: 'Beantwoord',
+          accepted: 'Geaccepteerd',
+          declined: 'Afgewezen',
+        },
+      },
+      offers: {
+        intro: 'De offertes die wij u hebben gestuurd, als pdf om te bekijken of te downloaden.',
+        failed: 'Uw offertes konden niet worden geladen.',
+        validUntil: 'Prijs geldig tot en met {date}',
+        state: {
+          sent: 'Geldig',
+          expired: 'Verlopen',
+        },
+      },
       invoices: {
         intro:
-          'Van elke betaalde zending maken wij een factuur. Zodra die verstuurd is, staat hij hier klaar als pdf.',
-        loading: 'Uw facturen worden geladen…',
-        empty: 'U heeft nog geen facturen. Zij verschijnen hier zodra een zending betaald en verwerkt is.',
+          'De facturen die wij u hebben gestuurd, als pdf om te bekijken of te downloaden.',
         failed: 'Uw facturen konden niet worden geladen.',
         retry: 'Opnieuw proberen',
         tracking: 'Zending',
+        view: 'Bekijk pdf',
         download: 'Download pdf',
+        paymentStatus: {
+          paid: 'Betaald',
+          unpaid: 'Niet betaald',
+          cancelled: 'Zending geannuleerd',
+        },
       },
       notifications: {
         shipping: 'Updates over mijn zendingen',
@@ -2244,6 +2293,12 @@ export const translations = {
     // src/components/Tutorial/tutorialSteps.js. Each step has a `title` and
     // optionally `text`, `points` (bullet list), `note` and `warning`.
     // Shipping times are NOT here: they come from src/data/destinations.js.
+    // The buttons of components/GuidedTour that differ from the onboarding
+    // tour's; the others are shared with it.
+    guidedTour: {
+      skip: 'Overslaan',
+      gotIt: 'Begrepen',
+    },
     onboarding: {
       stepOf: 'Stap {current} van {total}',
       progressLabel: 'Voortgang van de uitleg',
@@ -2991,7 +3046,7 @@ export const translations = {
           prealert: { title: 'Een pakket vooraanmelden', text: 'Is er een pakket onderweg naar ons magazijn? Meld het hier aan met het trackingnummer, de koerier, de winkel en wat erin zit. Een aangegeven waarde is niet meer nodig. Voeg de factuur van de winkel toe, dan gaat de douane sneller.' },
           handover: { title: 'Bezorgen of zelf ophalen', text: 'Klik op een zending en kies hoe u hem wilt ontvangen: "Bezorgen" of "Zelf ophalen". U kiest maar één keer: eerst vragen wij of u het zeker weet, daarna staat de keuze vast. Wilt u het later toch wijzigen? Klik in de zending op ons e-mailadres; het onderwerp met uw zendingnummer staat er al in.' },
           bookings: { title: 'Mijn boekingen', text: 'Alles wat u via de boekingsbon heeft aangemeld. Klik op een boeking om te zien wat u heeft ingevuld.' },
-          invoices: { title: 'Mijn facturen', text: 'Hier vindt u onze facturen voor uw zendingen, om te bekijken of te downloaden.' },
+          invoices: { title: 'Mijn facturen', text: 'Zodra wij u een factuur sturen, staat die hier om te bekijken of te downloaden.' },
           notifications: { title: 'Meldingen', text: 'Kies welke e-mails u van ons wilt ontvangen.' },
         },
         prealert: {
@@ -4107,6 +4162,8 @@ export const translations = {
         tracking: 'Track & Trace',
         shipments: 'My shipments',
         bookings: 'My bookings',
+        requests: 'My requests',
+        offers: 'My offers',
         invoices: 'My invoices',
         password: 'Change password',
         twoFactor: 'Two-factor sign-in',
@@ -4155,8 +4212,26 @@ export const translations = {
         no: 'No',
         orders: 'Your orders',
         openFile: 'Open:',
+        tour: {
+          replay: 'Show me how to add my invoice',
+          intro: {
+            title: 'Add your invoice in a few clicks',
+            text: 'Customs uses your invoice (factuur) to calculate the import duties.',
+          },
+          stores: {
+            title: 'Every store has its own box',
+            text: 'Put each invoice in the box of the store you bought from.',
+          },
+          add: {
+            title: 'Click ‘+ Add document’',
+            text: 'PDF, JPG, PNG or WEBP. Your invoice (most important), the order confirmation and the track-and-trace.',
+          },
+          files: {
+            title: 'Your files appear here',
+            text: 'Click a file to check that the store name, order number and total price are readable.',
+          },
+        },
         documents: {
-          intro: 'You can add documents such as the order confirmation, invoice or track-and-trace per store at any time.',
           closed: 'This booking has been shipped or cancelled: documents can no longer be changed.',
           add: 'Add document',
           kind: 'Type of document',
@@ -4339,15 +4414,44 @@ export const translations = {
           cancelled: 'This shipment was cancelled and can no longer be changed.',
         },
       },
+      requests: {
+        intro: 'Your quote requests and our answers, as a conversation.',
+        failed: 'Your requests could not be loaded.',
+        asked: 'Your request for {destination}',
+        you: 'You',
+        company: 'Pay Less Shop More',
+        noMessage: 'No message added.',
+        waiting: 'We have received your request. Our answer will appear here.',
+        offer: 'Offer {number}',
+        state: {
+          waiting: 'Waiting for our answer',
+          answered: 'Answered',
+          accepted: 'Accepted',
+          declined: 'Declined',
+        },
+      },
+      offers: {
+        intro: 'The offers we have sent you, as PDFs to view or download.',
+        failed: 'Your offers could not be loaded.',
+        validUntil: 'Price valid until {date}',
+        state: {
+          sent: 'Valid',
+          expired: 'Expired',
+        },
+      },
       invoices: {
         intro:
-          'We raise an invoice for every paid shipment. Once it has been sent, it is here as a PDF.',
-        loading: 'Loading your invoices…',
-        empty: 'You have no invoices yet. They appear here once a shipment has been paid for and processed.',
+          'The invoices we have sent you, as PDFs to view or download.',
         failed: 'Your invoices could not be loaded.',
         retry: 'Try again',
         tracking: 'Shipment',
+        view: 'View PDF',
         download: 'Download PDF',
+        paymentStatus: {
+          paid: 'Paid',
+          unpaid: 'Not paid',
+          cancelled: 'Shipment cancelled',
+        },
       },
       notifications: {
         shipping: 'Updates about my shipments',
@@ -5356,6 +5460,12 @@ export const translations = {
     // src/components/Tutorial/tutorialSteps.js. Each step has a `title` and
     // optionally `text`, `points` (bullet list), `note` and `warning`.
     // Shipping times are NOT here: they come from src/data/destinations.js.
+    // The buttons of components/GuidedTour that differ from the onboarding
+    // tour's; the others are shared with it.
+    guidedTour: {
+      skip: 'Skip',
+      gotIt: 'Got it',
+    },
     onboarding: {
       stepOf: 'Step {current} of {total}',
       progressLabel: 'Tour progress',
@@ -6103,7 +6213,7 @@ export const translations = {
           prealert: { title: 'Pre-alert a parcel', text: 'Is a parcel on its way to our warehouse? Tell us about it here with the tracking number, the courier, the shop and what is inside. A declared value is no longer needed. Add the shop\'s invoice and customs goes faster.' },
           handover: { title: 'Delivery or pick it up yourself', text: 'Click a shipment and choose how you want to receive it: "Delivery" or "Pick it up myself". You choose only once: we first ask if you are sure, then the choice is fixed. Want to change it later after all? Click our e-mail address in the shipment; the subject with your shipment number is already filled in.' },
           bookings: { title: 'My bookings', text: 'Everything you sent us with the booking form. Click a booking to see what you filled in.' },
-          invoices: { title: 'My invoices', text: 'Find our invoices for your shipments here, to view or download.' },
+          invoices: { title: 'My invoices', text: 'Once we send you an invoice, it appears here to view or download.' },
           notifications: { title: 'Notifications', text: 'Choose which emails you want to receive from us.' },
         },
         prealert: {
@@ -7108,6 +7218,8 @@ export const translations = {
         tracking: 'Track & Trace',
         shipments: 'Mi enbionan',
         bookings: 'Mi boekingnan',
+        requests: 'Mi petishonnan',
+        offers: 'Mi ofèrtanan',
         invoices: 'Mi fakturanan',
         password: 'Kambia kontraseña',
         twoFactor: 'Verifikashon di dos paso',
@@ -7156,8 +7268,26 @@ export const translations = {
         no: 'Nò',
         orders: 'Bo òrdunan',
         openFile: 'Habri:',
+        tour: {
+          replay: 'Mustra mi kon pa agregá mi faktura',
+          intro: {
+            title: 'Agregá bo faktura den un par di klek',
+            text: 'Duana ta usa bo faktura pa kalkulá e derechonan di importashon.',
+          },
+          stores: {
+            title: 'Kada tienda tin su mes kaha',
+            text: 'Pone kada faktura den e kaha di e tienda kaminda bo a kumpra.',
+          },
+          add: {
+            title: 'Klek riba ‘+ Agregá dokumento’',
+            text: 'PDF, JPG, PNG òf WEBP. Bo faktura (esun mas importante), e konfirmashon di òrdu i e track-and-trace.',
+          },
+          files: {
+            title: 'Bo dokumentonan ta aparesé akinan',
+            text: 'Klek riba un dokumento pa kontrolá ku e nòmber di e tienda, e number di òrdu i e preis total por wòrdu lesá.',
+          },
+        },
         documents: {
-          intro: 'Bo por agregá dokumentonan manera e konfirmashon di òrdu, faktura òf track-and-trace pa kada tienda ora ku bo ke.',
           closed: 'E boeking aki a wòrdu mandá òf kanselá: no por kambia dokumentonan mas.',
           add: 'Agregá dokumento',
           kind: 'Sorto di dokumento',
@@ -7341,15 +7471,44 @@ export const translations = {
           cancelled: 'E enbio aki a wòrdu kanselá i no por wòrdu kambiá mas.',
         },
       },
+      requests: {
+        intro: 'Bo petishonnan di ofèrta i nos kontestanan, manera un kòmbersashon.',
+        failed: 'No por a karga bo petishonnan.',
+        asked: 'Bo petishon pa {destination}',
+        you: 'Abo',
+        company: 'Pay Less Shop More',
+        noMessage: 'No a agregá mensahe.',
+        waiting: 'Nos a risibí bo petishon. Nos kontesta lo aparesé akinan.',
+        offer: 'Ofèrta {number}',
+        state: {
+          waiting: 'Ta warda kontesta',
+          answered: 'Kontestá',
+          accepted: 'Aseptá',
+          declined: 'Rechasá',
+        },
+      },
+      offers: {
+        intro: 'E ofèrtanan ku nos a manda bo, komo pdf pa wak òf deskargá.',
+        failed: 'No por a karga bo ofèrtanan.',
+        validUntil: 'Preis bálido te ku {date}',
+        state: {
+          sent: 'Bálido',
+          expired: 'Vensí',
+        },
+      },
       invoices: {
         intro:
-          'Nos ta traha un faktura pa kada enbio pagá. Ora e ta mandá, e ta pará akinan komo pdf.',
-        loading: 'Ta karga bo fakturanan…',
-        empty: 'Ainda bo no tin faktura. Nan ta aparesé akinan ora un enbio ta pagá i prosesá.',
+          'E fakturanan ku nos a manda bo, komo pdf pa wak òf deskargá.',
         failed: 'No por a karga bo fakturanan.',
         retry: 'Purba atrobe',
         tracking: 'Enbio',
+        view: 'Wak pdf',
         download: 'Baha pdf',
+        paymentStatus: {
+          paid: 'Pagá',
+          unpaid: 'No pagá',
+          cancelled: 'Enbio kanselá',
+        },
       },
       notifications: {
         shipping: 'Notisia tokante mi enbionan',
@@ -8362,6 +8521,12 @@ export const translations = {
     // optionally `text`, `points` (bullet list), `note` and `warning`.
     // Shipping times are NOT here: they come from src/data/destinations.js.
     // NOTE: needs review by a native speaker, like the rest of this section.
+    // The buttons of components/GuidedTour that differ from the onboarding
+    // tour's; the others are shared with it.
+    guidedTour: {
+      skip: 'Salta',
+      gotIt: 'Mi a komprondé',
+    },
     onboarding: {
       stepOf: 'Paso {current} di {total}',
       progressLabel: 'Progreso di e gia',
@@ -9110,7 +9275,7 @@ export const translations = {
           prealert: { title: 'Avisá un pakete promé', text: 'Tin un pakete ta bini na nos pakus? Avisá nos aki ku e number di tracking, e kurier, e tienda i kiko tin aden. No ta nesesario mas pa duna un balor. Agregá e faktura di e tienda, anto duana ta bai mas lihé.' },
           handover: { title: 'Entregá òf bin buska', text: 'Klek riba un enbio i skohe kon bo ke risibí e: "Entregá" òf "Mi ta bin buska e". Bo ta skohe un biaha so: promé nos ta puntra si bo ta sigur, despues e skohe ta fiho. Bo ke kambi\'é despues tòg? Klek riba nos adrès di e-mail den e enbio; e tópiko ku bo number di enbio ta yená kaba.' },
           bookings: { title: 'Mi boekingnan', text: 'Tur loke bo a manda nos ku e formulario di boeking. Klek riba un boeking pa mira kiko bo a yena.' },
-          invoices: { title: 'Mi fakturanan', text: 'Akinan bo ta haña nos fakturanan pa bo enbionan, pa wak òf deskargá.' },
+          invoices: { title: 'Mi fakturanan', text: 'Ora nos manda bo un faktura, e ta aparesé akinan pa wak òf deskargá.' },
           notifications: { title: 'Notifikashon', text: 'Skohe kua e-mail bo ke risibí di nos.' },
         },
         prealert: {

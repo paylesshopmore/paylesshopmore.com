@@ -53,7 +53,7 @@ PUBLIC = re.compile(
 # What a signed-in customer may call at all. Their own records only; the
 # victim's ids in the URL must still be refused (see test_customer_idor).
 CUSTOMER_ROUTES = re.compile(
-    r"^api/(auth/|profile|addresses|documents|invoices|notifications|packages|prealerts|"
+    r"^api/(auth/|profile|addresses|documents|invoices|offers|my-requests|notifications|packages|prealerts|"
     r"bookings|track|stats|blog|shops|contact|quote|health|ready|client-errors|assistant|site/$|feedback/|"
     r"pricing/handling/$)|^api/staff/warehouse/access/$"
 )

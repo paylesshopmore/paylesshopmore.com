@@ -80,6 +80,8 @@ const TwoFactorPage = lazy(() => import('./pages/TwoFactor/TwoFactorPage'));
 const DashboardLayout = lazy(() => import('./pages/Dashboard/DashboardLayout'));
 const Overview = lazy(() => import('./pages/Dashboard/Overview'));
 const Quotes = lazy(() => import('./pages/Dashboard/Quotes'));
+const Offers = lazy(() => import('./pages/Dashboard/Offers'));
+const OfferEditor = lazy(() => import('./pages/Dashboard/offer/OfferEditor'));
 const Messages = lazy(() => import('./pages/Dashboard/Messages'));
 const FeedbackPage = lazy(() => import('./pages/Dashboard/Feedback'));
 const Packages = lazy(() => import('./pages/Dashboard/Packages'));
@@ -382,6 +384,9 @@ export default function App() {
             >
               <Route index element={<Overview />} />
               <Route path="quotes" element={<Quotes />} />
+              <Route path="offers" element={<Offers />} />
+              <Route path="offers/new" element={<OfferEditor />} />
+              <Route path="offers/:id" element={<OfferEditor />} />
               <Route path="messages" element={<Messages />} />
               {/* Website feedback and delivery reviews. */}
               <Route path="feedback" element={<FeedbackPage />} />

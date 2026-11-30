@@ -5,6 +5,7 @@ input and nothing here is ever rendered as HTML.
 """
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import models
 
 
@@ -116,6 +117,20 @@ def quote_upload_path(instance, filename):
     return f"quotes/{filename}"
 
 
+def account_for_email(email):
+    """The active account with this e-mail address, or None. (Addresses are
+    unique among accounts, whatever the capitals.)
+
+    Used to put a quote request or an offer on somebody's profile page.
+    Signing up does not prove an address is the person's own; the office
+    accepted that for these.
+    """
+    email = (email or "").strip()
+    if not email:
+        return None
+    return get_user_model().objects.filter(email__iexact=email, is_active=True).first()
+
+
 class QuoteRequest(models.Model):
     """A "request a quote" submission from a destination page."""
 
@@ -124,6 +139,18 @@ class QuoteRequest(models.Model):
         QUOTED = "quoted", "Quote sent"
         ACCEPTED = "accepted", "Accepted"
         DECLINED = "declined", "Declined"
+
+    # Whose profile page shows it ("My requests"): who was signed in when it
+    # was sent, else the account with its e-mail address. Stored rather than
+    # looked up by address each time, so that changing an account's e-mail
+    # does not hand it somebody else's requests.
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="quote_requests",
+    )
 
     # The island the request came from, as shown on that page.
     destination = models.CharField(max_length=100)

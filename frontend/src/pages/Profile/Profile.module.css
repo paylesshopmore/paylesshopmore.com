@@ -285,6 +285,9 @@
 
 .invoice {
   display: flex;
+  /* The amount and buttons move to their own line when the card is too narrow
+     to hold them beside the text. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -296,6 +299,7 @@
 }
 
 .invoiceText {
+  flex: 1 1 14rem;
   min-width: 0;
 }
 
@@ -347,6 +351,33 @@
 .invoiceDownload:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+}
+
+/* View and download, kept side by side. */
+.invoiceActions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* "Paid" / "Not paid". Green and amber; anything else stays grey. */
+.paymentStatus {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.paymentStatus[data-status='paid'] {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.paymentStatus[data-status='unpaid'] {
+  background: #fffbeb;
+  color: #92400e;
 }
 
 /* The retry inside the failure message. A button, because it does something
@@ -685,9 +716,26 @@
     align-items: flex-start;
   }
 
+  /* Stacked here, where a basis would set a height instead of a width. */
+  .invoiceText {
+    flex: none;
+  }
+
   .invoiceRight {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
+    row-gap: 0.65rem;
+  }
+
+  /* On a phone the two buttons get a row of their own, half each. */
+  .invoiceActions {
+    width: 100%;
+  }
+
+  .invoiceActions .invoiceDownload {
+    flex: 1 1 0;
+    text-align: center;
   }
 
   .card {
@@ -1356,6 +1404,31 @@
 
 .docAdd:hover {
   text-decoration: underline;
+}
+
+/* "Show me how to add my invoice", under the first store's "+ Add document". */
+.tourReplay {
+  align-self: flex-start;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #eab308;
+  border-radius: 999px;
+  background: #fef9c3;
+  color: #0b2545;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tourReplay:hover {
+  background: #fef08a;
+}
+
+.tourReplay:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
 }
 
 .docForm {

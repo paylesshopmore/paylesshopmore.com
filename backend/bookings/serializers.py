@@ -19,6 +19,7 @@ from .models import (
     BookingAttachment,
     BookingOrder,
     BookingProduct,
+    ShippingNumberSequence,
     validate_product_url,
 )
 from .shipments import ready_to_invoice, why_no_shipment
@@ -393,6 +394,9 @@ class StaffOrderSerializer(_OrderSerializer):
     invoice_requested_by_name = serializers.SerializerMethodField()
     # Who asked for the order confirmation (the office only).
     confirmation_requested_by_name = serializers.SerializerMethodField()
+    # Did the customer get the invoice request? When the e-mail went out and
+    # when they read the notification (the office only).
+    invoice_request_delivery = serializers.SerializerMethodField()
 
     class Meta(_OrderSerializer.Meta):
         fields = [
@@ -401,6 +405,7 @@ class StaffOrderSerializer(_OrderSerializer):
             "invoice_requested_at",
             "invoice_requested_by_name",
             "confirmation_requested_by_name",
+            "invoice_request_delivery",
         ]
         read_only_fields = fields
 
@@ -412,6 +417,23 @@ class StaffOrderSerializer(_OrderSerializer):
 
     def get_confirmation_requested_by_name(self, order):
         return _person(order.confirmation_requested_by)
+
+    def get_invoice_request_delivery(self, order):
+        """{"emailed_at": ..., "read_at": ...} for the latest invoice request,
+        either value null while it has not happened. null: never asked, or no
+        notification was made for it."""
+        # Imported here, like the notify calls: bookings must not need the
+        # notifications app just to be imported.
+        from notifications.services import find_invoice_request
+
+        notification = find_invoice_request(order)
+        if notification is None:
+            return None
+        when = serializers.DateTimeField().to_representation
+        return {
+            "emailed_at": when(notification.emailed_at) if notification.emailed_at else None,
+            "read_at": when(notification.read_at) if notification.read_at else None,
+        }
 
 # What the sender fills in. Listed by hand: built from `exclude`, this would
 # start accepting `status` the day somebody added a field to the model.
@@ -628,6 +650,12 @@ class StaffBookingSerializer(serializers.ModelSerializer):
     def validate_value_eur(self, value):
         if value is not None and value < 0:
             raise serializers.ValidationError("The value cannot be negative.")
+        return value
+
+    def validate_shipping_number(self, value):
+        error = ShippingNumberSequence.typed_error(value)
+        if error:
+            raise serializers.ValidationError(error)
         return value
 
     def get_account(self, obj):

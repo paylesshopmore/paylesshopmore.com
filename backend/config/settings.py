@@ -95,6 +95,8 @@ INSTALLED_APPS = [
     'enquiries',
     'bookings',
     'invoicing',
+    # Offers ("offertes") built in the dashboard and e-mailed.
+    'offers',
     'notifications',
     'shops',
     'blog',
