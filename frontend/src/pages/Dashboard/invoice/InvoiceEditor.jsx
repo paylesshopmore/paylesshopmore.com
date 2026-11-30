@@ -39,6 +39,7 @@ import {
   updateInvoice,
 } from '../../../api/invoiceEditor';
 import ChargesSection from './ChargesSection';
+import cards from './editorCards.module.css';
 import HeaderSection from './HeaderSection';
 import InsuranceSection from './InsuranceSection';
 import { printSheet } from './printSheet';
@@ -101,7 +102,8 @@ function useSheetScale() {
   useEffect(() => {
     if (!element || typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(([entry]) => {
-      setScale(Math.min(1, (entry.contentRect.width - 24) / SHEET_WIDTH_PX));
+      // Less the frame's padding and border (invoice.scss).
+      setScale(Math.min(1, (entry.contentRect.width - 34) / SHEET_WIDTH_PX));
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -462,7 +464,13 @@ export default function InvoiceEditor() {
         <div className="row g-4">
           {/* ---- the form ---- */}
           <div className={`col-xl-7 ${tab === 'form' ? '' : 'd-none d-xl-block'}`}>
-            <form onSubmit={(event) => event.preventDefault()} noValidate aria-label={tr('editor.formLabel')}>
+            <form
+              // Each step a numbered card - see editorCards.module.css.
+              className={cards.stack}
+              onSubmit={(event) => event.preventDefault()}
+              noValidate
+              aria-label={tr('editor.formLabel')}
+            >
               <LookupSection
                 form={form}
                 onPickCustomer={pickCustomer}
@@ -477,9 +485,9 @@ export default function InvoiceEditor() {
               <SummarySection {...sectionProps} serverCheck={serverCheck} />
 
               {/* ---- the buttons ---- */}
-              <div className="border-top pt-3 mb-4">
-                {form.editable && (
-                  <div className="mb-3" style={{ maxWidth: '24rem' }}>
+              {form.editable && (
+                <div className={cards.card}>
+                  <div style={{ maxWidth: '24rem' }}>
                     <label className="form-label small fw-semibold" htmlFor="save-status">
                       {tr('editor.afterSave')}
                     </label>
@@ -494,45 +502,45 @@ export default function InvoiceEditor() {
                       <option value="sent">{tr('editor.afterSaveSend')}</option>
                     </select>
                   </div>
-                )}
+                </div>
+              )}
 
-                <div className="d-flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-outline-primary" disabled={Boolean(busy)} onClick={calculate}>
-                    {busy === 'calculate' ? tr('common.busy') : tr('editor.calculate')}
-                  </button>
-                  <button type="button" className="btn btn-outline-primary" disabled={Boolean(busy)} onClick={showPdf}>
-                    {busy === 'preview' ? tr('common.busy') : tr('editor.preview')}
-                  </button>
-                  {form.editable && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={Boolean(busy) || blockedByExisting}
-                      onClick={save}
-                    >
-                      {busy === 'save' ? tr('editor.saving') : tr('editor.save')}
-                    </button>
-                  )}
-                  <button type="button" className="btn btn-outline-secondary" disabled={Boolean(busy)} onClick={downloadPdf}>
-                    {busy === 'download' ? tr('common.busy') : tr('editor.download')}
-                  </button>
-                  <button type="button" className="btn btn-outline-secondary" disabled={Boolean(busy)} onClick={print}>
-                    {tr('editor.print')}
-                  </button>
+              <div className={cards.actions}>
+                <button type="button" className="btn btn-outline-primary" disabled={Boolean(busy)} onClick={calculate}>
+                  {busy === 'calculate' ? tr('common.busy') : tr('editor.calculate')}
+                </button>
+                <button type="button" className="btn btn-outline-primary" disabled={Boolean(busy)} onClick={showPdf}>
+                  {busy === 'preview' ? tr('common.busy') : tr('editor.preview')}
+                </button>
+                {form.editable && (
                   <button
                     type="button"
-                    className="btn btn-outline-danger"
-                    disabled={Boolean(busy)}
-                    onClick={() => (hasContent(form) ? setConfirm('clear') : clearForm())}
+                    className="btn btn-primary"
+                    disabled={Boolean(busy) || blockedByExisting}
+                    onClick={save}
                   >
-                    {tr('editor.clear')}
+                    {busy === 'save' ? tr('editor.saving') : tr('editor.save')}
                   </button>
-                  {form.invoiceId && form.editable && config.permissions.can_delete && (
-                    <button type="button" className="btn btn-danger ms-auto" disabled={Boolean(busy)} onClick={() => setConfirm('delete')}>
-                      {tr('editor.delete')}
-                    </button>
-                  )}
-                </div>
+                )}
+                <button type="button" className="btn btn-outline-secondary" disabled={Boolean(busy)} onClick={downloadPdf}>
+                  {busy === 'download' ? tr('common.busy') : tr('editor.download')}
+                </button>
+                <button type="button" className="btn btn-outline-secondary" disabled={Boolean(busy)} onClick={print}>
+                  {tr('editor.print')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-danger"
+                  disabled={Boolean(busy)}
+                  onClick={() => (hasContent(form) ? setConfirm('clear') : clearForm())}
+                >
+                  {tr('editor.clear')}
+                </button>
+                {form.invoiceId && form.editable && config.permissions.can_delete && (
+                  <button type="button" className="btn btn-danger ms-auto" disabled={Boolean(busy)} onClick={() => setConfirm('delete')}>
+                    {tr('editor.delete')}
+                  </button>
+                )}
               </div>
 
               {history.length > 0 && (

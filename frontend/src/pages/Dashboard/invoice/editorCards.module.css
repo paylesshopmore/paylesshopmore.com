@@ -1,0 +1,168 @@
+/* src/pages/Dashboard/invoice/editorCards.module.css
+ *
+ * The card look shared by the invoice editor and the offer builder: each step
+ * on its own white card with a numbered square, softly rounded inputs, and the
+ * buttons in a bar that stays in reach.
+ *
+ * Two ways to make a card:
+ *   .card              on one element (the offer builder)
+ *   .stack > section   every step of a form, numbered by itself (the invoice
+ *                      editor, whose steps are components of their own)
+ *
+ * Both are inside the Bootstrap wrapper (BootstrapScope), so the selectors are
+ * specific enough to win over Bootstrap where they restyle its elements.
+ */
+
+.stack {
+  counter-reset: editor-step;
+}
+
+.card,
+.stack > section {
+  margin-bottom: 1.25rem !important;
+  padding: 1.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgb(11 37 69 / 0.06);
+}
+
+.stack > section {
+  counter-increment: editor-step;
+}
+
+/* A shared section inside a card brings its own bottom margin. */
+.card > section {
+  margin-bottom: 0 !important;
+}
+
+/* ---- headings ------------------------------------------------------------ */
+
+.card .title,
+.card :global(.invoice-section-title),
+.stack > section :global(.invoice-section-title) {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0 0 1.25rem;
+  color: #0b2545;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.step,
+.stack > section :global(.invoice-section-title)::before {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  background: #0b2545;
+  color: #facc15;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.stack > section :global(.invoice-section-title)::before {
+  content: counter(editor-step);
+}
+
+/* ---- inputs -------------------------------------------------------------- */
+
+:is(.card, .stack > section) :global(.form-control),
+:is(.card, .stack > section) :global(.form-select) {
+  min-height: 2.9rem;
+  border-color: #d6deea;
+  border-radius: 12px;
+  background-color: #f8fafc;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+:is(.card, .stack > section) :global(.form-control:hover:not(:disabled)),
+:is(.card, .stack > section) :global(.form-select:hover:not(:disabled)) {
+  border-color: #94a3b8;
+}
+
+:is(.card, .stack > section) :global(.form-control:focus),
+:is(.card, .stack > section) :global(.form-select:focus) {
+  border-color: #1d4ed8;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 4px rgb(29 78 216 / 0.15);
+}
+
+:is(.card, .stack > section) :global(.form-control.is-invalid) {
+  border-color: #b02a37;
+}
+
+/* To read, not to type in: chosen from a list, worked out, or locked. */
+:is(.card, .stack > section) :global(.form-control:read-only),
+:is(.card, .stack > section) :global(.form-control:disabled),
+:is(.card, .stack > section) :global(.form-select:disabled) {
+  background-color: #eef2f7;
+}
+
+:is(.card, .stack > section) :global(textarea.form-control) {
+  min-height: 6rem;
+}
+
+/* A money box is one control: the euro sign and the amount stay joined. */
+:is(.card, .stack > section) :global(.input-group-sm > .form-control) {
+  min-height: 0;
+  border-radius: 0 10px 10px 0;
+}
+
+:is(.card, .stack > section) :global(.input-group-sm > .input-group-text) {
+  border-color: #d6deea;
+  border-radius: 10px 0 0 10px;
+}
+
+:is(.card, .stack > section) :global(.btn) {
+  border-radius: 10px;
+}
+
+/* ---- the buttons --------------------------------------------------------- */
+
+/* In reach at the bottom of the screen. */
+.actions {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.96);
+  box-shadow: 0 12px 32px rgb(11 37 69 / 0.14);
+}
+
+.actions :global(.btn) {
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+@media (max-width: 575px) {
+  .card,
+  .stack > section {
+    padding: 1.1rem;
+  }
+
+  /* On a phone the buttons would cover too much of the screen. */
+  .actions {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.card, .stack > section) :global(.form-control),
+  :is(.card, .stack > section) :global(.form-select) {
+    transition: none;
+  }
+}

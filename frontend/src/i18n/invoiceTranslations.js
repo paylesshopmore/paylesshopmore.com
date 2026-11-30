@@ -85,7 +85,7 @@ export const invoiceTranslations = {
       close: 'Sluiten',
     },
     lookup: {
-      title: '1. Klant en zending',
+      title: 'Klant en zending',
       customer: 'Klant',
       shipment: 'Zending',
       customerLabel: 'Klant of relatienummer',
@@ -97,7 +97,7 @@ export const invoiceTranslations = {
       hasInvoice: 'heeft al een factuur ({status})',
     },
     header: {
-      title: '2. Factuurgegevens',
+      title: 'Factuurgegevens',
       number: 'Factuurnummer',
       numberHint: 'Wordt toegekend bij opslaan.',
       numberHintEditable: 'Staat op het volgende nummer. Pas het aan om verder te tellen vanaf een ander nummer; laat het staan voor het volgende nummer.',
@@ -109,7 +109,7 @@ export const invoiceTranslations = {
       phoneHint: 'Laat leeg als het niet op de factuur hoeft.',
     },
     shipment: {
-      title: '3. Zending',
+      title: 'Zending',
       method: 'Verzendmethode',
       sea: 'Zeevracht',
       air: 'Luchtvracht',
@@ -145,7 +145,7 @@ export const invoiceTranslations = {
       chargeable: 'Belastbaar gewicht (luchtvracht)',
     },
     charges: {
-      title: '4. Kosten ({method})',
+      title: 'Kosten ({method})',
       sea: 'zeevracht',
       air: 'luchtvracht',
       addLabel: 'Kosten toevoegen',
@@ -166,7 +166,7 @@ export const invoiceTranslations = {
       addAdjustment: '+ Verrekening toevoegen',
     },
     insurance: {
-      title: '5. Verzekering',
+      title: 'Verzekering',
       toggle: 'Zending is verzekerd',
       insuredValue: 'Verzekerde waarde',
       ownRisk: 'Eigen risico',
@@ -178,7 +178,7 @@ export const invoiceTranslations = {
       onInvoice: 'Op de factuur:',
     },
     summary: {
-      title: '6. BTW en totaal',
+      title: 'BTW en totaal',
       exportCheck: 'Export buiten de EU gecontroleerd ({rate} BTW)',
       standardHint: 'Niet aangevinkt: het standaardtarief van {rate} geldt.',
       tableLabel: 'Financieel overzicht',
@@ -359,7 +359,7 @@ export const invoiceTranslations = {
       close: 'Close',
     },
     lookup: {
-      title: '1. Customer and shipment',
+      title: 'Customer and shipment',
       customer: 'Customer',
       shipment: 'Shipment',
       customerLabel: 'Customer or relation number',
@@ -371,7 +371,7 @@ export const invoiceTranslations = {
       hasInvoice: 'already has an invoice ({status})',
     },
     header: {
-      title: '2. Invoice details',
+      title: 'Invoice details',
       number: 'Invoice number',
       numberHint: 'Assigned when the invoice is saved.',
       numberHintEditable: 'Starts at the next number. Change it to carry on from a different number; leave it for the next one.',
@@ -383,7 +383,7 @@ export const invoiceTranslations = {
       phoneHint: 'Leave empty if it should not be on the invoice.',
     },
     shipment: {
-      title: '3. Shipment',
+      title: 'Shipment',
       method: 'Shipping method',
       sea: 'Sea freight',
       air: 'Air freight',
@@ -419,7 +419,7 @@ export const invoiceTranslations = {
       chargeable: 'Chargeable weight (air freight)',
     },
     charges: {
-      title: '4. Charges ({method})',
+      title: 'Charges ({method})',
       sea: 'sea freight',
       air: 'air freight',
       addLabel: 'Add charges',
@@ -440,7 +440,7 @@ export const invoiceTranslations = {
       addAdjustment: '+ Add adjustment',
     },
     insurance: {
-      title: '5. Insurance',
+      title: 'Insurance',
       toggle: 'Shipment is insured',
       insuredValue: 'Insured value',
       ownRisk: 'Own risk (deductible)',
@@ -452,7 +452,7 @@ export const invoiceTranslations = {
       onInvoice: 'On the invoice:',
     },
     summary: {
-      title: '6. VAT and total',
+      title: 'VAT and total',
       exportCheck: 'Export outside the EU verified ({rate} VAT)',
       standardHint: 'Not ticked: the standard rate of {rate} applies.',
       tableLabel: 'Financial summary',
@@ -633,7 +633,7 @@ export const invoiceTranslations = {
       close: 'Sera',
     },
     lookup: {
-      title: '1. Kliente i enbio',
+      title: 'Kliente i enbio',
       customer: 'Kliente',
       shipment: 'Enbio',
       customerLabel: 'Kliente òf number di relashon',
@@ -645,7 +645,7 @@ export const invoiceTranslations = {
       hasInvoice: 'tin un factura kaba ({status})',
     },
     header: {
-      title: '2. Detayenan di factura',
+      title: 'Detayenan di factura',
       number: 'Number di factura',
       numberHint: 'Ta wòrdu duná ora di warda.',
       numberHintEditable: 'E ta kuminsá ku e siguiente number. Kambia esaki pa sigui for di un otro number; laga e asina pa e siguiente.',
@@ -657,7 +657,7 @@ export const invoiceTranslations = {
       phoneHint: 'Laga’é bashí si e no mester ta riba e factura.',
     },
     shipment: {
-      title: '3. Enbio',
+      title: 'Enbio',
       method: 'Manera di manda',
       sea: 'Karga pa laman',
       air: 'Karga pa aire',
@@ -693,7 +693,7 @@ export const invoiceTranslations = {
       chargeable: 'Peso pa kobra (karga pa aire)',
     },
     charges: {
-      title: '4. Gastu ({method})',
+      title: 'Gastu ({method})',
       sea: 'karga pa laman',
       air: 'karga pa aire',
       addLabel: 'Agregá gastu',
@@ -714,7 +714,7 @@ export const invoiceTranslations = {
       addAdjustment: '+ Agregá kompensashon',
     },
     insurance: {
-      title: '5. Seguro',
+      title: 'Seguro',
       toggle: 'E enbio ta asegurá',
       insuredValue: 'Balor asegurá',
       ownRisk: 'Riesgo propio',
@@ -726,7 +726,7 @@ export const invoiceTranslations = {
       onInvoice: 'Riba e factura:',
     },
     summary: {
-      title: '6. BTW i total',
+      title: 'BTW i total',
       exportCheck: 'Eksportashon pafó di EU kontrolá ({rate} BTW)',
       standardHint: 'No marká: e tarifa standard di {rate} ta aplika.',
       tableLabel: 'Resúmen finansiero',

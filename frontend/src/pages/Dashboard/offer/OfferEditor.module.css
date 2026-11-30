@@ -1,104 +1,17 @@
 /* src/pages/Dashboard/offer/OfferEditor.module.css
  *
- * The offer builder: each step on its own white card. The page is inside the
- * invoice pages' Bootstrap wrapper (BootstrapScope), so the selectors below
- * are a class deeper than Bootstrap's where they restyle its inputs.
+ * What only the offer builder has. The cards, inputs and button bar are shared
+ * with the invoice editor: ../invoice/editorCards.module.css.
  */
 
 .main {
   max-width: 1040px;
 }
 
-.card {
-  margin-bottom: 1.25rem;
-  padding: 1.5rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow: 0 10px 30px rgb(11 37 69 / 0.06);
-}
-
-/* The charges and totals sections bring their own <section>. */
-.card > section {
-  margin-bottom: 0 !important;
-}
-
-/* Two classes deep, so Bootstrap's own heading size does not win. */
-.card .title,
-.card :global(.invoice-section-title) {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin: 0 0 1.25rem;
-  color: #0b2545;
-  font-size: 1.1rem;
-  font-weight: 800;
-}
-
-.step {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 10px;
-  background: #0b2545;
-  color: #facc15;
-  font-size: 0.95rem;
-  font-weight: 800;
-}
-
-/* ---- inputs -------------------------------------------------------------- */
-
-.card :global(.form-control),
-.card :global(.form-select) {
-  min-height: 2.9rem;
-  border-color: #d6deea;
-  border-radius: 12px;
-  background-color: #f8fafc;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease,
-    background-color 0.15s ease;
-}
-
-.card :global(.form-control:hover:not(:disabled)),
-.card :global(.form-select:hover:not(:disabled)) {
-  border-color: #94a3b8;
-}
-
-.card :global(.form-control:focus),
-.card :global(.form-select:focus) {
-  border-color: #1d4ed8;
-  background-color: #ffffff;
-  box-shadow: 0 0 0 4px rgb(29 78 216 / 0.15);
-}
-
-.card :global(.form-control.is-invalid) {
-  border-color: #b02a37;
-}
-
-/* Chosen from the customer list, or sent: to read, not to type in. */
-.card :global(.form-control:read-only),
-.card :global(.form-control:disabled),
-.card :global(.form-select:disabled) {
-  background-color: #eef2f7;
-}
-
-.card :global(textarea.form-control) {
-  min-height: 6rem;
-}
-
-/* A money box is one control: the euro sign and the amount stay joined. */
-.card :global(.input-group-sm .form-control) {
-  min-height: 0;
-}
-
 /* ---- type it, or choose a customer ---------------------------------------- */
 
-/* Two classes deep: Bootstrap removes a fieldset's margin and padding. */
-.card .segmented {
+/* The class twice, so it wins over Bootstrap's reset of a fieldset. */
+.segmented.segmented {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.25rem;
@@ -146,7 +59,7 @@
   opacity: 0.5;
 }
 
-/* ---- the rest ------------------------------------------------------------- */
+/* ---- their request -------------------------------------------------------- */
 
 .request {
   margin-bottom: 1.25rem;
@@ -156,50 +69,13 @@
   background: #fffbeb;
 }
 
-/* The buttons stay in reach at the bottom of the screen. */
-.actions {
-  position: sticky;
-  bottom: 0.75rem;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-bottom: 1.5rem;
-  padding: 0.85rem 1rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  background: rgb(255 255 255 / 0.96);
-  box-shadow: 0 12px 32px rgb(11 37 69 / 0.14);
-}
-
-.actions :global(.btn) {
-  border-radius: 10px;
-  font-weight: 700;
-}
-
 @media (max-width: 575px) {
-  .card {
-    padding: 1.1rem;
-  }
-
-  .card .segmented {
+  .segmented.segmented {
     display: flex;
   }
 
   .segment {
     flex: 1 1 auto;
     text-align: center;
-  }
-
-  /* On a phone the buttons would cover too much of the screen. */
-  .actions {
-    position: static;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card :global(.form-control),
-  .card :global(.form-select) {
-    transition: none;
   }
 }

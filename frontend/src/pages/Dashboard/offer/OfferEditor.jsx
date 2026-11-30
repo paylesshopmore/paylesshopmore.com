@@ -49,6 +49,7 @@ import {
   toOfferBody,
   validateOffer,
 } from './offerForm';
+import cards from '../invoice/editorCards.module.css';
 import styles from './OfferEditor.module.css';
 import ProfileLink from './ProfileLink';
 import ValidityCalendar from './ValidityCalendar';
@@ -84,7 +85,7 @@ export default function OfferEditorPage() {
 /** The numbered square in front of a card's heading. */
 function Step({ number }) {
   return (
-    <span className={styles.step} aria-hidden="true">
+    <span className={cards.step} aria-hidden="true">
       {number}
     </span>
   );
@@ -387,8 +388,8 @@ function OfferEditor({ id, quoteId }) {
                 </div>
               )}
 
-              <section aria-labelledby="offer-who" className={styles.card}>
-                <h2 id="offer-who" className={styles.title}>
+              <section aria-labelledby="offer-who" className={cards.card}>
+                <h2 id="offer-who" className={cards.title}>
                   <Step number={1} />
                   {d('who')}
                 </h2>
@@ -491,8 +492,8 @@ function OfferEditor({ id, quoteId }) {
                 />
               </section>
 
-              <section aria-labelledby="offer-shipment" className={styles.card}>
-                <h2 id="offer-shipment" className={styles.title}>
+              <section aria-labelledby="offer-shipment" className={cards.card}>
+                <h2 id="offer-shipment" className={cards.title}>
                   <Step number={2} />
                   {d('shipment')}
                 </h2>
@@ -521,7 +522,7 @@ function OfferEditor({ id, quoteId }) {
                 <ValidityCalendar from={validFrom} to={validTo} />
               </section>
 
-              <div className={styles.card}>
+              <div className={cards.card}>
                 <ChargesSection
                   form={form}
                   update={update}
@@ -538,7 +539,7 @@ function OfferEditor({ id, quoteId }) {
                   }
                 />
               </div>
-              <div className={styles.card}>
+              <div className={cards.card}>
                 <SummarySection
                   form={form}
                   update={update}
@@ -556,7 +557,7 @@ function OfferEditor({ id, quoteId }) {
                 />
               </div>
 
-              <div className={styles.actions}>
+              <div className={cards.actions}>
                 {editable ? (
                   <>
                     <button type="button" className="btn btn-primary" disabled={Boolean(busy)} onClick={save}>

@@ -56,10 +56,11 @@
     position: sticky;
     top: 1rem;
     overflow: hidden;
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--bs-border-radius);
-    background: #e9ecef;
-    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: #e8eef6;
+    box-shadow: 0 10px 30px rgb(11 37 69 / 0.08);
+    padding: 16px;
   }
 
   .money-input {
