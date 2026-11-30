@@ -112,8 +112,12 @@
 
 /* A money box is one control: the euro sign and the amount stay joined. */
 :is(.card, .stack > section) :global(.input-group-sm > .form-control) {
-  min-height: 0;
   border-radius: 0 10px 10px 0;
+}
+
+/* A charge line: the description and the amount are the same height. */
+:is(.card, .stack > section) :global(.charge-row .form-control) {
+  min-height: 2.6rem;
 }
 
 :is(.card, .stack > section) :global(.input-group-sm > .input-group-text) {

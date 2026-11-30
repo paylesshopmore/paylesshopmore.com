@@ -54,7 +54,7 @@
   // with a CSS transform, so what you see is the printed page in miniature.
   .invoice-preview-frame {
     position: sticky;
-    top: 1rem;
+    top: 5rem; // below the dashboard's top bar
     overflow: hidden;
     border: 1px solid #e2e8f0;
     border-radius: 18px;
