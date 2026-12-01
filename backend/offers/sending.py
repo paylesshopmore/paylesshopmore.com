@@ -2,7 +2,7 @@
 
 An offer becomes "sent" only when the e-mail really went out. If the mail
 server fails, it stays a draft with the reason in `send_error`, so nobody
-thinks the customer has a price that never arrived - and its 32 days have not
+thinks the customer has a price that never arrived - and its days have not
 started.
 """
 
@@ -31,9 +31,11 @@ WORDING = {
             "Beste {name},\n\n"
             "In de bijlage vindt u onze offerte {number}.\n"
             "Totaal: {total}\n"
-            "Deze prijs is geldig tot en met {until}.\n\n"
+            "{validity}\n\n"
             "Heeft u vragen? Beantwoord dan deze e-mail.\n"
         ),
+        "until": "Deze prijs is geldig tot en met {until}.",
+        "range": "Deze prijs is geldig van {since} tot en met {until}.",
         "profile": "U vindt de offerte ook op uw profielpagina: {url}\n",
     },
     "en": {
@@ -42,9 +44,11 @@ WORDING = {
             "Dear {name},\n\n"
             "Attached you will find our offer {number}.\n"
             "Total: {total}\n"
-            "This price is valid until {until}.\n\n"
+            "{validity}\n\n"
             "Any questions? Just reply to this e-mail.\n"
         ),
+        "until": "This price is valid until {until}.",
+        "range": "This price is valid from {since} until {until}.",
         "profile": "You can also find the offer on your profile page: {url}\n",
     },
     "pap": {
@@ -53,9 +57,11 @@ WORDING = {
             "Apresiabel {name},\n\n"
             "Den e adhunto bo ta haña nos ofèrta {number}.\n"
             "Total: {total}\n"
-            "E preis aki ta bálido te ku {until}.\n\n"
+            "{validity}\n\n"
             "Bo tin pregunta? Kontestá e e-mail aki.\n"
         ),
+        "until": "E preis aki ta bálido te ku {until}.",
+        "range": "E preis aki ta bálido for di {since} te ku {until}.",
         "profile": "Bo ta haña e ofèrta tambe riba bo página di perfil: {url}\n",
     },
 }
@@ -63,6 +69,14 @@ WORDING = {
 
 class AlreadySent(Exception):
     """The offer is no longer a draft: somebody else sent it first."""
+
+
+class DayPassed(Exception):
+    """A picked day is already over. `field` says which one."""
+
+    def __init__(self, field):
+        super().__init__(field)
+        self.field = field
 
 
 def lines_of(offer):
@@ -78,6 +92,12 @@ def build_email(offer, pdf):
         "total": money(offer.totals()["total"]),
         "until": f"{offer.valid_until:%d-%m-%Y}",
     }
+    # "From ... until" only for a price that starts after the day it is sent.
+    starts_later = offer.valid_from and offer.valid_from > offer.offer_date
+    values["validity"] = words["range" if starts_later else "until"].format(
+        since=f"{offer.valid_from:%d-%m-%Y}" if starts_later else "",
+        until=values["until"],
+    )
     body = words["body"].format(**values)
     if offer.customer_id:
         body += "\n" + words["profile"].format(url=f"{settings.FRONTEND_URL}/profile#offers")
@@ -106,12 +126,20 @@ def send_offer(offer_id):
         offer.link_by_email()
         today = timezone.localdate()
         offer.offer_date = today
-        offer.valid_until = Offer.last_valid_day(today)
+        if offer.valid_from is None:
+            offer.valid_from = today
+        elif offer.valid_from < today:
+            raise DayPassed("valid_from")
+        if offer.valid_until is None:
+            offer.valid_until = Offer.last_valid_day(offer.valid_from)
+        elif offer.valid_until < today:
+            raise DayPassed("valid_until")
         pdf = render_offer_pdf(
             offer,
             lines_of(offer),
             number=offer.number,
             offer_date=offer.offer_date,
+            valid_from=offer.valid_from,
             valid_until=offer.valid_until,
         )
 

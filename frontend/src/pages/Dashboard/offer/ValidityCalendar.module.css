@@ -27,7 +27,7 @@
   color: #ffffff;
 }
 
-.heading {
+.calendar .heading {
   margin: 0;
   color: #cbd5e1;
   font-size: 0.75rem;
@@ -52,7 +52,7 @@
   gap: 1rem;
 }
 
-.edge {
+.calendar .edge {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -91,10 +91,17 @@
 
 /* ---- the calendar -------------------------------------------------------- */
 
-.grid {
+.month {
   flex: 2 1 18rem;
   align-self: center;
-  margin: 1rem;
+  /* A price weeks ahead makes a long calendar: it scrolls in its box. */
+  max-height: 30rem;
+  overflow-y: auto;
+}
+
+.grid {
+  width: calc(100% - 2rem);
+  margin: 0.75rem 1rem 1rem;
   border-collapse: separate;
   border-spacing: 0 4px;
   table-layout: fixed;
@@ -162,6 +169,182 @@
   font-weight: 800;
 }
 
+/* ---- choosing the last day ----------------------------------------------- */
+
+/* A day that can be picked is a button that looks like the day. */
+button.day {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Round like the other days: Bootstrap squares off every button. */
+.grid td button.day {
+  border-radius: 999px;
+}
+
+.grid td button.day:hover {
+  background: #fde047;
+  color: #0b2545;
+}
+
+.grid td button.day:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 1px;
+}
+
+/* Days after the last one, offered to click: readable on white. */
+.grid td:not([data-place]) button.day {
+  color: #475569;
+}
+
+/* ---- the switch ---------------------------------------------------------- */
+
+.calendar .switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.track {
+  position: relative;
+  width: 2.5rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  background: #64748b;
+  transition: background 0.15s ease;
+}
+
+.thumb {
+  position: absolute;
+  top: 0.175rem;
+  left: 0.175rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: transform 0.15s ease;
+}
+
+.switch[aria-checked='true'] .track {
+  background: #facc15;
+}
+
+.switch[aria-checked='true'] .thumb {
+  transform: translateX(1.15rem);
+}
+
+/* ---- the two date boxes -------------------------------------------------- */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* Two classes deep: Bootstrap makes every label inline. */
+.editor .editorField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.editorField input {
+  min-height: 2.4rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0b2545;
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.editor .reset {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #facc15;
+  border-radius: 999px;
+  background: transparent;
+  color: #fde047;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.editor .reset:hover {
+  background: #facc15;
+  color: #0b2545;
+}
+
+/* ---- which day a click sets ---------------------------------------------- */
+
+.targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1rem 1rem 0;
+  color: #475569;
+  font-size: 0.85rem;
+}
+
+.targets .target {
+  padding: 0.3rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0b2545;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.targets .target[aria-pressed='true'] {
+  border-color: #0b2545;
+  background: #0b2545;
+  color: #ffffff;
+}
+
+.switch:focus-visible,
+.editorField input:focus-visible,
+.reset:focus-visible,
+.target:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+
 .grid td[data-today] .day {
   box-shadow: 0 0 0 2px #1d4ed8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .thumb {
+    transition: none;
+  }
 }

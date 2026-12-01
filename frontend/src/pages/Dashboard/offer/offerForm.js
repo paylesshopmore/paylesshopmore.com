@@ -21,6 +21,10 @@ export function formFromDefaults(defaults, config) {
     quote: defaults.quote ?? null,
     // The account whose profile shows it; null: e-mail only.
     customer: null,
+    // The picked days ('YYYY-MM-DD'); null: from sending, for the standard
+    // length.
+    valid_from: null,
+    valid_until: null,
     customer_name: defaults.customer_name ?? '',
     customer_address: '',
     email: defaults.email ?? '',
@@ -36,6 +40,8 @@ export function formFromOffer(offer) {
     ...emptyForm(),
     quote: offer.quote,
     customer: offer.customer ?? null,
+    valid_from: offer.valid_from ?? null,
+    valid_until: offer.valid_until ?? null,
     customer_name: offer.customer_name,
     customer_address: offer.customer_address,
     email: offer.email,
@@ -127,6 +133,8 @@ export function toOfferBody(form) {
   return {
     quote: form.quote,
     customer: form.customer,
+    valid_from: form.valid_from,
+    valid_until: form.valid_until,
     customer_name: form.customer_name.trim(),
     customer_address: form.customer_address.trim(),
     email: form.email.trim(),

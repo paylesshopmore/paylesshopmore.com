@@ -82,6 +82,7 @@ export function toMyOffer(row) {
     state: row.state,
     offerDate: row.offer_date,
     sentAt: row.sent_at,
+    validFrom: row.valid_from,
     validUntil: row.valid_until,
     description: row.goods_description,
     totalEur: row.total_eur,

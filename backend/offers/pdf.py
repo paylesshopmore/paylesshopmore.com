@@ -13,8 +13,6 @@ from reportlab.pdfgen import canvas
 from invoicing import pdf as invoice_pdf
 from invoicing.models import InvoiceSettings
 
-from .models import VALID_DAYS
-
 # The offer's fields that are printed, as invoicing.pdf names them.
 _PRINTED = (
     "port_of_loading", "port_of_discharge", "goods_description", "pieces",
@@ -22,7 +20,9 @@ _PRINTED = (
 )
 
 
-def render_offer_pdf(offer, lines, *, number, offer_date, valid_until, company=None):
+def render_offer_pdf(
+    offer, lines, *, number, offer_date, valid_until, valid_from=None, company=None
+):
     """PDF bytes for an offer.
 
     offer  an Offer, saved or not (the preview draws one that is not)
@@ -34,8 +34,12 @@ def render_offer_pdf(offer, lines, *, number, offer_date, valid_until, company=N
         company = SiteSettings.load()
 
     texts = InvoiceSettings.load().text_snapshot()
+    first = valid_from or offer_date
+    days = (valid_until - first).days
+    # "From" is only said for a price that starts after the offer's own date.
+    since = f"van {first:%d-%m-%Y} " if first > offer_date else ""
     texts["payment_instructions"] = (
-        f"Deze offerte is geldig tot en met {valid_until:%d-%m-%Y} ({VALID_DAYS} dagen)."
+        f"Deze offerte is geldig {since}tot en met {valid_until:%d-%m-%Y} ({days} dagen)."
     )
 
     values = {name: getattr(offer, name) for name in _PRINTED}

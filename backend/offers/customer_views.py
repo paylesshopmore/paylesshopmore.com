@@ -31,7 +31,7 @@ class MyOfferSerializer(serializers.ModelSerializer):
     class Meta:
         model = Offer
         fields = [
-            "id", "number", "state", "offer_date", "sent_at", "valid_until",
+            "id", "number", "state", "offer_date", "sent_at", "valid_from", "valid_until",
             "goods_description", "port_of_discharge", "total_eur",
             "view_url", "download_url",
         ]

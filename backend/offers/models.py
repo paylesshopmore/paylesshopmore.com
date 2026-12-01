@@ -3,13 +3,15 @@
 Built like an invoice - charge lines, VAT, a PDF - but it is not one: there is
 no shipment and no account behind it, only the name and address typed on it.
 
-THE 32-DAY RULE
-    A price is valid for VALID_DAYS days, counted from the day the offer is
-    sent. After that it is "expired". A sent offer can never be changed, so the
-    customer cannot be shown a different price under the same number; to offer
-    again, the office copies it into a new draft (new number, new 32 days).
+HOW LONG A PRICE IS VALID
+    From `valid_from` until `valid_until`. The office may pick either day on a
+    draft; without a choice the price counts from the day the offer is sent,
+    for VALID_DAYS. After the last day the offer is "expired".
+    A sent offer can never be changed, so the customer cannot be shown a
+    different price or date under the same number; to offer again, the office
+    copies it into a new draft (new number, new dates).
 
-    draft  --send-->  sent  --32 days pass-->  expired
+    draft  --send-->  sent  --the last day passes-->  expired
 
 "expired" is not stored: it follows from valid_until and today's date, so no
 nightly job has to run for it to be true.
@@ -25,9 +27,12 @@ from enquiries.models import account_for_email
 from invoicing.calculation import calculate_totals
 from invoicing.models import Invoice, InvoiceLine
 
-# How long a price stays valid after the offer is sent. The one place this
-# number lives; the API sends it to the dashboard.
-VALID_DAYS = 32
+# How long a price stays valid after the offer is sent, unless the office picks
+# another last day. The one place this number lives; the API sends it to the
+# dashboard.
+VALID_DAYS = 30
+# The furthest last day that can be picked, counted from today.
+MAX_VALID_DAYS = 365
 
 
 def offer_pdf_path(instance, filename):
@@ -94,6 +99,10 @@ class Offer(models.Model):
 
     # -- sending --
     offer_date = models.DateField(null=True, blank=True, help_text="The day it was sent.")
+    # On a draft: the days the office picked, or empty for "from sending" and
+    # "VALID_DAYS later". Once sent: always filled in (offers sent before
+    # valid_from existed count from offer_date).
+    valid_from = models.DateField(null=True, blank=True)
     valid_until = models.DateField(null=True, blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
     # Why the last attempt to e-mail it failed; empty when it did not.
@@ -142,9 +151,9 @@ class Offer(models.Model):
         self.customer = account_for_email(self.email)
 
     @staticmethod
-    def last_valid_day(sent_on):
-        """The last day a price sent on `sent_on` still counts."""
-        return sent_on + timedelta(days=VALID_DAYS)
+    def last_valid_day(first_day):
+        """The standard last day of a price that counts from `first_day`."""
+        return first_day + timedelta(days=VALID_DAYS)
 
     @property
     def state(self):

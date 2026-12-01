@@ -19,6 +19,16 @@ describe('ValidityCalendar', () => {
     expect(weeks.at(-1)[6]).toEqual(new Date(2027, 0, 3));
   });
 
+  it('cannot be clicked unless it may be changed', () => {
+    renderWithProviders(
+      <ValidityCalendar from={new Date(2026, 10, 30)} to={new Date(2026, 11, 30)} />,
+    );
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Last day')).not.toBeInTheDocument();
+  });
+
   it('marks the first day, the last day, the days between and today', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 30, 12));

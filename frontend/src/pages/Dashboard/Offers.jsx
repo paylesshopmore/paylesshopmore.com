@@ -8,7 +8,7 @@
 //   Backend:      api/offers.js
 //
 // Every offer made in the builder: whose it is, its total, and whether it is a
-// draft, sent (price still valid) or expired (32 days passed).
+// draft, sent (price still valid) or expired (its last day has passed).
 
 import { Link } from 'react-router-dom';
 import ConnectionError from '../../components/ConnectionError/ConnectionError';

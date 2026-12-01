@@ -1,15 +1,17 @@
 """What the offer builder sends, and what it gets back."""
 
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework import serializers
 
 from enquiries.models import QuoteRequest
 from invoicing.calculation import is_credit
 from invoicing.models import Invoice
 
-from .models import Offer, OfferLine
+from .models import MAX_VALID_DAYS, VALID_DAYS, Offer, OfferLine
 
 User = get_user_model()
 
@@ -69,7 +71,28 @@ class OfferInputSerializer(serializers.Serializer):
         required=False, allow_null=True, default=None,
     )
     export_verified = serializers.BooleanField(default=False)
+    # The days the price counts, when the office picks them.
+    valid_from = serializers.DateField(required=False, allow_null=True, default=None)
+    valid_until = serializers.DateField(required=False, allow_null=True, default=None)
     lines = OfferLineSerializer(many=True)
+
+    def validate_valid_from(self, value):
+        return self._pickable(value, "first")
+
+    def validate_valid_until(self, value):
+        return self._pickable(value, "last")
+
+    def _pickable(self, value, which):
+        if value is None:
+            return value
+        today = timezone.localdate()
+        if value < today:
+            raise serializers.ValidationError(f"The {which} day cannot be in the past.")
+        if value > today + timedelta(days=MAX_VALID_DAYS):
+            raise serializers.ValidationError(
+                f"The {which} day can be at most {MAX_VALID_DAYS} days from today."
+            )
+        return value
 
     def validate_lines(self, value):
         if not value:
@@ -99,9 +122,17 @@ class OfferInputSerializer(serializers.Serializer):
     def validate(self, attrs):
         user = self.context["request"].user
         offer = self.context.get("offer")
-        # Which request an offer answers is settled when it is made.
-        quote = offer.quote if offer else attrs.get("quote")
+        # An offer that answers a request keeps answering that one; one that
+        # answers none yet may still be tied to one.
+        quote = offer.quote if offer and offer.quote else attrs.get("quote")
         attrs["quote"] = quote
+
+        first = attrs.get("valid_from") or timezone.localdate()
+        last = attrs.get("valid_until")
+        if last and last < first:
+            raise serializers.ValidationError(
+                {"valid_until": ["The last day cannot be before the first day."]}
+            )
 
         account = attrs.get("customer")
         if account and not Offer.account_matches(account, attrs["email"]):
@@ -147,6 +178,8 @@ class OfferSerializer(serializers.ModelSerializer):
     state = serializers.CharField(read_only=True)
     lines = serializers.SerializerMethodField()
     totals = serializers.SerializerMethodField()
+    # The standard length of a price, for a draft without a picked last day.
+    valid_days = serializers.SerializerMethodField()
     is_credit = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
     # Whose profile page shows it (their name), or null.
@@ -162,7 +195,7 @@ class OfferSerializer(serializers.ModelSerializer):
             "customer_name", "customer_address", "email", "language",
             "freight", "port_of_loading", "port_of_discharge", "goods_description",
             "pieces", "weight_kg", "volume_m3", "export_verified", "vat_rate",
-            "offer_date", "valid_until", "sent_at", "send_error",
+            "offer_date", "valid_from", "valid_until", "valid_days", "sent_at", "send_error",
             "lines", "totals", "is_credit",
             "created_at", "updated_at", "created_by_name", "can_edit", "can_rename",
         ]
@@ -176,6 +209,9 @@ class OfferSerializer(serializers.ModelSerializer):
 
     def get_totals(self, offer):
         return {key: str(value) for key, value in offer.totals().items()}
+
+    def get_valid_days(self, offer):
+        return VALID_DAYS
 
     def get_is_credit(self, offer):
         return is_credit(offer.totals()["total"])

@@ -7,7 +7,7 @@
     DELETE offers/<id>/             remove a draft
     GET    offers/defaults/         what a new offer starts with (?quote=<id>)
     POST   offers/preview/          the PDF of the form, nothing saved
-    POST   offers/<id>/send/        e-mail it; its 32 days start now
+    POST   offers/<id>/send/        e-mail it; the price counts from now
     POST   offers/<id>/copy/        a new draft with the same content
     POST   offers/<id>/link/        show it on a customer's profile page
                                     ({"customer": <id>}, or null to remove)
@@ -35,7 +35,7 @@ from staff.permissions import IsStaff
 
 from .models import VALID_DAYS, Offer, OfferLine
 from .pdf import render_offer_pdf
-from .sending import AlreadySent, lines_of, send_offer
+from .sending import AlreadySent, DayPassed, lines_of, send_offer
 from .serializers import WRONG_ACCOUNT, OfferInputSerializer, OfferSerializer
 
 User = get_user_model()
@@ -150,13 +150,16 @@ class OfferViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
             )
 
         today = timezone.localdate()
+        first = offer.valid_from or today
+        last = offer.valid_until or Offer.last_valid_day(first)
         response = HttpResponse(
             render_offer_pdf(
                 offer,
                 lines_of(offer),
                 number=offer.number,
                 offer_date=today,
-                valid_until=Offer.last_valid_day(today),
+                valid_from=first,
+                valid_until=last,
             ),
             content_type="application/pdf",
         )
@@ -175,9 +178,10 @@ class OfferViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
         lines = _apply(draft, data)
         number = saved.number if saved else "CONCEPT"
         today = timezone.localdate()
+        first = draft.valid_from or today
         pdf = render_offer_pdf(
-            draft, lines, number=number, offer_date=today,
-            valid_until=Offer.last_valid_day(today),
+            draft, lines, number=number, offer_date=today, valid_from=first,
+            valid_until=draft.valid_until or Offer.last_valid_day(first),
         )
         return Response({"filename": f"{number}.pdf", "pdf": base64.b64encode(pdf).decode("ascii")})
 
@@ -226,6 +230,11 @@ class OfferViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
             send_offer(offer.pk)
         except AlreadySent:
             raise OfferLocked() from None
+        except DayPassed as error:
+            which = "first" if error.field == "valid_from" else "last"
+            raise ValidationError(
+                {error.field: [f"The {which} day you picked has passed. Pick a new one."]}
+            ) from None
         return self._answer(offer.pk)
 
     @action(detail=True, methods=["post"])

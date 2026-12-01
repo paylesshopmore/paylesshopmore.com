@@ -217,7 +217,7 @@ Router viewsets (`StaffViewSet` = list, retrieve, update):
 | `/api/staff/booking-products/` | GET, PUT, PATCH | Staff | (price verification) |
 | `/api/my-requests/` | GET | User | Own quote requests with the replies sent and linked offers. |
 | `/api/offers/`, `/api/offers/{id}/pdf/` | GET | User | Own sent offers linked to the account; `?view=1` shows the PDF. |
-| `/api/staff/offers/` | GET, POST, PUT, DELETE | Staff | Offer builder. `defaults/`, `preview/`, `{id}/send/`, `{id}/copy/`, `{id}/pdf/`. Sent offers are final; prices valid 32 days. |
+| `/api/staff/offers/` | GET, POST, PUT, DELETE | Staff | Offer builder. `defaults/`, `preview/`, `{id}/send/`, `{id}/copy/`, `{id}/pdf/`. Sent offers are final; prices valid 30 days unless `valid_until` is chosen. |
 | `/api/staff/invoices/` | GET, POST + editor | Staff | `{id}/pdf/` GET, `{id}/approve/` POST, `{id}/reject/` POST, `{id}/send/` POST, `{id}/document/` POST (upload own PDF), `{id}/` DELETE (admins; any status, kept in the history) |
 | `/api/staff/invoice-ports/` | full CRUD | read Staff / write Admin | — |
 | `/api/staff/invoice-charge-types/` | full CRUD | read Staff / write Admin | — |

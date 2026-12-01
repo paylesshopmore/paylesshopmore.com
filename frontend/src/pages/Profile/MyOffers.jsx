@@ -59,9 +59,15 @@ export default function MyOffers({ offers, failed, onRetry, icon }) {
               <div className={styles.invoiceText}>
                 <p className={styles.invoiceNumber}>{offer.number}</p>
                 <p className={styles.invoiceMeta}>
-                  {fill(t('profile.offers.validUntil'), {
-                    date: dateFormat.format(localDay(offer.validUntil)),
-                  })}
+                  {/* "From ... until" for a price that starts later. */}
+                  {offer.validFrom > offer.offerDate
+                    ? fill(t('profile.offers.validRange'), {
+                        from: dateFormat.format(localDay(offer.validFrom)),
+                        date: dateFormat.format(localDay(offer.validUntil)),
+                      })
+                    : fill(t('profile.offers.validUntil'), {
+                        date: dateFormat.format(localDay(offer.validUntil)),
+                      })}
                 </p>
                 {offer.description && <p className={styles.invoiceMeta}>{offer.description}</p>}
               </div>

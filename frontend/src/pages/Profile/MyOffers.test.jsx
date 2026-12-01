@@ -48,6 +48,6 @@ describe('MyOffers', () => {
     const { profile } = translations[language];
 
     expect(profile.sections.offers).toBeTruthy();
-    expect(Object.keys(profile.offers).sort()).toEqual(['failed', 'intro', 'state', 'validUntil']);
+    expect(Object.keys(profile.offers).sort()).toEqual(['failed', 'intro', 'state', 'validRange', 'validUntil']);
   });
 });

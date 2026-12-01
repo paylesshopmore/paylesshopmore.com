@@ -18,7 +18,8 @@
 // The rules (the server enforces each one):
 //   - only an admin may change the name, once the offer has one from a quote
 //     request or has been saved;
-//   - the price is valid for 32 days from the day it is sent;
+//   - the price is valid between the days picked in the calendar, or else
+//     for 30 days from the day it is sent;
 //   - a sent offer is read-only. "Make a new offer" copies it to a new draft.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -52,6 +53,8 @@ import {
 import cards from '../invoice/editorCards.module.css';
 import styles from './OfferEditor.module.css';
 import ProfileLink from './ProfileLink';
+import RequestMessages from './RequestMessages';
+import { addDays } from './calendarDays';
 import ValidityCalendar from './ValidityCalendar';
 
 const LANGUAGES = [
@@ -68,12 +71,8 @@ function serverMessages(failure, fallback) {
   return found.length > 0 ? found : [fallback];
 }
 
-/** `days` after today, for "sent today, valid until ...". */
-function daysFromNow(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date;
-}
+/** '2026-12-31' as a local date (a bare day would be read as UTC). */
+const localDay = (iso) => new Date(`${iso}T00:00:00`);
 
 export default function OfferEditorPage() {
   const { id } = useParams();
@@ -172,7 +171,7 @@ function OfferEditor({ id, quoteId }) {
   const canRename = offer ? offer.can_rename : start.can_rename;
   // The name is settled once it came from a quote request or was saved.
   const nameLocked = !canRename && Boolean(offer || start?.quote);
-  const validDays = start?.valid_days ?? 32;
+  const validDays = offer?.valid_days ?? start?.valid_days ?? 30;
   const disabled = !editable || Boolean(busy);
   // Choosing a customer changes the name, so it follows the same rule.
   const canChoose = editable && !nameLocked;
@@ -318,18 +317,25 @@ function OfferEditor({ id, quoteId }) {
   );
 
   const state = offer?.state ?? 'draft';
-  // The days the price counts: from today for a draft, from the day it was
-  // sent otherwise. T00:00 reads a bare day as local time, not UTC.
-  const validFrom = state === 'draft' ? new Date() : new Date(`${offer.offer_date}T00:00:00`);
-  const validTo =
-    state === 'draft' ? daysFromNow(validDays) : new Date(`${offer.valid_until}T00:00:00`);
-  const validity =
-    state === 'draft'
-      ? d('validDraft', { days: validDays, date: formatDate(daysFromNow(validDays)) })
-      : d(state === 'expired' ? 'validExpired' : 'validSent', {
-          // T00:00 makes it local time; a bare day would be read as UTC.
-          date: formatDate(`${offer.valid_until}T00:00:00`),
-        });
+  // The days the price counts. A draft: the picked ones, else from today for
+  // the standard length. Sent: what it was sent with.
+  const picked = state === 'draft' ? form : offer;
+  const firstDay = picked.valid_from ?? (state === 'draft' ? null : offer.offer_date);
+  const validFrom = firstDay ? localDay(firstDay) : new Date();
+  const validTo = picked.valid_until
+    ? localDay(picked.valid_until)
+    : addDays(validFrom, validDays);
+  const chosen = state === 'draft' && Boolean(form.valid_from || form.valid_until);
+  let validity;
+  if (state !== 'draft') {
+    validity = d(state === 'expired' ? 'validExpired' : 'validSent', {
+      date: formatDate(validTo),
+    });
+  } else if (chosen) {
+    validity = d('validChosen', { from: formatDate(validFrom), date: formatDate(validTo) });
+  } else {
+    validity = d('validDraft', { days: validDays, date: formatDate(validTo) });
+  }
 
   return (
     <BootstrapScope>
@@ -379,14 +385,6 @@ function OfferEditor({ id, quoteId }) {
         <div className="row g-4">
           <div className={pdfUrl ? 'col-xl-7' : `col-12 ${styles.main}`}>
             <form onSubmit={(event) => event.preventDefault()} noValidate aria-label={d('formLabel')}>
-              {start?.request && (
-                <div className={styles.request}>
-                  <p className="fw-semibold mb-1">{d('theyAsked', { destination: start.request.destination })}</p>
-                  <p className="mb-0" style={{ whiteSpace: 'pre-wrap' }}>
-                    {start.request.message || '—'}
-                  </p>
-                </div>
-              )}
 
               <section aria-labelledby="offer-who" className={cards.card}>
                 <h2 id="offer-who" className={cards.title}>
@@ -481,6 +479,21 @@ function OfferEditor({ id, quoteId }) {
                     )}
                   </Field>
                 </div>
+                <RequestMessages
+                  email={form.email}
+                  answering={form.quote}
+                  onAnswer={
+                    disabled || offer?.quote
+                      ? undefined
+                      : (quote) =>
+                          update({
+                            quote: quote.id,
+                            // Only an admin may keep another name than the
+                            // request's (the server's rule).
+                            ...(canRename ? {} : { customer_name: quote.full_name }),
+                          })
+                  }
+                />
                 <ProfileLink
                   offer={offer}
                   chosen={form.customer}
@@ -519,7 +532,13 @@ function OfferEditor({ id, quoteId }) {
                   {input('weight_kg', d('weight'), { inputMode: 'decimal' })}
                   {input('volume_m3', d('volume'), { inputMode: 'decimal' })}
                 </div>
-                <ValidityCalendar from={validFrom} to={validTo} />
+                <ValidityCalendar
+                  from={validFrom}
+                  to={validTo}
+                  chosen={chosen}
+                  standardDays={validDays}
+                  onChange={disabled ? undefined : update}
+                />
               </section>
 
               <div className={cards.card}>
@@ -628,7 +647,7 @@ function OfferEditor({ id, quoteId }) {
         onConfirm={send}
         onCancel={() => setConfirm(null)}
       >
-        {d('sendBody', { email: form.email.trim(), date: formatDate(daysFromNow(validDays)) })}
+        {d('sendBody', { email: form.email.trim(), date: formatDate(validTo) })}
       </ConfirmDialog>
       <ConfirmDialog
         open={confirm === 'delete'}

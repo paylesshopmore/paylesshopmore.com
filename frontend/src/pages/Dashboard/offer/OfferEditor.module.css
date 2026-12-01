@@ -59,14 +59,95 @@
   opacity: 0.5;
 }
 
-/* ---- their request -------------------------------------------------------- */
+/* ---- what the client wrote ------------------------------------------------ */
 
-.request {
-  margin-bottom: 1.25rem;
-  padding: 1rem 1.25rem;
-  border-left: 4px solid #facc15;
-  border-radius: 12px;
+.messages {
+  margin-bottom: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.messages .messagesTitle {
+  margin: 0 0 0.6rem;
+  color: #0b2545;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.messages .messagesNote {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.messages .messageList {
+  display: grid;
+  gap: 0.6rem;
+  /* A long history scrolls inside the box rather than pushing the form down. */
+  max-height: 24rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.message {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.message[data-answering='true'] {
+  border-left-color: #facc15;
   background: #fffbeb;
+}
+
+.messages .messageHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.35rem;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.messageHead strong {
+  color: #0b2545;
+}
+
+.messages .messageText {
+  margin: 0;
+  color: #1f2937;
+  font-size: 0.92rem;
+  /* The client's own line breaks; a long word still wraps. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.messages .messageFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+
+.messageFoot:empty {
+  display: none;
+}
+
+.messageTag {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #facc15;
+  color: #0b2545;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 
 @media (max-width: 575px) {

@@ -1258,6 +1258,7 @@ export const translations = {
         intro: 'De offertes die wij u hebben gestuurd, als pdf om te bekijken of te downloaden.',
         failed: 'Uw offertes konden niet worden geladen.',
         validUntil: 'Prijs geldig tot en met {date}',
+        validRange: 'Prijs geldig van {from} tot en met {date}',
         state: {
           sent: 'Geldig',
           expired: 'Verlopen',
@@ -4434,6 +4435,7 @@ export const translations = {
         intro: 'The offers we have sent you, as PDFs to view or download.',
         failed: 'Your offers could not be loaded.',
         validUntil: 'Price valid until {date}',
+        validRange: 'Price valid from {from} until {date}',
         state: {
           sent: 'Valid',
           expired: 'Expired',
@@ -7491,6 +7493,7 @@ export const translations = {
         intro: 'E ofèrtanan ku nos a manda bo, komo pdf pa wak òf deskargá.',
         failed: 'No por a karga bo ofèrtanan.',
         validUntil: 'Preis bálido te ku {date}',
+        validRange: 'Preis bálido for di {from} te ku {date}',
         state: {
           sent: 'Bálido',
           expired: 'Vensí',

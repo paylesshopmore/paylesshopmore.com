@@ -1,4 +1,4 @@
-"""The offer builder: who may do what, the 32-day rule, and the e-mail."""
+"""The offer builder: who may do what, how long a price counts, and the e-mail."""
 
 import base64
 import shutil
@@ -94,7 +94,7 @@ class BuildingTests(OfferTestCase):
         self.assertEqual(response.data["email"], "ana@example.com")
         self.assertEqual(response.data["language"], "en")
         self.assertEqual(response.data["request"]["message"], "Two boxes")
-        self.assertEqual(response.data["valid_days"], 32)
+        self.assertEqual(response.data["valid_days"], 30)
         self.assertFalse(response.data["can_rename"])
 
     def test_lines_are_checked(self):
@@ -191,16 +191,16 @@ class NameTests(OfferTestCase):
 
 
 class SendingTests(OfferTestCase):
-    def test_sending_emails_the_pdf_and_starts_the_32_days(self):
+    def test_sending_emails_the_pdf_and_starts_the_30_days(self):
         offer = self.make(quote=self.quote.pk)
 
         response = self.send(offer)
 
         self.assertEqual(response.data["state"], "sent", response.data)
         offer.refresh_from_db()
-        self.assertEqual(VALID_DAYS, 32)
+        self.assertEqual(VALID_DAYS, 30)
         self.assertEqual(offer.offer_date, timezone.localdate())
-        self.assertEqual(offer.valid_until, offer.offer_date + timedelta(days=32))
+        self.assertEqual(offer.valid_until, offer.offer_date + timedelta(days=30))
         [message] = mail.outbox
         self.assertEqual(message.to, ["ana@example.com"])
         self.assertIn(offer.number, message.subject)
@@ -382,6 +382,100 @@ class ProfileTests(OfferTestCase):
         self.assertEqual(row["state"], "expired")
 
 
+class LastDayTests(OfferTestCase):
+    """The office may pick the last day a price counts."""
+
+    def day(self, ahead):
+        return timezone.localdate() + timedelta(days=ahead)
+
+    def test_a_picked_last_day_is_what_is_sent(self):
+        offer = self.make(valid_until=self.day(45).isoformat())
+
+        self.send(offer)
+
+        offer.refresh_from_db()
+        self.assertEqual(offer.valid_until, self.day(45))
+        [message] = mail.outbox
+        self.assertIn(f"{self.day(45):%d-%m-%Y}", message.body)
+        # (A PDF writes brackets with a backslash, so only the words are looked for.)
+        self.assertIn(b"45 dagen", message.attachments[0][1])
+
+    def test_it_can_be_changed_and_given_up_while_a_draft(self):
+        offer = self.make(valid_until=self.day(10).isoformat())
+
+        self.client.put(self.url(offer), self.body(), format="json")
+
+        offer.refresh_from_db()
+        self.assertIsNone(offer.valid_until)
+
+    def test_a_past_or_far_away_day_is_refused(self):
+        for ahead in (-1, 366):
+            response = self.client.post(
+                reverse("staff-offer-list"),
+                self.body(valid_until=self.day(ahead).isoformat()),
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, ahead)
+            self.assertIn("valid_until", response.data)
+
+    def test_a_picked_day_that_has_passed_stops_the_sending(self):
+        offer = self.make()
+        Offer.objects.filter(pk=offer.pk).update(valid_until=self.day(-1))
+
+        response = self.send(offer)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("valid_until", response.data)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_a_picked_first_day_starts_the_count(self):
+        offer = self.make(valid_from=self.day(7).isoformat())
+
+        self.send(offer)
+
+        offer.refresh_from_db()
+        self.assertEqual(offer.valid_from, self.day(7))
+        self.assertEqual(offer.valid_until, self.day(37))
+        [message] = mail.outbox
+        self.assertIn(f"from {self.day(7):%d-%m-%Y} until", message.body)
+        self.assertIn(f"van {self.day(7):%d-%m-%Y} tot en met".encode(), message.attachments[0][1])
+
+    def test_without_a_choice_it_counts_from_the_day_it_is_sent(self):
+        offer = self.make()
+
+        self.send(offer)
+
+        offer.refresh_from_db()
+        self.assertEqual(offer.valid_from, offer.offer_date)
+        self.assertNotIn("valid from", mail.outbox[0].body)
+
+    def test_the_last_day_cannot_come_before_the_first(self):
+        response = self.client.post(
+            reverse("staff-offer-list"),
+            self.body(valid_from=self.day(10).isoformat(), valid_until=self.day(9).isoformat()),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("valid_until", response.data)
+
+    def test_a_copy_starts_without_a_picked_day(self):
+        offer = self.make(valid_until=self.day(45).isoformat())
+
+        response = self.client.post(self.url(offer, "copy"))
+
+        self.assertIsNone(response.data["valid_until"])
+
+    def test_a_typed_offer_can_be_tied_to_a_request(self):
+        offer = self.make()
+
+        response = self.client.put(
+            self.url(offer), self.body(quote=self.quote.pk), format="json"
+        )
+
+        self.assertEqual(response.data["quote"], self.quote.pk, response.data)
+
+
 class ExpiryTests(OfferTestCase):
     def sent_days_ago(self, days):
         offer = self.make()
@@ -392,13 +486,13 @@ class ExpiryTests(OfferTestCase):
         )
         return offer
 
-    def test_the_price_counts_on_day_32(self):
-        offer = self.sent_days_ago(32)
+    def test_the_price_counts_on_day_30(self):
+        offer = self.sent_days_ago(30)
 
         self.assertEqual(self.client.get(self.url(offer)).data["state"], "sent")
 
-    def test_it_is_expired_on_day_33(self):
-        offer = self.sent_days_ago(33)
+    def test_it_is_expired_on_day_31(self):
+        offer = self.sent_days_ago(31)
 
         self.assertEqual(self.client.get(self.url(offer)).data["state"], "expired")
         rows = self.client.get(reverse("staff-offer-list"), {"state": "expired"}).data["results"]
