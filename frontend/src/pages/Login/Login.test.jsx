@@ -11,7 +11,11 @@ import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_ERRORS, AuthError } from '../../api/auth';
 import { renderWithProviders } from '../../test/utils';
+import { getSiteSwitches } from '../../api/site';
+import { resetSiteSwitches } from '../../hooks/useSiteSwitches';
 import Login from './Login';
+
+vi.mock('../../api/site', () => ({ getSiteSwitches: vi.fn() }));
 
 const auth = { signIn: vi.fn(), signInWithCode: vi.fn() };
 vi.mock('../../auth/useAuth', () => ({ useAuth: () => auth }));
@@ -33,6 +37,20 @@ beforeEach(() => {
   auth.signIn.mockReset();
   auth.signInWithCode.mockReset();
   window.localStorage.removeItem('plsm.loginMethod');
+  // The code form, as it is when the other ways in are switched on.
+  resetSiteSwitches();
+  getSiteSwitches.mockReset().mockResolvedValue({});
+});
+
+describe('Login when e-mail and PIN is the only warehouse way in', () => {
+  it('has no code form, even from an old e-mailed link', async () => {
+    getSiteSwitches.mockResolvedValue({ warehouse_email_pin_only: true });
+    renderLogin('/login?method=code');
+
+    expect(await screen.findByLabelText('Password')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Code')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Warehouse code' })).toBeNull();
+  });
 });
 
 describe('Login with a warehouse code', () => {

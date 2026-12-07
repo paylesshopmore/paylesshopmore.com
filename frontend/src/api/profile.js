@@ -47,7 +47,10 @@ function toProfile(data) {
     // Neither implies the other, so read them together wherever "can this
     // person open the dashboard at all" is the question.
     isStaff: Boolean(data.is_staff),
-    isWarehouse: Boolean(data.is_warehouse),
+    // False while an admin or manager has switched warehouse access off, so
+    // every button and guard that reads isWarehouse follows at once.
+    isWarehouse: Boolean(data.is_warehouse) && !data.warehouse_blocked,
+    warehouseBlocked: Boolean(data.warehouse_blocked),
     // The named role: 'admin', 'office', 'manager', 'warehouse', 'driver' or
     // 'customer'.
     role: data.role ?? 'customer',
@@ -85,6 +88,9 @@ function toProfile(data) {
     // signed in with a password has the customer profile only, until their
     // e-mail and PIN open it (see unlockWarehouse in api/auth.js).
     warehouseUnlocked: Boolean(data.warehouse_unlocked),
+    // Warehouse workers sign in with e-mail and PIN only: the code, name list
+    // and profile-page ways are switched off on the server.
+    warehouseEmailPinOnly: Boolean(data.warehouse_email_pin_only),
     notifications: {
       shipping: data.notify_shipping ?? true,
       // Staff only: whether released warehouse intake sheets are e-mailed to
@@ -296,5 +302,19 @@ export async function deleteAccount({ currentPassword }) {
   return request('/profile/delete/', {
     method: 'POST',
     body: { current_password: currentPassword },
+  });
+}
+
+/** A signed-in worker opens the warehouse without logging in again. */
+export async function enterWarehouse() {
+  return request('/profile/warehouse-enter/', { method: 'POST', silentAuthFailure: true });
+}
+
+/** Choose your own six-digit warehouse PIN. The password is only checked. */
+export async function changeWarehousePin({ password, pin }) {
+  return request('/profile/warehouse-pin/', {
+    method: 'POST',
+    body: { password, pin },
+    silentAuthFailure: true,
   });
 }

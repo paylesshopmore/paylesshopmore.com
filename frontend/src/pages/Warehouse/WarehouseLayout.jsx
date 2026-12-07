@@ -214,6 +214,14 @@ export default function WarehouseLayout() {
               {t('dashboard.warehouse.manage')}
             </Link>
           )}
+          {/* Who is signed in, so on a shared device nobody works under a
+              colleague's name. Text only: it comes from the account. */}
+          {isFloorOnly && (
+            <span className={styles.signedInAs}>
+              <span className={styles.signedInLabel}>{t('dashboard.warehouse.signedInAs')}</span>
+              <span className={styles.signedInName}>{user?.name?.trim() || user?.email}</span>
+            </span>
+          )}
           {/* One tap, always on screen. On a shared device the account menu
               (two taps) and the phone's More sheet (two more) are too slow with
               somebody waiting to take over. Floor accounts only: it is not the

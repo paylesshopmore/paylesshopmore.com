@@ -40,6 +40,7 @@ from staff.permissions import IsWarehouseManager
 from . import intake_numbers, report
 from . import review as quality
 from .models import (
+    IntakeActivity,
     IntakeAssignment,
     IntakeReview,
     IntakeSheet,
@@ -85,6 +86,13 @@ def _name(user):
 
 def _person(user):
     return None if user is None else {"id": user.pk, "name": _name(user)}
+
+
+def _signed(user, name):
+    """Who did it, under the name they had then (accounts/identity.py)."""
+    if user is None and not name:
+        return None
+    return {"id": user.pk if user else None, "name": name or _name(user)}
 
 
 def _in_warehouse():
@@ -290,6 +298,7 @@ FLOOR_KINDS = dict(FloorEvent.Kind.choices)
 PACKAGE_ACTIONS = dict(PackageActivity.Action.choices)
 CUSTOMER_KINDS = dict(IntakeAssignment.Kind.choices)
 REVIEW_DECISIONS = dict(IntakeReview.Decision.choices)
+INTAKE_ACTIONS = dict(IntakeActivity.Action.choices)
 
 
 def _parse_day(value, field):
@@ -320,13 +329,13 @@ def _day_bounds(date_from, date_to):
 def _floor_row(event):
     # Who did it: the manager who reset a PIN, or the worker who signed in.
     # When a manager acted on a worker, the worker is the "subject".
-    doer = event.actor or event.user
+    doer = _signed(event.actor, event.actor_name) or _signed(event.user, event.user_name)
     return {
         "id": f"floor-{event.pk}",
         "source": "floor",
         "at": event.created_at,
-        "worker": _person(doer),
-        "subject": _person(event.user) if event.actor else None,
+        "worker": doer,
+        "subject": _signed(event.user, event.user_name) if event.actor else None,
         "action": event.kind,
         "action_display": FLOOR_KINDS.get(event.kind, event.kind),
         "package": None,
@@ -343,7 +352,7 @@ def _package_row(activity):
         "id": f"package-{activity.pk}",
         "source": "package",
         "at": activity.timestamp,
-        "worker": _person(activity.user),
+        "worker": _signed(activity.user, activity.user_name),
         "subject": None,
         "action": activity.action,
         "action_display": PACKAGE_ACTIONS.get(activity.action, activity.action),
@@ -400,7 +409,7 @@ def _assignment_row(assignment):
         "id": f"customer-{assignment.pk}",
         "source": "customer",
         "at": assignment.created_at,
-        "worker": _person(assignment.user),
+        "worker": _signed(assignment.user, assignment.user_name),
         "subject": None,
         "action": assignment.kind,
         "action_display": CUSTOMER_KINDS.get(assignment.kind, assignment.kind),
@@ -423,7 +432,7 @@ def _review_row(verdict):
         "id": f"review-{verdict.pk}",
         "source": "review",
         "at": verdict.created_at,
-        "worker": _person(verdict.user),
+        "worker": _signed(verdict.user, verdict.user_name),
         "subject": None,
         "action": verdict.decision,
         "action_display": REVIEW_DECISIONS.get(verdict.decision, verdict.decision),
@@ -434,6 +443,24 @@ def _review_row(verdict):
         # What the checks found when the manager looked.
         "changes": {},
         "issues": verdict.issues,
+    }
+
+
+def _intake_row(entry):
+    return {
+        "id": f"intake-{entry.pk}",
+        "source": "intake",
+        "at": entry.timestamp,
+        "worker": _signed(entry.user, entry.user_name),
+        "subject": None,
+        "action": entry.action,
+        "action_display": INTAKE_ACTIONS.get(entry.action, entry.action),
+        "package": None,
+        # id is None once an empty sheet has been deleted; its number stays.
+        "sheet": {"id": entry.sheet_id, "reference": entry.reference},
+        "device": None,
+        "description": entry.description,
+        "changes": {},
     }
 
 
@@ -458,7 +485,7 @@ def build_activity(params):
             package = 0  # matches nothing: an unknown number shows no rows
 
     if action and not any(
-        action in kinds for kinds in (FLOOR_KINDS, PACKAGE_ACTIONS, CUSTOMER_KINDS, REVIEW_DECISIONS)
+        action in kinds for kinds in (FLOOR_KINDS, PACKAGE_ACTIONS, CUSTOMER_KINDS, REVIEW_DECISIONS, INTAKE_ACTIONS)
     ):
         raise ValidationError({"action": ["Not an action the log knows."]})
     if date_from and date_to and date_from > date_to:
@@ -541,9 +568,29 @@ def build_activity(params):
             verdicts = verdicts.filter(created_at__lt=end)
         verdicts = verdicts.order_by("-created_at", "-pk")
 
-    total = floor_events.count() + activities.count() + assignments.count() + verdicts.count()
+    sheet_work = IntakeActivity.objects.none()
+    if not action or action in INTAKE_ACTIONS:
+        sheet_work = IntakeActivity.objects.select_related("user")
+        if worker:
+            sheet_work = sheet_work.filter(user_id=worker)
+        if package is not None and tracking:
+            sheet_work = sheet_work.filter(Q(sheet__package_id=package) | Q(reference__iexact=tracking))
+        elif package is not None:
+            sheet_work = sheet_work.filter(sheet__package_id=package)
+        if action:
+            sheet_work = sheet_work.filter(action=action)
+        if start:
+            sheet_work = sheet_work.filter(timestamp__gte=start)
+        if end:
+            sheet_work = sheet_work.filter(timestamp__lt=end)
+        sheet_work = sheet_work.order_by("-timestamp", "-pk")
 
-    # Merge the four newest-first lists. Each can contribute at most
+    total = (
+        floor_events.count() + activities.count() + assignments.count() + verdicts.count()
+        + sheet_work.count()
+    )
+
+    # Merge the five newest-first lists. Each can contribute at most
     # page * PAGE_SIZE rows to the first `page` pages, so that is all that is
     # read from either.
     upto = page * PAGE_SIZE
@@ -552,6 +599,7 @@ def build_activity(params):
         (_package_row(activity) for activity in activities[:upto]),
         (_assignment_row(assignment) for assignment in assignments[:upto]),
         (_review_row(verdict) for verdict in verdicts[:upto]),
+        (_intake_row(entry) for entry in sheet_work[:upto]),
         key=lambda row: row["at"],
         reverse=True,
     )
@@ -597,6 +645,10 @@ def filter_options():
         + [
             {"value": value, "label": label, "group": "review"}
             for value, label in IntakeReview.Decision.choices
+        ]
+        + [
+            {"value": value, "label": label, "group": "intake"}
+            for value, label in IntakeActivity.Action.choices
         ],
     }
 

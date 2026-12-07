@@ -112,6 +112,12 @@ class IsWarehouseOrStaff(BasePermission):
         if not (user and user.is_authenticated and user.is_active):
             return False
 
+        # Switched off for this account. Checked first, so it also closes the
+        # warehouse to office staff, and from the very next request.
+        if user.warehouse_blocked:
+            self.message = "Warehouse access is switched off for this account."
+            return False
+
         if user.is_staff:
             return True
 

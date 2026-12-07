@@ -31,6 +31,9 @@ export const documentReview = {
     automatic: 'Linked automatically',
     reasonCount: '{count} reason(s) to check',
     open: 'Open',
+    delete: 'Delete',
+    deleteConfirm: 'Delete "{name}"? This cannot be undone.',
+    deleteFailed: 'The document could not be deleted.',
     status: {
       queued: 'Waiting',
       processing: 'Being read',
@@ -183,6 +186,9 @@ export const documentReview = {
     automatic: 'Automatisch gekoppeld',
     reasonCount: '{count} reden(en) om te controleren',
     open: 'Openen',
+    delete: 'Verwijderen',
+    deleteConfirm: '"{name}" verwijderen? Dit kan niet ongedaan worden gemaakt.',
+    deleteFailed: 'Het document kon niet worden verwijderd.',
     status: {
       queued: 'Wacht',
       processing: 'Wordt gelezen',
@@ -335,6 +341,9 @@ export const documentReview = {
     automatic: 'Konektá outomátikamente',
     reasonCount: '{count} motibu pa kontrolá',
     open: 'Habri',
+    delete: 'Kita',
+    deleteConfirm: 'Kita "{name}"? Esaki no por wòrdu deshasí.',
+    deleteFailed: 'No por a kita e dokumento.',
     status: {
       queued: 'Ta warda',
       processing: 'Ta lesando',

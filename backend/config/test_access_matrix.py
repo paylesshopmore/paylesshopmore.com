@@ -42,6 +42,8 @@ PASSWORD = "a-long-enough-password"
 PUBLIC = re.compile(
     r"^api/(health|ready|stats|auth/(csrf|signup|login|code-login|floor|pin-login|"
     r"password-reset(/confirm)?)|blog|shops|bookings/$|contact|quote|client-errors|assistant|site/$|"
+    # The words of the public About us page.
+    r"about/$|"
     # The "Feedback" button on every page (feedback/views.py). Only the
     # button itself: a delivery review needs an account.
     r"feedback/$|"
@@ -54,8 +56,8 @@ PUBLIC = re.compile(
 # victim's ids in the URL must still be refused (see test_customer_idor).
 CUSTOMER_ROUTES = re.compile(
     r"^api/(auth/|profile|addresses|documents|invoices|offers|my-requests|notifications|packages|prealerts|"
-    r"bookings|track|stats|blog|shops|contact|quote|health|ready|client-errors|assistant|site/$|feedback/|"
-    r"pricing/handling/$)|^api/staff/warehouse/access/$"
+    r"bookings|track|stats|blog|shops|contact|quote|health|ready|client-errors|assistant|site/$|about/$|feedback/|"
+    r"package-photos|pricing/handling/$)|^api/staff/warehouse/access/$"
 )
 
 # Routes a customer may call with somebody else's id in them without that

@@ -15,7 +15,8 @@ import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Login.module.css';
 
-const PIN_PATTERN = /^\d{4}$/;
+// Six digits; PINs chosen before that change are four and still work.
+const PIN_PATTERN = /^(\d{4}|\d{6})$/;
 
 /**
  * @param {{ roster: { device: { name: string }, workers: object[] },
@@ -69,11 +70,12 @@ export default function FloorSignIn({ roster, onRoster, onSignedIn, onUseCode, o
   }
 
   function handlePin(event) {
-    const next = event.target.value.replace(/\D/g, '').slice(0, 4);
+    const next = event.target.value.replace(/\D/g, '').slice(0, 6);
     setPin(next);
     setFailureKey(null);
-    // The fourth digit is the end of it, as with the e-mailed code.
-    if (PIN_PATTERN.test(next)) send(next);
+    // The sixth digit is the end of it. A four-digit PIN is sent with the
+    // button: sending at four would spend a try halfway through a six.
+    if (next.length === 6) send(next);
   }
 
   const otherWays = (

@@ -112,7 +112,7 @@ export default function Header() {
   // app; /profile is a customer's, and a warehouse worker's too. (Admins
   // reach the customer page through "Profile" in the dashboard's own account
   // menu.)
-  const profilePath = user?.isStaff ? '/warehouse/profile' : '/profile';
+  const profilePath = user?.isStaff && !user?.warehouseBlocked ? '/warehouse/profile' : '/profile';
   const accountLinks = [
     ...(isStaffish ? [{ to: dashboardPath, label: 'Dashboard' }] : []),
     // The office can open the warehouse app too; for a warehouse account

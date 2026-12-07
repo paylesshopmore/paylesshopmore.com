@@ -180,6 +180,8 @@ class IntakeSheetPhotoSerializer(serializers.ModelSerializer):
         return f"/staff/intake/{obj.sheet_id}/photos/{obj.pk}/"
 
     def get_taken_by(self, obj):
+        if obj.worker_name:
+            return obj.worker_name
         if obj.worker is None:
             return None
         return obj.worker.get_full_name() or obj.worker.get_username()
@@ -368,6 +370,8 @@ class IntakeSheetSerializer(serializers.ModelSerializer):
 
     def get_reviewed_by_name(self, obj):
         user = obj.reviewed_by
+        if obj.reviewed_by_signature:
+            return obj.reviewed_by_signature
         return (user.get_full_name() or user.email) if user else ""
 
     def get_customer(self, obj):
@@ -472,7 +476,7 @@ class IntakeSheetSerializer(serializers.ModelSerializer):
         return self._name(obj.created_by)
 
     def get_released_by_name(self, obj):
-        return self._name(obj.released_by)
+        return obj.released_by_signature or self._name(obj.released_by)
 
     def validate_shipment_details(self, value):
         """Known keys only, each a short piece of text (blank ones dropped)."""

@@ -24,8 +24,10 @@ Two rules that run through everything here:
    exact database lookups in docreview/matching.py, or from a staff member
    picking a record, and both are checked again before anything is saved.
 
-2. Nothing is deleted. A failed job stays, every attempt stays, every change
-   is written to DocumentJobEvent with the value before and after.
+2. Every attempt stays and every change is written to DocumentJobEvent with
+   the value before and after. The one exception: office staff may delete a
+   document they do not need, as long as it was never linked to anything
+   (DocumentJob.can_delete).
 """
 
 from django.conf import settings
@@ -150,6 +152,19 @@ class DocumentJob(models.Model):
 
     def __str__(self):
         return f"Document job {self.pk} ({self.get_status_display()})"
+
+    @property
+    def can_delete(self):
+        """May staff throw this one away?
+
+        Not once it has been linked to a record: then it explains why the
+        shipment or invoice looks the way it does. And not while it is being
+        read, because the reader would write it back when it finishes.
+        """
+        if self.status in (self.Status.LINKED, self.Status.PROCESSING):
+            return False
+        links = (self.customer_id, self.package_id, self.booking_order_id, self.invoice_id, self.filed_document_id)
+        return not any(links)
 
     @property
     def is_open(self):

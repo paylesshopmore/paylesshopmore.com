@@ -13,6 +13,7 @@ from django.contrib import admin
 
 from .models import (
     FreedReference,
+    IntakeActivity,
     IntakeDeletion,
     IntakeNumber,
     IntakeSheet,
@@ -181,3 +182,10 @@ class ProductReceiptAdmin(ReadOnlyAdmin):
 @admin.register(ProductReceiptChange)
 class ProductReceiptChangeAdmin(ReadOnlyAdmin):
     list_display = ("created_at", "sheet", "product", "quantity_before", "quantity_after", "user")
+
+
+@admin.register(IntakeActivity)
+class IntakeActivityAdmin(ReadOnlyAdmin):
+    list_display = ("timestamp", "reference", "action", "user_name", "user")
+    list_filter = ("action",)
+    search_fields = ("reference", "user_name", "user__email")

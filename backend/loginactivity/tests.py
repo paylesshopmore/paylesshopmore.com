@@ -204,6 +204,7 @@ class RecordingTests(ThrottleFreeAPITestCase):
         self.assertEqual((row.status, row.method, row.identifier), ("failed", "email_pin", "worker@example.com"))
         self.assertNotIn("1234", str(row.__dict__.values()))
 
+    @override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
     def test_a_wrong_emailed_code_is_recorded(self):
         self.client.post(
             reverse("code-login"),

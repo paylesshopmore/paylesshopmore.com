@@ -8,6 +8,7 @@ every write.
 import os
 import time
 
+from django.conf import settings
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.db import transaction
 from django.db.models import ProtectedError, Q
@@ -35,6 +36,7 @@ from loginactivity import security as login_security
 from loginactivity.client import client_ip
 from loginactivity.models import LoginActivity
 
+from .identity import identity_is_locked
 from . import floor, lockout, reauth, twofactor
 from .emails import send_handover_changed, send_password_reset
 from .models import Address, FloorEvent, Package, PackageDocument, WarehousePin
@@ -52,7 +54,8 @@ from .serializers import (
     SignupSerializer,
     UserSerializer,
 )
-from .signin_codes import IDLE_SESSION_KEY, LAST_ACTIVE_KEY, idle_seconds, redeem_code
+from .signin_ways import OtherSignInWaysOpen
+from .signin_codes import IDLE_SESSION_KEY, LAST_ACTIVE_KEY, idle_seconds, redeem_code, refusal_reason
 
 
 class ShipmentChangeRefused(APIException):
@@ -231,7 +234,7 @@ class WarehouseCodeLoginView(APIView):
     The throttle here is only a ceiling on the noise.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [OtherSignInWaysOpen, AllowAny]
     throttle_scope = "code_login"
     throttle_classes = [ScopedRateThrottle]
 
@@ -360,7 +363,7 @@ class FloorRosterView(APIView):
     whoever finds the login page.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [OtherSignInWaysOpen, AllowAny]
     throttle_classes = [FloorRosterThrottle]
 
     def get(self, request):
@@ -382,7 +385,7 @@ class PinLoginView(APIView):
     floor.sign_in_with_pin for what bounds guessing.
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [OtherSignInWaysOpen, AllowAny]
     throttle_classes = [PinLoginThrottle]
 
     def post(self, request):
@@ -478,7 +481,7 @@ class WarehouseUnlockView(APIView):
     way it can fail, counted against the PIN's five tries.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [OtherSignInWaysOpen, IsAuthenticated]
     throttle_scope = "warehouse_unlock"
     throttle_classes = [ScopedRateThrottle]
 
@@ -531,7 +534,7 @@ class WarehousePinSetupView(APIView):
     signing out and back in with the code form.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [OtherSignInWaysOpen, IsAuthenticated]
     throttle_scope = "warehouse_unlock"
     throttle_classes = [ScopedRateThrottle]
 
@@ -560,6 +563,75 @@ class WarehousePinSetupView(APIView):
         request.session.pop(floor.MAY_SET_PIN_KEY, None)
         request.session.cycle_key()
         open_warehouse(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WarehouseEnterView(APIView):
+    """POST, no body: a warehouse worker who is already signed in to the
+    website opens the warehouse, without logging in again.
+
+    Who it is comes from the session, never from the request. The session then
+    gets the floor's terms (open_warehouse: a short idle timeout) and the entry
+    is on the record under their own account. A session still owing its
+    two-factor code is refused, like everywhere else.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        if refusal_reason(user) is not None:
+            raise PermissionDenied("This account has no warehouse access.")
+        if twofactor.state(request) not in ("off", "verified"):
+            raise PermissionDenied("Finish two-factor sign-in first.")
+
+        if not request.session.get(floor.WAREHOUSE_UNLOCKED_KEY):
+            request.session.cycle_key()
+            open_warehouse(request)
+            # A PIN a manager generated must still be replaced first.
+            if floor.must_change_pin(user):
+                request.session[floor.MAY_SET_PIN_KEY] = True
+            FloorEvent.objects.create(
+                kind=FloorEvent.Kind.SESSION_ENTRY, user=user, device=floor.device_for(request)
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WarehousePinChangeView(APIView):
+    """POST {"password": "...", "pin": "493817"}: choose your own warehouse PIN
+    on the profile page.
+
+    The account password is the proof of who this is - so somebody holding a
+    device a colleague left signed in cannot change their PIN. The password is
+    only checked, never changed. Wrong ones count towards the same lockout as
+    the login form.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "warehouse_unlock"
+    throttle_classes = [ScopedRateThrottle]
+
+    def post(self, request):
+        user = request.user
+        if refusal_reason(user) is not None:
+            raise PermissionDenied("This is for warehouse workers.")
+
+        failures = lockout.account_key(user.get_username())
+        if lockout.is_locked(failures, request):
+            return Response(
+                {"detail": "Too many failed attempts for this account. Try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        if not user.check_password(str(request.data.get("password") or "")):
+            lockout.record_failure(failures, request)
+            raise ValidationError({"password": ["That password is not right."]})
+
+        try:
+            floor.set_pin(user, str(request.data.get("pin") or "").strip())
+        except floor.PinRefused as refusal:
+            raise ValidationError({"pin": [str(refusal)]}) from refusal
+
+        request.session.pop(floor.MAY_SET_PIN_KEY, None)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -641,6 +713,7 @@ class ProfileView(generics.RetrieveUpdateAPIView):
             response.data["two_factor_mode"] = twofactor.effective_mode()
             response.data["two_factor_enabled"] = twofactor.confirmed_device(request.user) is not None
             response.data["two_factor_required"] = twofactor.is_required_for(request.user)
+            response.data["warehouse_email_pin_only"] = settings.WAREHOUSE_EMAIL_PIN_ONLY
             response.data["can_set_pin"] = bool(request.session.get(floor.MAY_SET_PIN_KEY))
             pin = (
                 WarehousePin.objects.filter(user=request.user).first()
@@ -760,6 +833,9 @@ class AccountDeleteView(APIView):
         serializer.is_valid(raise_exception=True)
 
         user = request.user
+        # Deleting the account would wipe the name on it: not a worker's call.
+        if identity_is_locked(user):
+            raise PermissionDenied("Ask an administrator to remove a warehouse worker account.")
         had_packages = user.packages.exists()
 
         # End the session before touching the row, so no half-valid session
@@ -839,11 +915,11 @@ class PackageViewSet(
         get_object() goes through the queryset above, so it is always one of
         the caller's own packages - anyone else's is a 404.
         """
-        from warehouse.models import PackagePhoto
+        from warehouse.photo_review import visible_to
         from warehouse.records import stream_photo
 
         package = self.get_object()
-        photo = get_object_or_404(PackagePhoto, pk=photo_id, package=package)
+        photo = get_object_or_404(visible_to(request.user), pk=photo_id, package=package)
         return stream_photo(photo)
 
     @action(detail=True, methods=["get"], url_path="order-overview", url_name="order-overview")

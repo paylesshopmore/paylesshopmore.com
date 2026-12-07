@@ -2,7 +2,7 @@
 //
 // A warehouse worker choosing their floor PIN, straight after signing in with
 // a code an admin e-mailed them. From then on a handover on a shared device is
-// their name and four digits. The same page replaces a forgotten or locked
+// their name and PIN. The same page replaces a forgotten or locked
 // PIN: an e-mailed code is the way back in either way.
 //
 // The server only allows it in a session that began with an e-mailed code, and
@@ -23,9 +23,9 @@ import { useAuth } from '../../auth/useAuth';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from '../Login/Login.module.css';
 
-const PIN_PATTERN = /^\d{4}$/;
+const PIN_PATTERN = /^\d{6}$/;
 
-const digits = (value) => value.replace(/\D/g, '').slice(0, 4);
+const digits = (value) => value.replace(/\D/g, '').slice(0, 6);
 
 export default function SetPinPage() {
   const { user, refreshUser } = useAuth();
@@ -122,7 +122,7 @@ export default function SetPinPage() {
                 setPinValue(value);
                 setErrorKey(null);
                 setServerError('');
-                if (value.length === 4) repeatInput.current?.focus();
+                if (value.length === 6) repeatInput.current?.focus();
               }}
               aria-describedby="set-pin-hint"
             />

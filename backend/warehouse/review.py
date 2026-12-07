@@ -54,6 +54,8 @@ from rest_framework.views import APIView
 from accounts.models import Package
 from staff.permissions import IsWarehouseManager
 
+from accounts.identity import display_name
+
 from .models import IntakeReview, IntakeSheet
 from .operations import WarehouseConflict
 from .serializers import missing_for_release
@@ -229,9 +231,13 @@ def decide(sheet, user, decision, note=""):
             sheet.review_note = note
 
         sheet.reviewed_by = user
+        sheet.reviewed_by_signature = display_name(user)
         sheet.reviewed_at = timezone.now()
         sheet.save(
-            update_fields=["review_status", "review_note", "reviewed_by", "reviewed_at", "updated_at"]
+            update_fields=[
+                "review_status", "review_note", "reviewed_by", "reviewed_by_signature",
+                "reviewed_at", "updated_at",
+            ]
         )
         IntakeReview.objects.create(
             sheet=sheet,
@@ -270,12 +276,16 @@ def _row(sheet, duplicates):
         "destination": sheet.destination,
         "recipient": sheet.recipient,
         "released_at": sheet.released_at,
-        "released_by": (sheet.released_by.get_full_name() or sheet.released_by.email)
+        "released_by": (
+            sheet.released_by_signature or sheet.released_by.get_full_name() or sheet.released_by.email
+        )
         if sheet.released_by
         else None,
         "review_note": sheet.review_note,
         "reviewed_at": sheet.reviewed_at,
-        "reviewed_by": (sheet.reviewed_by.get_full_name() or sheet.reviewed_by.email)
+        "reviewed_by": (
+            sheet.reviewed_by_signature or sheet.reviewed_by.get_full_name() or sheet.reviewed_by.email
+        )
         if sheet.reviewed_by
         else None,
         "issues": found,

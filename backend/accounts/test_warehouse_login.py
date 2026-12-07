@@ -11,6 +11,7 @@ the floor's accounts from the manager's side.
     warehouse workers; an admin for everyone but themselves.
 """
 
+from django.test import override_settings
 from django.contrib.auth.hashers import check_password
 from django.urls import reverse
 from rest_framework import status
@@ -72,7 +73,7 @@ class EmailPinLoginTests(WarehouseLoginTestCase):
 
     def test_one_answer_for_every_way_it_can_be_wrong(self):
         answers = {
-            "wrong pin": self.email_login(pin="9371"),
+            "wrong pin": self.email_login(pin="937139"),
             "unknown address": self.email_login(email="nobody@example.com"),
             "customer": self.email_login(email="klant@example.com"),
             "office": self.email_login(email="kantoor@example.com"),
@@ -87,7 +88,7 @@ class EmailPinLoginTests(WarehouseLoginTestCase):
 
     def test_five_wrong_lock_the_pin_like_everywhere_else(self):
         for _ in range(floor.MAX_PIN_ATTEMPTS):
-            self.email_login(pin="9371")
+            self.email_login(pin="937139")
 
         self.assertEqual(self.email_login().status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertIsNotNone(self.pin_row().locked_at)
@@ -101,18 +102,19 @@ class EmailPinLoginTests(WarehouseLoginTestCase):
         self.assertEqual(self.email_login().status_code, status.HTTP_401_UNAUTHORIZED)
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class SwitchingWorkersTests(WarehouseLoginTestCase):
     """A shared tablet: one worker after another, on one browser."""
 
     def test_the_next_worker_gets_a_fresh_session_not_the_last_ones(self):
         from django.contrib.sessions.models import Session
 
-        floor.set_pin(self.other, "8642")
+        floor.set_pin(self.other, "864239")
         self.on_device()
         self.assertEqual(self.pin_login().status_code, 200)
         first_key = self.client.cookies["sessionid"].value
 
-        self.assertEqual(self.pin_login(worker=self.other, pin="8642").status_code, 200)
+        self.assertEqual(self.pin_login(worker=self.other, pin="864239").status_code, 200)
         second_key = self.client.cookies["sessionid"].value
 
         # A new session for Ana; Wim's is gone, not taken over.
@@ -121,12 +123,13 @@ class SwitchingWorkersTests(WarehouseLoginTestCase):
         self.assertEqual(self.client.get(PROFILE_URL).data["email"], "ana@example.com")
 
     def test_the_same_on_a_personal_phone_with_e_mail_and_pin(self):
-        floor.set_pin(self.other, "8642")
+        floor.set_pin(self.other, "864239")
         self.assertEqual(self.email_login().status_code, 200)
-        self.assertEqual(self.email_login("ana@example.com", "8642").status_code, 200)
+        self.assertEqual(self.email_login("ana@example.com", "864239").status_code, 200)
         self.assertEqual(self.client.get(PROFILE_URL).data["email"], "ana@example.com")
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class IssuedPinTests(WarehouseLoginTestCase):
     def test_a_manager_gets_a_new_pin_once_and_only_its_hash_is_kept(self):
         self.sign_in_as(self.manager)
@@ -135,7 +138,7 @@ class IssuedPinTests(WarehouseLoginTestCase):
 
         self.assertEqual(response.status_code, 200)
         pin = response.data["pin"]
-        self.assertRegex(pin, r"^\d{4}$")
+        self.assertRegex(pin, r"^\d{6}$")
         self.assertIsNone(floor.weak_pin_reason(pin))
         self.assertEqual(response["Cache-Control"], "no-store")
         row = self.pin_row(self.other)
@@ -183,7 +186,7 @@ class IssuedPinTests(WarehouseLoginTestCase):
         same = self.client.post(PIN_URL, {"pin": pin}, format="json")
         self.assertEqual(same.status_code, status.HTTP_400_BAD_REQUEST)
 
-        chosen = "5937" if pin != "5937" else "6048"
+        chosen = "593739" if pin != "593739" else "604839"
         self.assertEqual(self.client.post(PIN_URL, {"pin": chosen}, format="json").status_code, 204)
         self.assertEqual(self.client.get(WAREHOUSE_URL).status_code, 200)
         self.assertFalse(self.client.get(PROFILE_URL).data["pin_must_change"])

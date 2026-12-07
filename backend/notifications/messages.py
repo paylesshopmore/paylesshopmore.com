@@ -51,6 +51,7 @@ MESSAGES = {
             "courier_returned": "Your order is being returned to the shop",
             "courier_exception": "There is a problem with your order's delivery",
             "item_received": "An item of your order has arrived at our warehouse",
+            "photos_added": "Photos of your shipment",
             "order_received": "Your order has arrived at our warehouse",
             "invoice_requested": "We are missing the invoice of your order",
             "confirmation_requested": "Order Confirmation Required | Pay Less Shop More",
@@ -80,6 +81,9 @@ MESSAGES = {
             "courier_delayed": "The courier reports that your order is delayed.",
             "courier_returned": "The courier is returning your order to the shop. Please contact the shop.",
             "courier_exception": "The courier reports a problem with your order. Please contact the shop or us.",
+            "photos_added": (
+                "We took photos of your shipment at our warehouse. You can find them attached, and under Package photos on your profile page."
+            ),
             "item_received": (
                 "We have received {item} (from {shop}) at our warehouse. "
                 "Other items of your order may still be on their way."
@@ -130,6 +134,7 @@ MESSAGES = {
             "courier_returned": "Uw bestelling gaat terug naar de winkel",
             "courier_exception": "Er is een probleem met de bezorging van uw bestelling",
             "item_received": "Een product van uw bestelling is aangekomen in ons magazijn",
+            "photos_added": "Foto's van uw zending",
             "order_received": "Uw bestelling is aangekomen in ons magazijn",
             "invoice_requested": "Wij missen de factuur van uw bestelling",
             "confirmation_requested": "Orderbevestiging vereist | Pay Less Shop More",
@@ -167,6 +172,9 @@ MESSAGES = {
             "courier_exception": (
                 "De koerier meldt een probleem met uw bestelling. Neem contact op met de winkel "
                 "of met ons."
+            ),
+            "photos_added": (
+                "Wij hebben foto's van uw zending gemaakt in ons magazijn. U vindt ze in de bijlage en onder Pakketfoto's op uw profielpagina."
             ),
             "item_received": (
                 "Wij hebben {item} (van {shop}) ontvangen in ons magazijn. "
@@ -218,6 +226,7 @@ MESSAGES = {
             "courier_returned": "Bo òrdu ta bai bèk na e tienda",
             "courier_exception": "Tin un problema ku e entrega di bo òrdu",
             "item_received": "Un produkto di bo òrdu a yega na nos depósito",
+            "photos_added": "Potrètnan di bo enbio",
             "order_received": "Bo òrdu a yega na nos depósito",
             "invoice_requested": "Nos ta falta e faktura di bo òrdu",
             "confirmation_requested": "Konfirmashon di òrdu rekeri | Pay Less Shop More",
@@ -246,6 +255,9 @@ MESSAGES = {
             "courier_exception": (
                 "E kurier ta reportá un problema ku bo òrdu. Por fabor tuma kontakto ku e tienda "
                 "òf ku nos."
+            ),
+            "photos_added": (
+                "Nos a saka potrèt di bo enbio na nos depósito. Bo ta haña nan den e anekso i bou di Potrèt di pakete riba bo página di perfil."
             ),
             "item_received": (
                 "Nos a risibí {item} (di {shop}) na nos depósito. "

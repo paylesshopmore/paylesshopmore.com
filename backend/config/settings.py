@@ -859,6 +859,12 @@ WAREHOUSE_CODE_ON_SCREEN = os.environ.get("WAREHOUSE_CODE_ON_SCREEN", "auto")
 #
 # It slides: SESSION_SAVE_EVERY_REQUEST is on, so every request pushes the end
 # forward, and a worker who is scanning all day is never interrupted.
+# Warehouse workers sign in with their e-mail address and PIN, nothing else.
+# The other ways in (the "Who is working?" list on floor devices, e-mailed
+# sign-in codes, and opening the warehouse from a password session) are
+# switched off, not removed. Set WAREHOUSE_EMAIL_PIN_ONLY=0 to bring them back.
+WAREHOUSE_EMAIL_PIN_ONLY = os.environ.get("WAREHOUSE_EMAIL_PIN_ONLY", "1") != "0"
+
 WAREHOUSE_SESSION_IDLE_MINUTES = int(os.environ.get("WAREHOUSE_SESSION_IDLE_MINUTES", 30))
 
 # Admins and office staff: how long a session may sit unused before it ends,

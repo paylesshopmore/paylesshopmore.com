@@ -14,6 +14,9 @@ vi.mock('../../api/staff', async (importOriginal) => ({
   updateBooking: vi.fn(),
 }));
 
+// The page asks who is signed in (only an admin may delete a booking).
+vi.mock('../../auth/useAuth', () => ({ useAuth: () => ({ user: { isAdmin: false } }) }));
+
 const BOOKING = {
   id: 3,
   shipping_number: 'CI-00333',

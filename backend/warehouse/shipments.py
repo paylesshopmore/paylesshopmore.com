@@ -44,10 +44,10 @@ from .records import (
     DamageReportSerializer,
     MeasurementSerializer,
     PackagePhotoSerializer,
+    signed,
     PackagingSerializer,
     local_date,
     local_time,
-    person,
     stream_photo,
 )
 
@@ -564,7 +564,7 @@ class ShipmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
         """GET the package's photos. POST multipart {photos[]} to add some.
 
         These are for the customer: they see them in the shipment's pop-up
-        on their profile page (accounts PackageSerializer.photos)."""
+        once a reviewer sends it."""
         package = self.get_object()
         if request.method == "POST":
             operations.add_package_photos(package, request.user, request.FILES.getlist("photos"))
@@ -608,7 +608,7 @@ class ShipmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
                 "action": row.action,
                 "action_display": row.get_action_display(),
                 "description": row.description,
-                "user": person(row.user),
+                "user": signed(row, "user", "user_name"),
                 "timestamp": row.timestamp,
                 "date": local_date(row.timestamp),
                 "time": local_time(row.timestamp),
@@ -638,7 +638,7 @@ class ShipmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
                         for value in (context.get("from_status"), context.get("to_status"))
                         if value
                     ),
-                    "user": person(event.actor),
+                    "user": signed(event, "actor", "actor_name"),
                     "timestamp": event.at,
                     "date": local_date(event.at),
                     "time": local_time(event.at),

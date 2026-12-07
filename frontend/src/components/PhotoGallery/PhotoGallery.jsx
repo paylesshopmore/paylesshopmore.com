@@ -113,7 +113,7 @@ export default function PhotoGallery({ photos, title }) {
               </span>
               <a
                 className={styles.topButton}
-                href={apiUrl(current.url)}
+                href={apiUrl(current.download_url ?? current.url)}
                 download={`${name(open)}.jpg`}
               >
                 {g('download')}

@@ -44,6 +44,7 @@ export const dashboardTranslations = {
         overview: 'Overzicht',
         reports: 'Maandrapport',
         documentReview: 'Documentcontrole',
+        photoReview: 'Pakketfoto\'s controleren',
         system: 'Systeem',
         quotes: 'Offerteaanvragen',
         offers: 'Offertes',
@@ -200,6 +201,7 @@ export const dashboardTranslations = {
       manage: 'Beheren',
       signOut: 'Uitloggen',
       signInAsWorker: 'Inloggen als medewerker',
+      signedInAs: 'Ingelogd als',
       closeMenu: 'Menu sluiten',
       // Opens the warehouse tour again (WarehouseLayout.jsx).
       guide: 'Uitleg',
@@ -320,6 +322,7 @@ export const dashboardTranslations = {
         overview: 'Overview',
         reports: 'Monthly report',
         documentReview: 'Document review',
+        photoReview: 'Package Photo Review',
         system: 'System',
         quotes: 'Quote requests',
         offers: 'Offers',
@@ -476,6 +479,7 @@ export const dashboardTranslations = {
       manage: 'Manage',
       signOut: 'Log out',
       signInAsWorker: 'Sign in as a worker',
+      signedInAs: 'Signed in as',
       closeMenu: 'Close menu',
       // Opens the warehouse tour again (WarehouseLayout.jsx).
       guide: 'Guide',
@@ -596,6 +600,7 @@ export const dashboardTranslations = {
         overview: 'Resumen',
         reports: 'Raport mensual',
         documentReview: 'Revishon di dokumento',
+        photoReview: 'Revishon di potrèt di pakete',
         system: 'Sistema',
         quotes: 'Petishon di kotisashon',
         offers: 'Ofèrtanan',
@@ -752,6 +757,7 @@ export const dashboardTranslations = {
       manage: 'Maneha',
       signOut: 'Sali',
       signInAsWorker: 'Drenta komo trahadó',
+      signedInAs: 'Drentá komo',
       closeMenu: 'Sera menu',
       // Opens the warehouse tour again (WarehouseLayout.jsx).
       guide: 'Gia',

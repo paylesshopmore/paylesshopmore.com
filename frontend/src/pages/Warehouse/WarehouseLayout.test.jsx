@@ -104,6 +104,13 @@ describe('logging out on a shared floor device', () => {
     expect(await screen.findByText('Warehouse login: /warehouse/login')).toBeInTheDocument();
   });
 
+  it('says who is signed in, as text that cannot be edited', () => {
+    renderAt('/warehouse');
+
+    expect(screen.getByText('Signed in as').parentElement).toHaveTextContent('Floor');
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
   it('is not there for an office account, who has no queue behind them', () => {
     auth.user = { name: 'Office', isWarehouse: true, isStaff: true };
     renderAt('/warehouse');

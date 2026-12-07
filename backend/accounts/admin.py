@@ -3,6 +3,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
+from .identity import record_identity_change
 from .models import (
     AboutPage,
     Address,
@@ -106,6 +107,16 @@ class UserAdmin(BaseUserAdmin):
         ("Role", {"fields": ("role", "is_warehouse")}),
     )
     readonly_fields = ("is_warehouse",)
+
+    def save_model(self, request, obj, form, change):
+        """A name or address changed here goes in the audit trail too."""
+        before = User.objects.get(pk=obj.pk) if change else None
+        super().save_model(request, obj, form, change)
+        if before is not None:
+            record_identity_change(
+                obj, request.user, old_name=before.get_full_name(), old_email=before.email
+            )
+
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
         ("Contact", {"fields": ("email", "phone_number")}),
     )

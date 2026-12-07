@@ -2369,6 +2369,13 @@
   cursor: default;
 }
 
+/* Document review: Open and Delete next to each other in a row. */
+.docRowActions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
 .intakeHead {
   display: flex;
   flex-wrap: wrap;
@@ -5672,3 +5679,131 @@ button.bkAction:disabled {
   gap: 0.4rem 0.75rem;
   margin-top: 0.45rem;
 }
+
+/* Package Photo Review: one card per shipment or intake. */
+.reviewGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 1.1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.reviewFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0;
+}
+
+.reviewFacts dt {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.reviewFacts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reviewPhotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviewPhoto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.reviewImage {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.reviewPhoto > a {
+  display: block;
+  width: 100%;
+}
+
+.reviewButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---------- Workers: the buttons under each name ---------- */
+
+.workerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  /* Wide enough for three buttons side by side before they wrap. */
+  min-width: 19rem;
+  max-width: 28rem;
+}
+
+.workerAction,
+.workerActionWarn {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.workerAction:hover:not(:disabled) {
+  border-color: var(--cyan);
+  background: #f0f9ff;
+  color: #075985;
+}
+
+/* Takes something away (warehouse access, signing in). */
+.workerActionWarn {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.workerActionWarn:hover:not(:disabled) {
+  border-color: #ef4444;
+  background: #fef2f2;
+}
+
+.workerAction:disabled,
+.workerActionWarn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.workerUsername {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+/* An address or number stays on one line; the table scrolls if it must. */
+.workerContact {
+  font-size: 0.87rem;
+  white-space: nowrap;
+}
+

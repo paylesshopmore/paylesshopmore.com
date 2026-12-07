@@ -20,6 +20,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.identity import display_name
 from staff.permissions import (
     IsStaffOrWarehouseManager,
     IsWarehouseOrStaff,
@@ -49,6 +50,16 @@ def person(user):
     if user is None:
         return None
     return {"id": user.pk, "name": user.get_full_name() or user.get_username()}
+
+
+def signed(record, relation, column):
+    """{id, name} of who did something, with the name they had at the time
+    (accounts/identity.py). None when the record names nobody."""
+    user = getattr(record, relation)
+    name = getattr(record, column) or display_name(user)
+    if not name:
+        return None
+    return {"id": user.pk if user else None, "name": name}
 
 
 def local_date(moment):
@@ -97,7 +108,7 @@ class MeasurementSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_worker(self, obj):
-        return person(obj.worker)
+        return signed(obj, "worker", "worker_name")
 
     def get_chargeable_weight_kg(self, obj):
         return f"{obj.chargeable_weight_kg:.2f}"
@@ -139,7 +150,7 @@ class PackagingSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_worker(self, obj):
-        return person(obj.worker)
+        return signed(obj, "worker", "worker_name")
 
     def get_date(self, obj):
         return local_date(obj.created_at)
@@ -191,10 +202,10 @@ class DamageReportSerializer(serializers.ModelSerializer):
         }
 
     def get_worker(self, obj):
-        return person(obj.worker)
+        return signed(obj, "worker", "worker_name")
 
     def get_resolved_by(self, obj):
-        return person(obj.resolved_by)
+        return signed(obj, "resolved_by", "resolved_by_name")
 
     def get_photos(self, obj):
         # A path under /api, fetched with the session like every other call.
@@ -237,7 +248,7 @@ class ActivitySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_user(self, obj):
-        return person(obj.user)
+        return signed(obj, "user", "user_name")
 
     def get_date(self, obj):
         return local_date(obj.timestamp)
@@ -406,11 +417,18 @@ class PackagePhotoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PackagePhoto
-        fields = ["id", "url", "uploaded_at", "taken_by"]
+        fields = ["id", "url", "uploaded_at", "taken_by", "status", "rejection_reason", "reference"]
         read_only_fields = fields
 
     def get_url(self, obj):
         return f"/staff/warehouse/shipments/{obj.package_id}/photos/{obj.pk}/"
 
     def get_taken_by(self, obj):
-        return person(obj.worker) if obj.worker else None
+        return signed(obj, "worker", "worker_name")
+
+
+class SheetPackagePhotoSerializer(PackagePhotoSerializer):
+    """The same, listed on an intake sheet (which may have no package yet)."""
+
+    def get_url(self, obj):
+        return f"/staff/intake/{obj.sheet_id}/package-photos/{obj.pk}/"

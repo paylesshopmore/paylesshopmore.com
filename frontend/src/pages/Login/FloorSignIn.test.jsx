@@ -1,9 +1,9 @@
 // The login page on a shared floor device an admin registered: "Who is
-// working?", tap your name, four digits, in.
+// working?", tap your name, six digits, in.
 //
 // Worth pinning: the page opens on the ordinary form like everywhere else, the
 // list is one button away and only when the server recognised the device, a PIN
-// goes once and on the fourth digit, a wrong one is cleared and the list asked
+// goes once and on the sixth digit, a wrong one is cleared and the list asked
 // again (it may have locked), a locked or missing PIN sends the worker to the
 // e-mailed code, and the ordinary form is still one tap away.
 
@@ -80,7 +80,7 @@ describe('Login on a registered floor device', () => {
     expect(screen.queryByLabelText('E-mail address')).toBeNull();
   });
 
-  it('signs in with a name and four digits, once, without a button', async () => {
+  it('signs in with a name and six digits, once, without a button', async () => {
     const user = userEvent.setup();
     auth.signInWithPin.mockResolvedValue(FLOOR);
     renderLogin('/login?method=code');
@@ -92,10 +92,10 @@ describe('Login on a registered floor device', () => {
     expect(pin).toHaveAttribute('type', 'password');
     expect(pin).toHaveAttribute('autocomplete', 'off');
     expect(pin).toHaveFocus();
-    await user.type(pin, '4826');
+    await user.type(pin, '482639');
 
     expect(auth.signInWithPin).toHaveBeenCalledTimes(1);
-    expect(auth.signInWithPin).toHaveBeenCalledWith({ worker: 7, pin: '4826' });
+    expect(auth.signInWithPin).toHaveBeenCalledWith({ worker: 7, pin: '482639' });
     expect(await screen.findByText('Warehouse home')).toBeInTheDocument();
   });
 
@@ -106,7 +106,7 @@ describe('Login on a registered floor device', () => {
 
     await openList(user);
     await user.click(screen.getByRole('button', { name: /Ana S\./ }));
-    await user.type(screen.getByLabelText('PIN for Ana S.'), '1111');
+    await user.type(screen.getByLabelText('PIN for Ana S.'), '111111');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That PIN is not right.');
     await waitFor(() => expect(screen.getByLabelText('PIN for Ana S.')).toHaveValue(''));
@@ -120,7 +120,7 @@ describe('Login on a registered floor device', () => {
 
     await openList(user);
     await user.click(screen.getByRole('button', { name: /Ana S\./ }));
-    await user.type(screen.getByLabelText('PIN for Ana S.'), '1111');
+    await user.type(screen.getByLabelText('PIN for Ana S.'), '111111');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Too many wrong PINs on this device.',

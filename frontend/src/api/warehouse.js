@@ -124,6 +124,56 @@ export async function deletePackagePhoto(id, photoId) {
   return request(`${SHIPMENTS}/${id}/photos/${photoId}/`, { method: 'DELETE' });
 }
 
+/** The same photos, on an intake sheet - which may have no customer yet. */
+export async function listSheetPhotos(sheetId) {
+  return request(`/staff/intake/${sheetId}/package-photos/`);
+}
+
+export async function uploadSheetPhotos(sheetId, photos) {
+  const body = new FormData();
+  for (const photo of photos) body.append('photos', photo);
+  return request(`/staff/intake/${sheetId}/package-photos/`, { method: 'POST', formData: body });
+}
+
+export async function deleteSheetPhoto(sheetId, photoId) {
+  return request(`/staff/intake/${sheetId}/package-photos/${photoId}/`, { method: 'DELETE' });
+}
+
+// ---- Package Photo Review (admins and warehouse managers) -------------------
+
+/** Photos grouped per shipment or intake: { results, count, page, has_next }. */
+export async function listPhotoReview({ status = '', search = '', page = 1 } = {}) {
+  const query = new URLSearchParams({ status, search, page: String(page) });
+  return request(`/staff/package-photos/?${query}`);
+}
+
+export async function searchPhotoCustomers(q) {
+  return request(`/staff/package-photos/customers/?${new URLSearchParams({ q })}`);
+}
+
+export async function assignPhotos(photos, customer) {
+  return request('/staff/package-photos/assign/', { method: 'POST', body: { photos, customer } });
+}
+
+export async function approvePhotos(photos) {
+  return request('/staff/package-photos/approve/', { method: 'POST', body: { photos } });
+}
+
+export async function rejectPhotos(photos, reason) {
+  return request('/staff/package-photos/reject/', { method: 'POST', body: { photos, reason } });
+}
+
+/** Call only after the person confirmed: `customer` is who they confirmed. */
+export async function sendPhotos(photos, customer) {
+  return request('/staff/package-photos/send/', { method: 'POST', body: { photos, customer, confirm: true } });
+}
+
+// ---- The customer's own photos ----------------------------------------------
+
+export async function listMyPackagePhotos() {
+  return request('/package-photos/');
+}
+
 export async function listPackageDamage(id) {
   return request(`${SHIPMENTS}/${id}/damage/`);
 }

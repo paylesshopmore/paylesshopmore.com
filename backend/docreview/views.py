@@ -3,6 +3,7 @@
     /api/staff/document-jobs/                  GET list (?status= ?source= ?search=)
                                                POST upload a file to be read
     /api/staff/document-jobs/<id>/             GET everything about one job
+                                               DELETE a document that was never linked
     /api/staff/document-jobs/<id>/file/        GET the original document
     /api/staff/document-jobs/<id>/candidates/  GET ?entity=package&q=... records to pick from
     /api/staff/document-jobs/<id>/fields/      POST {"changes": {...}, "reason": "..."}
@@ -114,6 +115,15 @@ class DocumentJobViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
         if not request.user.is_staff:
             return Response({"id": job.pk, "status": job.status}, status=code)
         return Response(DocumentJobDetailSerializer(job, context=self.get_serializer_context()).data, status=code)
+
+    def destroy(self, request, pk=None):
+        job = self.get_object()
+
+        def remove():
+            pipeline.delete_job(job.pk, actor=request.user)
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
+        return _answer(remove)
 
     @action(detail=True, methods=["get"])
     def file(self, request, pk=None):

@@ -42,7 +42,8 @@ import FloorSignIn from '../Login/FloorSignIn';
 import Loading from '../../components/Loading/Loading';
 import styles from '../Login/Login.module.css';
 
-const PIN_PATTERN = /^\d{4}$/;
+// Six digits; PINs chosen before that change are four and still work.
+const PIN_PATTERN = /^(\d{4}|\d{6})$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // What the visitor reads for each way signing in can fail. One sentence for
@@ -107,7 +108,8 @@ export default function WarehouseLogin() {
 
   if (isChecking || roster === 'checking') return <Loading />;
 
-  const canGoIn = isAuthenticated && (user?.isStaff || user?.warehouseUnlocked);
+  const canGoIn =
+    isAuthenticated && !user?.warehouseBlocked && (user?.isStaff || user?.warehouseUnlocked);
 
   // Already in (a refresh, or the back button): straight on - unless they
   // came from the header link, then they choose below.
@@ -248,13 +250,13 @@ export default function WarehouseLogin() {
                 name="pin"
                 value={pin}
                 onChange={(event) => {
-                  setPin(event.target.value.replace(/\D/g, '').slice(0, 4));
+                  setPin(event.target.value.replace(/\D/g, '').slice(0, 6));
                   setErrorKey(null);
                 }}
                 // The number pad on an iPad or phone.
                 inputMode="numeric"
                 pattern="[0-9]*"
-                maxLength={4}
+                maxLength={6}
                 // Never offered for saving: warehouse computers are shared.
                 autoComplete="off"
                 aria-describedby="warehouse-pin-hint"

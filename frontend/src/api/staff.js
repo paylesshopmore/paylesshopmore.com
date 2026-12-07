@@ -1260,6 +1260,11 @@ export async function listDocumentJobs(filters) {
   return toPage(await request(`/staff/document-jobs/${query(filters)}`));
 }
 
+/** Only a document that was never linked (`can_delete` on its row). */
+export async function deleteDocumentJob(id) {
+  return request(`/staff/document-jobs/${id}/`, { method: 'DELETE' });
+}
+
 export async function getDocumentJob(id) {
   return request(`/staff/document-jobs/${id}/`);
 }
@@ -1323,4 +1328,19 @@ export async function getAboutSettings() {
 /** Change any of them; answers with all of them as they are now. */
 export async function saveAboutSettings(fields) {
   return request('/staff/about-page/', { method: 'PUT', body: fields });
+}
+
+/** Switches one account's warehouse access on or off, at once. */
+export async function setWarehouseAccess(id, enabled) {
+  return request(`/staff/customers/${id}/warehouse-access/`, { method: 'POST', body: { enabled } });
+}
+
+/** Gives an existing account (found by e-mail) warehouse access. No new account. */
+export async function grantWarehouseAccess(email) {
+  return request('/staff/customers/grant-warehouse-access/', { method: 'POST', body: { email } });
+}
+
+/** E-mails the worker a temporary PIN. The PIN is never sent back here. */
+export async function emailWorkerPin(id) {
+  return request(`/staff/workers/${id}/email-pin/`, { method: 'POST' });
 }

@@ -121,6 +121,9 @@ const GROUPS = [
       // The colleagues, kept off the customer list: same rows, different
       // question - see Workers.jsx.
       { to: '/dashboard/workers', labelKey: 'dashboard.office.nav.workers', icon: UsersIcon },
+      // The warehouse's photos waiting to be sent to customers. Admins and
+      // warehouse managers only - see PhotoReview.jsx.
+      { to: '/dashboard/photo-review', labelKey: 'dashboard.office.nav.photoReview', icon: BoxIcon, floorManagers: true },
       // What warehouse workers may see in their app (admins change it).
       { to: '/dashboard/warehouse-access', labelKey: 'dashboard.office.nav.warehouseAccess', icon: BoxIcon },
       // Shared floor devices that may sign a worker in with a PIN, and who
@@ -505,7 +508,7 @@ export default function DashboardLayout() {
               // Admins: "Profile" is the customer page, to see the site as a
               // customer does. Other staff: their warehouse profile.
               {
-                to: user?.isAdmin ? '/profile' : '/warehouse/profile',
+                to: user?.isAdmin || user?.warehouseBlocked ? '/profile' : '/warehouse/profile',
                 label: t('dashboard.warehouse.nav.profile'),
               },
               { to: '/warehouse', label: t('dashboard.office.nav.warehouseDashboard') },

@@ -107,6 +107,31 @@ def notify_shipment_received(package):
     return notification
 
 
+def notify_package_photos(customer, package, photo_ids, reference=""):
+    """Tell the customer there are new photos of their package: a notification
+    on their profile and an e-mail with the photos attached.
+
+    Called when an admin or manager sends them (warehouse/photo_review.py).
+    A "shipment status" notification with its own status code, like
+    notify_item_received. `package` is None for goods that have only an intake
+    number so far. `photo_ids` records which photos were sent, so the e-mail
+    attaches exactly those (notifications/tasks.py).
+    """
+    notification = Notification.objects.create(
+        user=customer,
+        kind=Notification.Kind.SHIPMENT_STATUS,
+        package=package,
+        context={
+            "tracking_number": package.tracking_number if package else reference,
+            "status": "photos_added",
+            "photo_ids": photo_ids,
+        },
+    )
+
+    _queue_email(notification)
+    return notification
+
+
 def notify_item_received(row):
     """Tell the customer an admin confirmed that something they ordered has
     arrived at the warehouse (the "Product ontvangen" / "Bestelling ontvangen"

@@ -13,6 +13,7 @@ its journey and which island it is going to, never who is receiving it,
 where they live, or what is inside.
 """
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from rest_framework import serializers, status
@@ -303,6 +304,9 @@ class SiteSwitchesView(APIView):
                 "show_pay_online": site.show_pay_online,
                 "show_about_page": site.show_about_page,
                 "maintenance_mode": site.maintenance_mode,
+                # Not from SiteSettings: a server setting, so the login page
+                # can leave out the ways in that are switched off.
+                "warehouse_email_pin_only": settings.WAREHOUSE_EMAIL_PIN_ONLY,
             }
         )
 

@@ -388,6 +388,50 @@ class StaffUploadTests(DocReviewTestCase):
         self.assertEqual(response.status_code, 400)
 
 
+class DeleteTests(DocReviewTestCase):
+    def upload(self):
+        self.client.force_authenticate(self.office)
+        with mock.patch.object(ai, "read_document", return_value=(fields(text="spam"), INFO)):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.post(
+                    "/api/staff/document-jobs/",
+                    {"file": SimpleUploadedFile("spam.pdf", PDF, content_type="application/pdf")},
+                    format="multipart",
+                )
+        return DocumentJob.objects.get(pk=response.data["id"])
+
+    def delete(self, job, user):
+        self.client.force_authenticate(user)
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.delete(f"/api/staff/document-jobs/{job.pk}/")
+
+    def test_staff_delete_an_unlinked_document_and_its_file(self):
+        job = self.upload()
+        storage, name = job.file.storage, job.file.name
+        self.assertTrue(storage.exists(name))
+
+        self.assertEqual(self.delete(job, self.office).status_code, 204)
+
+        self.assertFalse(DocumentJob.objects.filter(pk=job.pk).exists())
+        self.assertFalse(storage.exists(name))
+
+    def test_a_linked_document_is_kept(self):
+        _, job = self.upload_receipt(fields(text="ship to PLSM-00011", shipment_numbers=["PLSM-00011"]))
+        self.assertEqual(self.delete(job, self.office).status_code, 400)
+        self.assertTrue(DocumentJob.objects.filter(pk=job.pk).exists())
+
+    def test_a_customers_own_upload_survives_deleting_its_review(self):
+        document, job = self.upload_receipt(fields(text="nothing to go on"))
+        self.assertEqual(self.delete(job, self.office).status_code, 204)
+        document.refresh_from_db()
+        self.assertTrue(document.file.storage.exists(document.file.name))
+
+    def test_customers_cannot_delete(self):
+        job = self.upload()
+        self.assertEqual(self.delete(job, self.ana).status_code, 403)
+        self.assertTrue(DocumentJob.objects.filter(pk=job.pk).exists())
+
+
 class AccessTests(DocReviewTestCase):
     def test_customers_cannot_see_the_review_queue(self):
         self.upload_receipt(fields(text="x"))

@@ -39,13 +39,13 @@ describe('choosing a floor PIN', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText('New PIN'), '4826');
-    // The fourth digit moves on to the repeat.
+    await user.type(screen.getByLabelText('New PIN'), '482639');
+    // The sixth digit moves on to the repeat.
     expect(screen.getByLabelText('Repeat the PIN')).toHaveFocus();
-    await user.type(screen.getByLabelText('Repeat the PIN'), '4826');
+    await user.type(screen.getByLabelText('Repeat the PIN'), '482639');
     await user.click(screen.getByRole('button', { name: 'Save PIN' }));
 
-    expect(setPin).toHaveBeenCalledWith('4826');
+    expect(setPin).toHaveBeenCalledWith('482639');
     expect(auth.refreshUser).toHaveBeenCalled();
     expect(await screen.findByText('Warehouse home')).toBeInTheDocument();
   });
@@ -54,8 +54,8 @@ describe('choosing a floor PIN', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText('New PIN'), '4826');
-    await user.type(screen.getByLabelText('Repeat the PIN'), '4827');
+    await user.type(screen.getByLabelText('New PIN'), '482639');
+    await user.type(screen.getByLabelText('Repeat the PIN'), '482640');
     await user.click(screen.getByRole('button', { name: 'Save PIN' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('The two PINs are not the same.');
@@ -69,8 +69,8 @@ describe('choosing a floor PIN', () => {
     );
     renderPage();
 
-    await user.type(screen.getByLabelText('New PIN'), '1234');
-    await user.type(screen.getByLabelText('Repeat the PIN'), '1234');
+    await user.type(screen.getByLabelText('New PIN'), '123456');
+    await user.type(screen.getByLabelText('Repeat the PIN'), '123456');
     await user.click(screen.getByRole('button', { name: 'Save PIN' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('That PIN is too easy to guess.');

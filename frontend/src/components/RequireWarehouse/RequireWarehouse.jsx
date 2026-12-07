@@ -1,6 +1,7 @@
 // src/components/RequireWarehouse/RequireWarehouse.jsx
 import { Navigate, useLocation } from 'react-router-dom';
 import Loading from '../Loading/Loading';
+import EnterWarehouse from './EnterWarehouse';
 import { useAuth } from '../../auth/useAuth';
 import { TWO_FACTOR_PATH, needsTwoFactor } from '../../auth/twoFactor';
 
@@ -39,21 +40,14 @@ export default function RequireWarehouse({ children }) {
     return <Navigate to={TWO_FACTOR_PATH} replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
 
-  if (!user?.isStaff && !user?.isWarehouse) return <Navigate to="/" replace />;
-
-  // A warehouse worker signed in with a password, like a customer: the
-  // warehouse opens from their profile page with their e-mail and PIN. Sent
-  // there with the form already open, and back here afterwards. The server
-  // refuses the warehouse to this session anyway (IsWarehouseOrStaff).
-  if (!user?.isStaff && !user?.warehouseUnlocked) {
-    return (
-      <Navigate
-        to="/profile"
-        replace
-        state={{ openWarehouse: true, from: `${location.pathname}${location.search}` }}
-      />
-    );
+  // Also somebody whose warehouse access has been switched off.
+  if (user?.warehouseBlocked || (!user?.isStaff && !user?.isWarehouse)) {
+    return <Navigate to="/" replace />;
   }
+
+  // A warehouse worker already signed in on the website: straight in, no
+  // second login. EnterWarehouse tells the server, which decides.
+  if (!user?.isStaff && !user?.warehouseUnlocked) return <EnterWarehouse />;
 
   // Signed in with a PIN a manager generated: their own PIN first. The
   // server refuses every warehouse request until then anyway; this just

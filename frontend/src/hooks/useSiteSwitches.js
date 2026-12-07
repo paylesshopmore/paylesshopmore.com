@@ -15,7 +15,7 @@ import { getSiteSwitches } from '../api/site';
 // answer arrives, it counts as off - so its link never flashes up and away).
 // Maintenance mode is off by default, and also when the answer cannot be
 // loaded: a broken API must not close the website.
-const DEFAULTS = { showCalculator: true, showPayOnline: false, showAboutPage: true, maintenance: false };
+const DEFAULTS = { showCalculator: true, showPayOnline: false, showAboutPage: true, maintenance: false, emailPinOnly: false };
 
 // One request for the whole visit, started by whichever component asks first.
 let pending = null;
@@ -28,6 +28,7 @@ function loadSwitches() {
         showPayOnline: data?.show_pay_online === true,
         showAboutPage: data?.show_about_page !== false,
         maintenance: data?.maintenance_mode === true,
+        emailPinOnly: data?.warehouse_email_pin_only === true,
       }))
       .catch(() => DEFAULTS);
   }
@@ -39,7 +40,7 @@ export function resetSiteSwitches() {
   pending = null;
 }
 
-/** @returns {{ showCalculator: boolean, showPayOnline: boolean, showAboutPage: boolean, maintenance: boolean }} */
+/** @returns {{ showCalculator: boolean, showPayOnline: boolean, showAboutPage: boolean, maintenance: boolean, emailPinOnly: boolean }} */
 export function useSiteSwitches() {
   const [switches, setSwitches] = useState(DEFAULTS);
 

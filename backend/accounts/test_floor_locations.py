@@ -5,6 +5,7 @@ there. A floor device is granted locations; on that device, only those
 locations' sections can be used. Deny by default once any location exists.
 """
 
+from django.test import override_settings
 from django.urls import reverse
 
 from . import floor
@@ -122,6 +123,7 @@ class LocationAdminTests(FloorTestCase):
         self.assertEqual(events[0]["location"], "Old dock")
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class LocationEnforcementTests(FloorTestCase):
     """What a worker signed in on a floor device can actually use."""
 

@@ -38,6 +38,8 @@ def handover_recipients(exclude=None):
     addresses = (
         User.objects.filter(is_active=True, notify_warehouse=True)
         .filter(Q(is_staff=True) | Q(is_warehouse=True))
+        # Nobody whose warehouse access is switched off gets the floor's mail.
+        .exclude(warehouse_blocked=True)
         .exclude(email="")
         .values_list("email", flat=True)
     )

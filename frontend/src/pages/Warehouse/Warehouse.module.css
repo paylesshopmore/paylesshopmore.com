@@ -164,6 +164,40 @@
   outline-offset: 2px;
 }
 
+/* The signed-in worker's name in the top bar. Long names are cut off with
+   an ellipsis so they never push the buttons off a phone screen. */
+.signedInAs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 12rem;
+  line-height: 1.2;
+}
+
+.signedInLabel {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.signedInName {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--navy);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .signedInAs {
+    max-width: 5.5rem;
+  }
+
+  .signedInLabel {
+    display: none;
+  }
+}
+
 /* -------------------------------------------------------------- navigation */
 
 .body {

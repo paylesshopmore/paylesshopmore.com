@@ -117,6 +117,7 @@ const WebsiteSettings = lazy(() => import('./pages/Dashboard/WebsiteSettings'));
 const Reports = lazy(() => import('./pages/Dashboard/Reports'));
 const SystemStatus = lazy(() => import('./pages/Dashboard/SystemStatus'));
 const DocumentReview = lazy(() => import('./pages/Dashboard/DocumentReview'));
+const PhotoReview = lazy(() => import('./pages/Dashboard/PhotoReview'));
 
 // The warehouse dashboard. Scan and Intake above are shared with it.
 const WarehouseLayout = lazy(() => import('./pages/Warehouse/WarehouseLayout'));
@@ -168,7 +169,7 @@ function CustomerProfile() {
 
   // Admins may look at it, to see the page as a customer does (the
   // "Customer page" link in their account menu).
-  if (user?.isStaff && !user?.isAdmin) {
+  if (user?.isStaff && !user?.isAdmin && !user?.warehouseBlocked) {
     return <Navigate to="/warehouse/profile" replace />;
   }
 
@@ -418,6 +419,7 @@ export default function App() {
               <Route path="system" element={<SystemStatus />} />
               {/* Documents read by AI, and the queue a person checks. */}
               <Route path="document-review" element={<DocumentReview />} />
+              <Route path="photo-review" element={<PhotoReview />} />
             </Route>
 
             {/* The warehouse dashboard: warehouse workers, and office staff

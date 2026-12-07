@@ -74,6 +74,7 @@ from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 
+from . import intake_log
 from .models import IntakeSheet, ProductReceipt, ProductReceiptChange
 
 # The four statuses. The frontend translates them (Ontvangen, ...).
@@ -416,6 +417,7 @@ def confirm_counts(sheet, counts, user):
                 sheet=sheet, product_id__in=wanted
             )
         }
+        changed = 0
         for product_id, quantity in wanted.items():
             receipt = existing.get(product_id)
             if receipt is not None and receipt.quantity == quantity:
@@ -437,5 +439,10 @@ def confirm_counts(sheet, counts, user):
                 quantity_after=quantity,
                 user=user,
                 created_at=now,
+            )
+            changed += 1
+        if changed:
+            intake_log.record(
+                sheet, user, intake_log.Action.PRODUCTS_COUNTED, f"{changed} product(s)"
             )
     return sheet_lines(sheet)

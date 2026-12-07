@@ -140,6 +140,7 @@ export default function ManagerActivity() {
   const packageActions = options?.actions.filter((action) => action.group === 'package') ?? [];
   const customerActions = options?.actions.filter((action) => action.group === 'customer') ?? [];
   const reviewActions = options?.actions.filter((action) => action.group === 'review') ?? [];
+  const intakeActions = options?.actions.filter((action) => action.group === 'intake') ?? [];
 
   return (
     <section aria-labelledby="manager-activity">
@@ -188,6 +189,13 @@ export default function ManagerActivity() {
             </optgroup>
             <optgroup label={m('groupPackage')}>
               {packageActions.map((action) => (
+                <option key={action.value} value={action.value}>
+                  {actionLabel(action.value, action.label)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label={m('groupIntake')}>
+              {intakeActions.map((action) => (
                 <option key={action.value} value={action.value}>
                   {actionLabel(action.value, action.label)}
                 </option>
@@ -284,6 +292,10 @@ export default function ManagerActivity() {
                       <td className={own.when}>{formatDateTime(row.at)}</td>
                       <td>
                         {row.worker?.name ?? '—'}
+                        {/* The account's number: it stays the same when a name changes. */}
+                        {row.worker?.id && (
+                          <div className={own.muted}>{m('workerId', { id: row.worker.id })}</div>
+                        )}
                         {row.subject && (
                           <div className={own.muted}>{m('onWorker', { name: row.subject.name })}</div>
                         )}
@@ -295,12 +307,17 @@ export default function ManagerActivity() {
                             {row.package.tracking_number}
                           </Link>
                         )}
-                        {/* Goods put under a customer: their intake sheet. */}
+                        {/* The intake sheet. A deleted empty one has no id left:
+                            its number is shown without a link. */}
                         {row.sheet && (
                           <div>
-                            <Link to={`/warehouse/intake?sheet=${row.sheet.id}`} className={styles.link}>
-                              {row.sheet.reference || `#${row.sheet.id}`}
-                            </Link>
+                            {row.sheet.id ? (
+                              <Link to={`/warehouse/intake?sheet=${row.sheet.id}`} className={styles.link}>
+                                {row.sheet.reference || `#${row.sheet.id}`}
+                              </Link>
+                            ) : (
+                              row.sheet.reference
+                            )}
                           </div>
                         )}
                         {!row.package && !row.sheet && '—'}

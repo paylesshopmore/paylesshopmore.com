@@ -1,5 +1,6 @@
 // "Photos for the customer" on the warehouse package page: a photo is
-// uploaded as soon as it is taken, and a wrong one can be removed.
+// uploaded as soon as it is taken and waits for a manager; a copy can be kept
+// on the device, and the worker cannot send anything.
 
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -42,7 +43,7 @@ describe('photos for the customer', () => {
       'src',
       '/api/staff/warehouse/shipments/5/photos/1/',
     );
-    expect(screen.getByText('Saved. The customer can now see the photo.')).toBeInTheDocument();
+    expect(screen.getByText('Uploaded. A manager will check the photo.')).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalled();
   });
 
@@ -71,5 +72,36 @@ describe('photos for the customer', () => {
 
     expect(uploadPackagePhotos).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent('huge.jpg is larger than 10 MB.');
+  });
+  it('gives the worker no way to send, and locks what was approved', async () => {
+    listPackagePhotos.mockResolvedValue([
+      { ...photo(1), status: 'approved' },
+      { ...photo(2), status: 'rejected', rejection_reason: 'Too dark' },
+    ]);
+    renderWithProviders(<PackagePhotos shipmentId={5} />);
+
+    expect(await screen.findByText('Approved')).toBeInTheDocument();
+    expect(screen.getByText('Rejected: take a new photo (Too dark)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Send/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove photo 1' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove photo 2' })).toBeInTheDocument();
+  });
+
+  it('keeps a copy on the device with Save to Device', async () => {
+    const user = userEvent.setup();
+    uploadPackagePhotos.mockResolvedValue([{ ...photo(1), status: 'pending' }]);
+    URL.createObjectURL = vi.fn(() => 'blob:copy');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function saved() {
+      saved.name_ = this.download;
+    });
+    renderWithProviders(<PackagePhotos shipmentId={5} label="PLS-2001" />);
+
+    await user.upload(screen.getByLabelText('Take photo'), jpeg('box.jpg'));
+    await user.click(await screen.findByRole('button', { name: 'Save photo 1 to this device' }));
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(URL.createObjectURL.mock.calls[0][0].name).toBe('PLS-2001-photo-1.jpg');
+    click.mockRestore();
   });
 });

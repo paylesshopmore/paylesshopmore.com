@@ -19,6 +19,8 @@ from django.utils import timezone
 # Numbers are written a dozen ways across the islands and the Netherlands
 # (+599 9 123 4567, 010-7670371, (599) 9123456), so this only checks the shape
 # is plausible. The count of digits is the part worth enforcing.
+from .identity import KeepsNames
+
 phone_validator = RegexValidator(
     regex=r"^\+?[\d\s()-]{7,20}$",
     message="Enter a valid phone number, for example +599 9 123 4567.",
@@ -65,6 +67,12 @@ class User(AbstractUser):
         default=False,
         help_text="Can scan packages and write intake sheets.",
     )
+
+    # An admin or warehouse manager switched warehouse access OFF for this
+    # account. The role, name and history stay as they are; only the warehouse
+    # is closed. Read on every request (can_use_warehouse and
+    # staff.permissions), so it takes effect at the very next click.
+    warehouse_blocked = models.BooleanField("warehouse access switched off", default=False)
 
     # The named role, which is what people actually assign. The two flags
     # above stay, because Django's admin and every existing permission check
@@ -191,12 +199,19 @@ class User(AbstractUser):
 
     @property
     def can_use_warehouse(self):
-        return bool(self.is_active and (self.is_staff or self.is_warehouse))
+        return bool(
+            self.is_active and not self.warehouse_blocked and (self.is_staff or self.is_warehouse)
+        )
 
     @property
     def is_warehouse_manager(self):
         """Runs the warehouse floor (see Role above). Not the office."""
-        return bool(self.is_active and self.role == self.Role.MANAGER and self.is_warehouse)
+        return bool(
+            self.is_active
+            and not self.warehouse_blocked
+            and self.role == self.Role.MANAGER
+            and self.is_warehouse
+        )
 
     @property
     def can_manage_warehouse(self):
@@ -245,7 +260,10 @@ class User(AbstractUser):
             if self.is_superuser:
                 # A superuser keeps /admin/ whatever role label it carries.
                 self.is_staff = True
-            return {"is_staff", "is_warehouse"}
+            # A new role starts with a clean slate: an old "switched off" must
+            # not follow somebody into a role that is meant to have access.
+            self.warehouse_blocked = False
+            return {"is_staff", "is_warehouse", "warehouse_blocked"}
         if flags_changed:
             role = self._role_from_flags()
             if role != self.role:
@@ -1286,7 +1304,7 @@ class PackageDocument(models.Model):
         return f"{stem}-{self.kind}{extension}"
 
 
-class PackageEvent(models.Model):
+class PackageEvent(KeepsNames, models.Model):
     """One thing that happened to an order, kept for good.
 
     The system had no memory. Package carries a status and two timestamps —
@@ -1380,6 +1398,10 @@ class PackageEvent(models.Model):
     # line has to still read correctly after the invoice it describes has been
     # corrected out from under it.
     context = models.JSONField(default=dict, blank=True)
+
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"actor": "actor_name"}
+    actor_name = models.CharField(max_length=300, blank=True, editable=False)
 
     class Meta:
         # Chronological, with the primary key breaking ties: a backfill can
@@ -1696,7 +1718,7 @@ class FloorEventQuerySet(models.QuerySet):
         raise AuditRecordImmutable("Floor audit records cannot be changed.")
 
 
-class FloorEvent(models.Model):
+class FloorEvent(KeepsNames, models.Model):
     """Who signed in on which floor device, what happened to their PIN, and
     who opened, switched off or changed a warehouse account.
 
@@ -1734,6 +1756,13 @@ class FloorEvent(models.Model):
         ACCOUNT_CREATED = "account_created", "Account created"
         ROLE_CHANGED = "role_changed", "Role changed"
         SESSIONS_REVOKED = "sessions_revoked", "Signed out everywhere"
+        # A staff name or e-mail address changed (accounts/identity.py).
+        IDENTITY_CHANGED = "identity_changed", "Name or e-mail changed"
+        # Warehouse access switched on or off for an account (`actor` did it).
+        WAREHOUSE_ENABLED = "warehouse_enabled", "Warehouse access switched on"
+        WAREHOUSE_DISABLED = "warehouse_disabled", "Warehouse access switched off"
+        # A worker already signed in to the website walked into the warehouse.
+        SESSION_ENTRY = "session_entry", "Opened the warehouse while signed in"
 
     objects = FloorEventQuerySet.as_manager()
 
@@ -1778,6 +1807,11 @@ class FloorEvent(models.Model):
     # {"role": "warehouse"}. Never a PIN or a password.
     details = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"user": "user_name", "actor": "actor_name"}
+    user_name = models.CharField(max_length=300, blank=True, editable=False)
+    actor_name = models.CharField(max_length=300, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at"]

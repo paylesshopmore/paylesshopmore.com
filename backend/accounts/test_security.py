@@ -632,33 +632,33 @@ class PinRollingLimitTests(ThrottleFreeAPITestCase):
 
         self.floor = floor
         self.worker = make_user("vloer@example.com", role=User.Role.WAREHOUSE)
-        floor.set_pin(self.worker, "4826")
+        floor.set_pin(self.worker, "482639")
 
     def test_wrong_tries_add_up_across_correct_sign_ins(self):
         from accounts.models import WarehousePin
 
         for _ in range(3):  # 3 x (4 wrong + 1 right) = 12 wrong in total
             for _ in range(4):
-                self.floor.pin_matches(self.worker, "9135")
-            self.floor.pin_matches(self.worker, "4826")
+                self.floor.pin_matches(self.worker, "913539")
+            self.floor.pin_matches(self.worker, "482639")
 
         self.assertIsNotNone(WarehousePin.objects.get(user=self.worker).locked_at)
-        self.assertFalse(self.floor.pin_matches(self.worker, "4826"))
+        self.assertFalse(self.floor.pin_matches(self.worker, "482639"))
 
     def test_a_new_pin_starts_with_a_clean_record(self):
         from accounts.models import WarehousePin
 
         for _ in range(2):
             for _ in range(4):
-                self.floor.pin_matches(self.worker, "9135")
-            self.floor.pin_matches(self.worker, "4826")
+                self.floor.pin_matches(self.worker, "913539")
+            self.floor.pin_matches(self.worker, "482639")
 
-        self.floor.set_pin(self.worker, "5937")
+        self.floor.set_pin(self.worker, "593739")
         for _ in range(4):
-            self.floor.pin_matches(self.worker, "9135")
+            self.floor.pin_matches(self.worker, "913539")
 
         self.assertIsNone(WarehousePin.objects.get(user=self.worker).locked_at)
-        self.assertTrue(self.floor.pin_matches(self.worker, "5937"))
+        self.assertTrue(self.floor.pin_matches(self.worker, "593739"))
 
 
 class HiddenStatsTests(ThrottleFreeAPITestCase):

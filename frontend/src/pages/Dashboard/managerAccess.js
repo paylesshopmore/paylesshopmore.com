@@ -9,6 +9,8 @@
 /** The dashboard pages a warehouse manager may open. The first is their start. */
 export const MANAGER_PAGES = [
   '/dashboard/workers',
+  // Check, assign and send the warehouse's package photos.
+  '/dashboard/photo-review',
   '/dashboard/floor-devices',
   '/dashboard/warehouse-access',
   '/dashboard/measurements',

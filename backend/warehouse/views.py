@@ -35,11 +35,11 @@ from staff.permissions import IsWarehouseOrStaff, WarehouseRateThrottle
 from staff.views import StaffViewSet
 from tracking.matching import confirm_arrival, find_by_courier_number, scan_summary
 
-from . import customers, intake_numbers, operations, receipts, review, scanning, shipments
-from .access import SectionAllowed
-from .models import AlreadyReleased, IntakeSheet, IntakeSheetPhoto, NotReleased
+from . import customers, intake_log, intake_numbers, operations, receipts, review, scanning, shipments
+from .access import SectionAllowed, section_allowed
+from .models import AlreadyReleased, IntakeSheet, IntakeSheetPhoto, NotReleased, PackagePhoto
 from .recipients import handover_recipients
-from .records import stream_photo
+from .records import SheetPackagePhotoSerializer, stream_photo
 from .serializers import (
     IntakeSheetPhotoSerializer,
     IntakeSheetSerializer,
@@ -128,6 +128,12 @@ class CustomerLookupView(APIView):
 
     def get(self, request):
         return Response(customers.lookup(request.query_params.get("q", "")))
+
+
+def _check_photos_section(request):
+    """The same "photos" switch that guards them on the package page."""
+    if not section_allowed(request.user, "photos", request):
+        raise PermissionDenied(SectionAllowed.message)
 
 
 class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
@@ -381,6 +387,7 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
 
         return queryset
 
+    @transaction.atomic
     def perform_create(self, serializer):
         """Stamp the sheet with whoever is filling it in, and sign it as them.
 
@@ -418,6 +425,7 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
         # The intake form is where the warehouse measures: the package counts
         # as measured from here, no second measuring on the package page.
         operations.measure_from_intake(sheet, user)
+        intake_log.record(sheet, user, intake_log.Action.CREATED)
 
     def _number(self, sheet):
         """Give a new sheet its shipment number if nobody typed one.
@@ -491,6 +499,7 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
                 setattr(sheet, field, value)
             sheet.save(update_fields=list(filled))
 
+    @transaction.atomic
     def perform_update(self, serializer):
         """Refuse any edit once the sheet has gone out.
 
@@ -536,6 +545,12 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
             user = self.request.user
             extra = {"created_by": user, "employee_name": user.get_full_name() or user.get_username()}
 
+        # For the history: which boxes this save really changes.
+        changed = [
+            field
+            for field, value in serializer.validated_data.items()
+            if field != "measurements" and getattr(serializer.instance, field) != value
+        ]
         sheet = serializer.save(**extra)
         customers.sync_from_links(sheet)
         # A sheet from before numbering, or one a manager emptied, gets one.
@@ -545,6 +560,12 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
         else:
             self._share_freight(sheet)
         operations.measure_from_intake(sheet, self.request.user)
+        intake_log.record(
+            sheet,
+            self.request.user,
+            intake_log.Action.UPDATED,
+            f"Changed: {', '.join(changed)}" if changed else "",
+        )
 
     def _check_may_edit(self, sheet):
         """Refuse a change to an archived sheet, or to another worker's draft."""
@@ -622,6 +643,9 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
                 sheet.freight = value
                 sheet.save(update_fields=["freight", "updated_at"])
                 self._assign_package_freight(sheet)
+                intake_log.record(
+                    sheet, request.user, intake_log.Action.FREIGHT_ASSIGNED, value or "cleared"
+                )
         return Response(self.get_serializer(sheet).data)
 
     @action(detail=True, methods=["post"])
@@ -663,6 +687,7 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
         try:
             with transaction.atomic():
                 release_sheet(sheet, by=request.user)
+                intake_log.record(sheet, request.user, intake_log.Action.RELEASED)
         except AlreadyReleased as error:
             raise SheetLocked(str(error)) from error
 
@@ -689,7 +714,9 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
             raise SheetArchived()
 
         try:
-            sheet.reopen()
+            with transaction.atomic():
+                sheet.reopen()
+                intake_log.record(sheet, request.user, intake_log.Action.REOPENED)
         except NotReleased as error:
             raise SheetLocked(str(error)) from error
 
@@ -728,7 +755,42 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
             if sheet.released:
                 raise SheetLocked()
             self._check_may_edit(sheet)
-            operations.remove_intake_photo(photo)
+            operations.remove_intake_photo(photo, request.user)
+            return Response(status=http_status.HTTP_204_NO_CONTENT)
+        return stream_photo(photo)
+
+    @action(detail=True, methods=["get", "post"], url_path="package-photos", url_name="package-photos")
+    def package_photos(self, request, pk=None):
+        """GET the photos for the customer. POST multipart {photos[]} to add.
+
+        Not the damage photos above. Allowed on a handed-over sheet too: these
+        are not part of the paper form, and a rejected one has to be retaken.
+        """
+        sheet = self.get_object()
+        _check_photos_section(request)
+        status_code = http_status.HTTP_200_OK
+        if request.method == "POST":
+            if sheet.archived_at is not None:
+                raise SheetLocked()
+            operations.add_package_photos(
+                None, request.user, request.FILES.getlist("photos"), sheet=sheet
+            )
+            status_code = http_status.HTTP_201_CREATED
+        rows = sheet.package_photos.select_related("worker")
+        return Response(SheetPackagePhotoSerializer(rows, many=True).data, status=status_code)
+
+    @action(
+        detail=True,
+        methods=["get", "delete"],
+        url_path=r"package-photos/(?P<photo_id>[0-9]+)",
+        url_name="package-photo",
+    )
+    def package_photo(self, request, pk=None, photo_id=None):
+        sheet = self.get_object()
+        _check_photos_section(request)
+        photo = get_object_or_404(PackagePhoto, pk=photo_id, sheet=sheet)
+        if request.method == "DELETE":
+            operations.remove_package_photo(photo, request.user)
             return Response(status=http_status.HTTP_204_NO_CONTENT)
         return stream_photo(photo)
 

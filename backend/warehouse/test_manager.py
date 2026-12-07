@@ -169,10 +169,10 @@ class StatsTests(ManagerTestCase):
         self.assertEqual(data["attention"]["unassigned"][0]["reference"], "BOX-77")
 
     def test_signed_in_now_counts_live_warehouse_sessions(self):
-        floor.set_pin(self.worker, "4826")
+        floor.set_pin(self.worker, "482639")
         signed_in = self.client_class()
         signed_in.post(
-            reverse("warehouse-login"), {"email": "wim@example.com", "pin": "4826"}, format="json"
+            reverse("warehouse-login"), {"email": "wim@example.com", "pin": "482639"}, format="json"
         )
 
         data = self.client.get(STATS_URL).data
@@ -351,5 +351,5 @@ class ActivityTests(ManagerTestCase):
         self.assertTrue({"package_scanned", "pin_reset", "sign_out"} <= values)
 
     def test_no_pin_or_session_secret_in_the_log(self):
-        floor.set_pin(self.worker, "4826")
-        self.assertNotIn("4826", str(self.get()))
+        floor.set_pin(self.worker, "482639")
+        self.assertNotIn("482639", str(self.get()))

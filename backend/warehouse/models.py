@@ -27,6 +27,8 @@ staff wrote about a delivery - damage, bad packing, a name off the van - and
 that is an internal record, not a shipment update.
 """
 
+import os
+import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
@@ -37,6 +39,8 @@ from django.db.models import F, Q, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+
+from accounts.identity import KeepsNames, display_name
 
 class AlreadyReleased(Exception):
     """Raised when a sheet that has already gone out is released again.
@@ -364,6 +368,10 @@ class IntakeSheet(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Who handed it over and who reviewed it, as they were called then.
+    released_by_signature = models.CharField(max_length=300, blank=True, editable=False)
+    reviewed_by_signature = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         ordering = ["-created_at"]
         verbose_name = "intake sheet"
@@ -427,6 +435,7 @@ class IntakeSheet(models.Model):
             status=self.Status.RELEASED,
             released_at=now,
             released_by=by,
+            released_by_signature=display_name(by),
             updated_at=now,
             # Every release - the first, and every one after a correction -
             # goes to the manager's review queue.
@@ -445,6 +454,7 @@ class IntakeSheet(models.Model):
         self.status = self.Status.RELEASED
         self.released_at = now
         self.released_by = by
+        self.released_by_signature = display_name(by)
         self.review_status = self.Review.AWAITING
         if self.received_on is None:
             self.received_on = timezone.localdate()
@@ -767,7 +777,7 @@ def dimensional_weight_kg(length_cm, width_cm, height_cm):
     ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-class PackageMeasurement(AppendOnlyModel):
+class PackageMeasurement(KeepsNames, AppendOnlyModel):
     """One weighing and measuring of one package.
 
     Append-only: re-measuring writes a new row that `supersedes` the previous
@@ -810,6 +820,10 @@ class PackageMeasurement(AppendOnlyModel):
     )
     measured_at = models.DateTimeField(default=timezone.now, db_index=True)
 
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"worker": "worker_name"}
+    worker_name = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         db_table = "package_measurements"
         ordering = ["-measured_at", "-id"]
@@ -838,7 +852,7 @@ class PackageMeasurement(AppendOnlyModel):
         return max(Decimal(self.weight_kg), Decimal(self.dimensional_weight_kg))
 
 
-class PackagePackaging(AppendOnlyModel):
+class PackagePackaging(KeepsNames, AppendOnlyModel):
     """One packaging action: so much bubble wrap, a box, tape."""
 
     class Type(models.TextChoices):
@@ -861,6 +875,10 @@ class PackagePackaging(AppendOnlyModel):
     notes = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"worker": "worker_name"}
+    worker_name = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         db_table = "package_packaging"
         ordering = ["-created_at", "-id"]
@@ -875,7 +893,7 @@ class PackagePackaging(AppendOnlyModel):
         return f"{self.quantity} × {self.get_packaging_type_display()}"
 
 
-class PackageDamageReport(models.Model):
+class PackageDamageReport(KeepsNames, models.Model):
     """Damage found on a package, and whether it has been dealt with.
 
     What was reported is fixed once written. Only the resolution moves, and
@@ -922,6 +940,11 @@ class PackageDamageReport(models.Model):
 
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"worker": "worker_name", "resolved_by": "resolved_by_name"}
+    worker_name = models.CharField(max_length=300, blank=True, editable=False)
+    resolved_by_name = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         db_table = "package_damage_reports"
         ordering = ["-created_at", "-id"]
@@ -957,12 +980,14 @@ class PackageDamageReport(models.Model):
             resolution_status=self.Resolution.RESOLVED,
             resolution_note=note,
             resolved_by=by,
+            resolved_by_name=display_name(by),
             resolved_at=now,
         )
         if moved:
             self.resolution_status = self.Resolution.RESOLVED
             self.resolution_note = note
             self.resolved_by = by
+            self.resolved_by_name = display_name(by)
             self.resolved_at = now
         return bool(moved)
 
@@ -1015,30 +1040,61 @@ class PackageDamagePhoto(AppendOnlyModel):
 
 
 def package_photo_path(instance, filename):
-    """Stored under the package. The uploader's own filename is never used."""
-    return f"package-photos/{timezone.localtime():%Y/%m}/package-{instance.package_id}/{filename}"
+    """Stored under the package, or under the intake sheet when there is no
+    package yet. The uploader's own filename is never used, and the new name
+    is random so it cannot be guessed."""
+    folder = f"package-{instance.package_id}" if instance.package_id else f"sheet-{instance.sheet_id}"
+    extension = os.path.splitext(filename)[1].lower()
+    return f"package-photos/{timezone.localtime():%Y/%m}/{folder}/{uuid.uuid4().hex}{extension}"
 
 
-class PackagePhoto(models.Model):
-    """A photo of a customer's package, taken at the warehouse.
+class PackagePhoto(KeepsNames, models.Model):
+    """A photo of a package, taken at the warehouse, for its customer.
 
-    Unlike a damage photo this one is for the customer: it shows up in the
-    shipment's pop-up on their profile page ("Mijn zendingen"), so they can
-    see their parcel arrived and what it looks like.
+    WHO SEES IT. The customer only once an admin or warehouse manager has SENT
+    it (warehouse/photo_review.py). Until then it is warehouse-only:
 
-    Served only through authenticated routes - the warehouse's
-    (/api/staff/warehouse/shipments/<id>/photos/<photo>/) and the owner's
-    (/api/packages/<id>/photos/<photo>/) - never via MEDIA_URL.
+        pending   -> waiting for an admin or manager to look
+        approved  -> good, ready to send
+        sent      -> on the customer's profile ("Package photos")
+        rejected  -> not good enough; the worker takes a new one
 
-    Not append-only: a worker who photographs the wrong box can delete it.
+    It belongs to a package (tracking number), an intake sheet (intake
+    number), or both. A sheet can be photographed before anybody knows whose
+    goods they are; the reviewer then picks the customer.
+
+    Served only through authenticated routes, never via MEDIA_URL.
+
+    A worker who photographs the wrong box can delete it while it is still
+    pending or rejected.
     """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        SENT = "sent", "Sent"
+        REJECTED = "rejected", "Rejected"
 
     # Same checks and limits as a damage photo (see PackageDamagePhoto.sniff).
     MAX_BYTES = PackageDamagePhoto.MAX_BYTES
+    # Per package (or per sheet), not counting rejected ones.
     MAX_PER_PACKAGE = 10
 
     package = models.ForeignKey(
-        "accounts.Package", on_delete=models.CASCADE, related_name="photos"
+        "accounts.Package", on_delete=models.CASCADE, null=True, blank=True, related_name="photos"
+    )
+    sheet = models.ForeignKey(
+        IntakeSheet, on_delete=models.SET_NULL, null=True, blank=True, related_name="package_photos"
+    )
+    # The intake number, copied so it stays readable if the sheet goes.
+    reference = models.CharField(max_length=100, blank=True)
+    # Whom a reviewer chose to send it to. Visible to them only once SENT.
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="warehouse_photos",
     )
     # Who took it. SET_NULL: a worker leaving must not take the photo with them.
     worker = models.ForeignKey(
@@ -1053,12 +1109,41 @@ class PackagePhoto(models.Model):
     size_bytes = models.PositiveIntegerField(default=0)
     uploaded_at = models.DateTimeField(default=timezone.now)
 
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    sent_at = models.DateTimeField(null=True, blank=True)
+    rejected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    rejected_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.CharField(max_length=300, blank=True)
+
+    # The names as they were when each thing happened (accounts/identity.py).
+    NAMES = {
+        "worker": "worker_name",
+        "approved_by": "approved_by_name",
+        "sent_by": "sent_by_name",
+        "rejected_by": "rejected_by_name",
+    }
+    worker_name = models.CharField(max_length=300, blank=True, editable=False)
+    approved_by_name = models.CharField(max_length=300, blank=True, editable=False)
+    sent_by_name = models.CharField(max_length=300, blank=True, editable=False)
+    rejected_by_name = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         db_table = "package_photos"
         ordering = ["uploaded_at", "id"]
 
     def __str__(self):
-        return f"Photo {self.pk} of package {self.package_id}"
+        return f"Photo {self.pk} ({self.get_status_display()})"
 
 
 def intake_photo_path(instance, filename):
@@ -1066,7 +1151,7 @@ def intake_photo_path(instance, filename):
     return f"intake-photos/{timezone.localtime():%Y/%m}/sheet-{instance.sheet_id}/{filename}"
 
 
-class IntakeSheetPhoto(models.Model):
+class IntakeSheetPhoto(KeepsNames, models.Model):
     """A photo on an intake sheet - of the damage, when "Schade aanwezig?" is Ja.
 
     Internal, like the sheet itself: served only through the staff intake
@@ -1094,6 +1179,10 @@ class IntakeSheetPhoto(models.Model):
     size_bytes = models.PositiveIntegerField(default=0)
     uploaded_at = models.DateTimeField(default=timezone.now)
 
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"worker": "worker_name"}
+    worker_name = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         ordering = ["uploaded_at", "id"]
 
@@ -1101,7 +1190,7 @@ class IntakeSheetPhoto(models.Model):
         return f"Photo {self.pk} of intake sheet {self.sheet_id}"
 
 
-class PackageActivity(AppendOnlyModel):
+class PackageActivity(KeepsNames, AppendOnlyModel):
     """One warehouse action on one package. Immutable.
 
     Every write the warehouse API makes records one of these in the same
@@ -1121,6 +1210,9 @@ class PackageActivity(AppendOnlyModel):
         DAMAGE_RESOLVED = "damage_resolved", "Damage resolved"
         PHOTO_ADDED = "photo_added", "Photo added"
         PHOTO_REMOVED = "photo_removed", "Photo removed"
+        PHOTOS_SENT = "photos_sent", "Photos sent to the customer"
+        PHOTOS_APPROVED = "photos_approved", "Photos approved"
+        PHOTOS_REJECTED = "photos_rejected", "Photos rejected"
         PACKAGE_MARKED_READY = "package_marked_ready", "Package marked ready"
         PACKAGE_STATUS_CHANGED = "package_status_changed", "Package status changed"
         LOCATION_CHANGED = "location_changed", "Location changed"
@@ -1140,6 +1232,10 @@ class PackageActivity(AppendOnlyModel):
     context = models.JSONField(default=dict, blank=True)
     timestamp = models.DateTimeField(default=timezone.now, db_index=True)
 
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"user": "user_name"}
+    user_name = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         db_table = "package_activity"
         ordering = ["-timestamp", "-id"]
@@ -1153,7 +1249,55 @@ class PackageActivity(AppendOnlyModel):
         return f"{self.package_id}: {self.get_action_display()}"
 
 
-class IntakeAssignment(AppendOnlyModel):
+class IntakeActivity(KeepsNames, AppendOnlyModel):
+    """One thing somebody did to an intake sheet. Immutable.
+
+    Written by warehouse/intake_log.py, read by the manager's activity log.
+    """
+
+    class Action(models.TextChoices):
+        CREATED = "intake_created", "Intake started"
+        UPDATED = "intake_updated", "Intake saved"
+        RELEASED = "intake_released", "Intake handed over"
+        REOPENED = "intake_reopened", "Intake reopened"
+        ARCHIVED = "intake_archived", "Intake archived"
+        UNARCHIVED = "intake_unarchived", "Intake brought back"
+        DELETED = "intake_deleted", "Empty intake deleted"
+        PHOTO_ADDED = "intake_photo_added", "Intake photo added"
+        PHOTO_REMOVED = "intake_photo_removed", "Intake photo removed"
+        PRODUCTS_COUNTED = "intake_products_counted", "Products counted"
+        FREIGHT_ASSIGNED = "intake_freight_assigned", "Sea or air assigned"
+        PACKAGE_PHOTOS_ADDED = "intake_pkg_photos_added", "Package photos added"
+        PACKAGE_PHOTO_REMOVED = "intake_pkg_photo_removed", "Package photo removed"
+        PACKAGE_PHOTOS_APPROVED = "intake_photos_approved", "Package photos approved"
+        PACKAGE_PHOTOS_REJECTED = "intake_photos_rejected", "Package photos rejected"
+        PACKAGE_PHOTOS_SENT = "intake_photos_sent", "Package photos sent to the customer"
+
+    # SET_NULL: deleting an empty sheet must leave its history behind.
+    sheet = models.ForeignKey(
+        IntakeSheet, on_delete=models.SET_NULL, null=True, blank=True, related_name="activity"
+    )
+    reference = models.CharField(max_length=100, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="intake_activity"
+    )
+    action = models.CharField(max_length=32, choices=Action.choices, db_index=True)
+    description = models.CharField(max_length=500, blank=True)
+    timestamp = models.DateTimeField(default=timezone.now, db_index=True)
+
+    NAMES = {"user": "user_name"}
+    user_name = models.CharField(max_length=300, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-timestamp", "-id"]
+        verbose_name_plural = "intake activity"
+        indexes = [models.Index(fields=["user", "-timestamp"])]
+
+    def __str__(self):
+        return f"{self.reference}: {self.get_action_display()}"
+
+
+class IntakeAssignment(KeepsNames, AppendOnlyModel):
     """Somebody tied an intake sheet's goods to a customer - or moved them to
     another. Immutable: a correction is a new row, so the trail shows every
     customer the goods were ever put under, by whom, and why.
@@ -1196,6 +1340,10 @@ class IntakeAssignment(AppendOnlyModel):
     )
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"user": "user_name"}
+    user_name = models.CharField(max_length=300, blank=True, editable=False)
+
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["user", "-created_at"])]
@@ -1204,7 +1352,7 @@ class IntakeAssignment(AppendOnlyModel):
         return f"Sheet {self.sheet_id}: {self.get_kind_display()}"
 
 
-class IntakeReview(AppendOnlyModel):
+class IntakeReview(KeepsNames, AppendOnlyModel):
     """A manager's verdict on a released sheet. Immutable: the sheet holds the
     latest verdict, these rows hold every one, so a sheet sent back twice
     shows both notes, who wrote them and when.
@@ -1226,6 +1374,10 @@ class IntakeReview(AppendOnlyModel):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="intake_reviews"
     )
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"user": "user_name"}
+    user_name = models.CharField(max_length=300, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -1368,7 +1520,7 @@ class IntakeNumber(models.Model):
         return f"Intake number {self.number:03d} ({self.get_state_display()})"
 
 
-class IntakeDeletion(AppendOnlyModel):
+class IntakeDeletion(KeepsNames, AppendOnlyModel):
     """The record that an empty intake sheet was deleted. Never edited.
 
     The sheet itself is gone, so this keeps what there was to know about it:
@@ -1394,6 +1546,10 @@ class IntakeDeletion(AppendOnlyModel):
         related_name="+",
     )
     deleted_at = models.DateTimeField(default=timezone.now)
+
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"deleted_by": "deleted_by_name"}
+    deleted_by_name = models.CharField(max_length=300, blank=True, editable=False)
 
     class Meta:
         ordering = ["-deleted_at"]
@@ -1501,7 +1657,7 @@ class ProductReceipt(models.Model):
         return f"Sheet {self.sheet_id}: product {self.product_id} x {self.quantity}"
 
 
-class ProductReceiptChange(AppendOnlyModel):
+class ProductReceiptChange(KeepsNames, AppendOnlyModel):
     """Every time a count was confirmed or corrected. Write-once.
 
     `quantity_before` is empty the first time a product is counted on a
@@ -1518,6 +1674,10 @@ class ProductReceiptChange(AppendOnlyModel):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"user": "user_name"}
+    user_name = models.CharField(max_length=300, blank=True, editable=False)
 
     class Meta:
         ordering = ["-created_at", "-id"]

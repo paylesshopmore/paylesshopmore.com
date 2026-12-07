@@ -7,21 +7,28 @@ in on a device, and what keeps a four-digit PIN from being guessed, is in
 accounts/floor.py.
 """
 
+import logging
+
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, serializers, viewsets
 from rest_framework import status as http_status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts import floor
+from accounts.emails import send_warehouse_pin
 from accounts.models import FloorDevice, FloorEvent, FloorLocation
+from accounts.signin_codes import code_goes_on_screen
 from warehouse.models import WarehouseAccess
 
 from .permissions import IsWarehouseManager
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 # How many audit rows the dashboard shows. The Django admin has the rest.
 RECENT_EVENTS = 200
@@ -280,3 +287,45 @@ class WorkerPinIssueView(APIView):
         # this one answer and nowhere else.
         response["Cache-Control"] = "no-store"
         return response
+
+
+class WorkerPinEmailView(APIView):
+    """POST: generate a temporary PIN and e-mail it to the worker.
+
+    The same PIN as WorkerPinIssueView makes (the worker must choose their own
+    at first use), but it goes to the worker's own address and the manager
+    never sees it. If the mail cannot be sent, nothing changes: the old PIN
+    keeps working.
+    """
+
+    permission_classes = [IsWarehouseManager]
+    throttle_scope = "warehouse_code_send"
+    throttle_classes = [ScopedRateThrottle]
+
+    def post(self, request, pk):
+        worker = get_object_or_404(User, pk=pk)
+
+        def refuse(words, code=http_status.HTTP_400_BAD_REQUEST):
+            return Response({"detail": words}, status=code)
+
+        if not worker.email:
+            return refuse("That worker has no e-mail address.")
+        if code_goes_on_screen():
+            return refuse("E-mail is not set up on this site. Use Generate PIN instead.")
+
+        try:
+            # One transaction: a failed mail undoes the new PIN.
+            with transaction.atomic():
+                pin = floor.issue_pin(worker, request.user, details={"sent_by": "email"})
+                send_warehouse_pin(worker, pin)
+        except floor.PinRefused as refusal:
+            return refuse(str(refusal))
+        except Exception:
+            # The user id only: never the PIN.
+            logger.exception("Could not e-mail a warehouse PIN to user %s.", worker.pk)
+            return refuse(
+                "The e-mail could not be sent. Their PIN has not changed.",
+                http_status.HTTP_502_BAD_GATEWAY,
+            )
+
+        return Response({"sent_to": worker.email})

@@ -291,6 +291,9 @@ export default function WarehouseProfile() {
         </div>
       </header>
 
+      {/* Workers see who they are here, and cannot edit it. */}
+      {user?.role === 'warehouse' && <p className={dashboard.intakeHint}>{d('identityLocked')}</p>}
+
       <Banner tone="error">{error}</Banner>
 
       <div className={styles.actions}>

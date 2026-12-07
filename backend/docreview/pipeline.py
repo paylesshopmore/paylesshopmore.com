@@ -763,6 +763,27 @@ def retry(job_id, *, actor):
     return job
 
 
+def delete_job(job_id, *, actor):
+    """A person throws away a document they do not need.
+
+    Removes the job with its attempts and history, and the file this app
+    stored for it (an upload or e-mail). A customer's own upload or a booking
+    attachment belongs to them and stays where it is: job.file is empty then.
+    """
+    with transaction.atomic():
+        job = DocumentJob.objects.select_for_update().get(pk=job_id)
+        if not job.can_delete:
+            raise ReviewError("This document is linked or still being read, so it cannot be deleted.")
+        stored = job.file.name
+        storage = job.file.storage
+        job.delete()
+        # Only once the row is really gone, so a rollback never loses a file.
+        if stored:
+            transaction.on_commit(lambda: storage.delete(stored))
+    # Its own history went with it, so this log line is what remains.
+    logger.info("User %s deleted document job %s.", actor.pk, job_id)
+
+
 def resolve(job_id, *, actor, reason):
     """A person closes the job, with or without links (e.g. "not ours", "spam")."""
     if not (reason or "").strip():

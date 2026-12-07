@@ -153,6 +153,7 @@ All pages use `api/staff.js` unless noted.
 | `/dashboard/quotes` | `Quotes.jsx` | Quote requests from the website |
 | `/dashboard/messages` | `Messages.jsx` | Contact form messages; answer them from here (e-mailed to the sender, `enquiries/replies.py`) |
 | `/dashboard/document-review` | `DocumentReview.jsx`, `DocumentJobPanel.jsx` | Documents read by AI and matched to records; the review queue for uncertain ones. See [DOCUMENT_REVIEW.md](DOCUMENT_REVIEW.md) |
+| `/dashboard/photo-review` | `PhotoReview.jsx` | Package Photo Review: assign, approve, reject and send the warehouse's package photos. Admins and warehouse managers |
 | `/dashboard/reports` | `Reports.jsx` | Monthly report: one month vs. the month before, 12-month chart, print / CSV (`staff/reports.py`) |
 | `/dashboard/packages` | `Packages.jsx` | All shipments; links to a package's warehouse page and its label |
 | `/dashboard/bookings` | `Bookings.jsx` | Booking forms; links to the customer and the package |
@@ -186,13 +187,13 @@ sheets, Profile) and the "Guide" button for the warehouse tour.
 | `/warehouse/shipments/:id/label` | `Warehouse/ShipmentLabel.jsx` | The printable sticker (barcode + QR) | `staff.js` |
 | `/warehouse/intake` | `Dashboard/Intake.jsx` | Intake sheets: the form, label scanner, damage photos | `staff.js`, `profile.js` |
 | `/warehouse/profile` | `Warehouse/WarehouseProfile.jsx` | The worker's own page | `staff.js`, `profile.js` |
-| `/warehouse/pin` | `Warehouse/SetPinPage.jsx` | Choose a floor PIN after an e-mailed code, or (required) after signing in with a PIN a manager generated | `profile.js` |
+| `/warehouse/pin` | `Warehouse/SetPinPage.jsx` | Choose a six-digit PIN after an e-mailed code, or (required) after signing in with a PIN a manager generated. A signed-in worker can also change it on `/profile`, and walks into `/warehouse` without a second login | `profile.js` |
 | `/warehouse/unassigned` | `Warehouse/UnassignedQueue.jsx` | "Without a customer": intake sheets nobody has tied to a customer, shipment or booking yet, oldest first | `staff.js` (`listIntakeSheets({ unassigned })`) |
 | `/warehouse/assign/:sheetId` | `Warehouse/AssignCustomer.jsx` | Find the customer (number, e-mail, tracking/booking/consignment number, name), check, confirm. Existing customers only; changing one that is set: managers, with a reason | `staff.js` (`lookupCustomers`, `assignIntakeCustomer`) |
 | `/warehouse/manager` | `Warehouse/ManagerOverview.jsx` (in `ManagerLayout.jsx`) | Warehouse management, admins and warehouse managers only: live numbers, who is signed in, today per worker, packages that need attention | `warehouse.js` (`getManagerStats`) |
 | `/warehouse/manager/packages` | `Warehouse/ManagerReview.jsx` | Package review: every released intake sheet with its quality checks; approve, or send back to the floor with a note (reopens the sheet) | `warehouse.js` (`getReviewQueue`), `staff.js` (`reviewIntakeSheet`) |
 | `/warehouse/manager/intakes` | `Warehouse/ManagerIntakes.jsx` | Every intake with its intake number (001, 002 ...): filter by state, worker, customer, number, date; delete EMPTY intakes (the number is then reused), archive the rest. Backend `warehouse/intake_numbers.py` | `staff.js` (`listIntakeSheets`, `deleteIntakeSheet`, `archiveIntakeSheet`) |
-| `/warehouse/manager/workers` | `Dashboard/Workers.jsx` | The Workers page, inside warehouse management: add workers, generate PINs, switch accounts off/on | `staff.js` |
+| `/warehouse/manager/workers` | `Dashboard/Workers.jsx` | The Workers page, inside warehouse management: add workers, generate PINs, switch accounts off/on, give or take away warehouse access | `staff.js` |
 | `/warehouse/manager/activity` | `Warehouse/ManagerActivity.jsx` | The whole warehouse's activity log (sign-ins, PINs, every package action), filterable by worker, action, tracking number and date | `warehouse.js` (`getManagerActivity`) |
 | `/warehouse/packages`, `/measurements`, `/packaging`, `/damage`, `/activity` | (redirect) | Old addresses; go to `/warehouse` | - |
 

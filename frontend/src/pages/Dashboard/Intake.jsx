@@ -20,6 +20,7 @@
 //   Address:      /warehouse/intake  (and /dashboard/intake, which redirects here)
 //   Who can open: warehouse workers and office staff (RequireWarehouse)
 //   Links to:     nothing; it opens one sheet in place with ?sheet=<id>
+//   Also used:    SheetForm sits on the warehouse package page too (Warehouse/PackageIntake.jsx)
 //   Linked from:  the warehouse menu, Warehouse home ("New intake sheet"), Scan, Package page, the
 //                 dashboard sidebar, Measurements list, Warehouse profile, and the handover e-mail
 //                 (?sheet=<id>)
@@ -49,6 +50,7 @@ import {
 import { useAuth } from '../../auth/useAuth';
 import { setWarehouseEmails } from '../../api/profile';
 import IntakePhotos from './IntakePhotos';
+import PackagePhotos from '../Warehouse/PackagePhotos';
 import IntakeProducts from './IntakeProducts';
 import { SHIPMENT_DETAILS } from '../../ocr/labelFields';
 import LabelMeasurement from './LabelMeasurement';
@@ -389,7 +391,7 @@ const REVIEW_TONES = {
   completed: 'neutral',
 };
 
-function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChange }) {
+export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChange }) {
   const d = usePageText('intake');
   const r = usePageText('warehouseReview');
   const n = usePageText('warehouseIntakes');
@@ -1617,6 +1619,9 @@ export default function Intake() {
             onReleased={list.replaceRow}
             onDirtyChange={setSheetDirty}
           />
+          {/* Photos for the customer, under this intake number. A manager
+              reviews them before anybody outside sees them. */}
+          <PackagePhotos sheetId={sheet.id} label={sheet.label} />
         </HelpDialog>
       )}
 

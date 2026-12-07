@@ -138,7 +138,7 @@ def damage_body(report):
         f"Customer:     {(customer.get_full_name() or customer.email) if customer else '-'}",
         f"Destination:  {package.destination_label or '-'}",
         f"Damage:       {report.get_damage_type_display()}",
-        f"Reported by:  {(worker.get_full_name() or worker.email) if worker else '-'}",
+        f"Reported by:  {report.worker_name or '-'}",
         f"When:         {when:%d-%m-%Y %H:%M}",
         "",
         "Description:",

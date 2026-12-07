@@ -11,8 +11,11 @@
 // completed action says so in a big green line and offers Next Package, which
 // goes straight back to the scanner.
 //
-// Underneath: damage reporting, the rack location, the package's timeline,
-// and the full shipment card for corrections.
+// The page is kept short for the floor: the top card shows only what is
+// checked against the box, then the intake sheet (filled in right here,
+// PackageIntake.jsx), the next step, photos and "Something wrong?".
+// Everything else (invoice, stage corrections, label, history) is in two
+// closed sections at the bottom.
 //
 // CONNECTED PAGES  (the whole map: docs/WEBSITE-MAP.md)
 //   Address:      /warehouse/packages/:id
@@ -39,11 +42,13 @@ import { useLanguage } from '../../i18n/useLanguage';
 import DamageForm from './DamageForm';
 import DamageReport from './DamageReport';
 import MeasurementForm from './MeasurementForm';
+import PackageIntake from './PackageIntake';
 import { Message, Timeline } from './opsUi';
 import PackagePhotos from './PackagePhotos';
 import { useWarehouseAccess } from './accessContext';
-import ShipmentCard from './ShipmentCard';
+import ShipmentCard, { ProblemReport, StageCorrections } from './ShipmentCard';
 import { useLoad } from './useLoad';
+import { waitedFor } from './waited';
 import styles from './Ops.module.css';
 
 const LEFT = ['in_transit', 'arrived', 'delivered', 'cancelled'];
@@ -145,6 +150,11 @@ export default function PackagePage() {
   const [busy, setBusy] = useState('');
   const [reportingDamage, setReportingDamage] = useState(false);
   const topRef = useRef(null);
+  // Whether the intake sheet has typing nobody saved yet.
+  const unsaved = useRef(false);
+  const setUnsaved = useCallback((dirty) => {
+    unsaved.current = dirty;
+  }, []);
   // What an admin has left on for this account (Dashboard -> Warehouse
   // access). Switched-off parts are left out of this page.
   const { can } = useWarehouseAccess();
@@ -185,6 +195,27 @@ export default function PackagePage() {
       .then(setTimeline)
       .catch(() => {});
   }, [id, showHistory]);
+
+  /** May the page be left? Asks first when the intake sheet is not saved. */
+  const mayLeave = () => !unsaved.current || window.confirm(t('dashboard.flow.card.discard'));
+
+  /**
+   * The intake sheet was started or saved: fetch the package again, because
+   * measurements on the sheet count as the package's own.
+   */
+  async function refreshShipment() {
+    try {
+      const data = await getWarehouseShipment(id);
+      // Only follow the stage when it really moved, so a worker is not thrown
+      // back a step by saving the sheet.
+      if (data.warehouse_stage !== shipment.warehouse_stage) setStep(stepFor(data.warehouse_stage));
+      else if (step === 'measure' && data.intake_measured) setStep('ready');
+      setShipment(data);
+      refreshTimeline();
+    } catch {
+      // The sheet itself is saved; the facts above catch up on the next visit.
+    }
+  }
 
   /** Every completed action ends here: new data, a green line, Next Package. */
   function completed(data, text, nextStep) {
@@ -234,7 +265,9 @@ export default function PackagePage() {
     setStep(next);
   }
 
-  const nextPackage = () => navigate('/warehouse/scan');
+  const nextPackage = () => {
+    if (mayLeave()) navigate('/warehouse/scan');
+  };
   const state = load.key === key ? load.status : 'loading';
   const saving = t('dashboard.flow.common.saving');
 
@@ -251,12 +284,34 @@ export default function PackagePage() {
     );
   }
 
+  /** A change made with one of ShipmentCard's buttons. */
+  function changed(data) {
+    setShipment(data);
+    setStep(stepFor(data.warehouse_stage));
+    refreshTimeline();
+  }
+
+  const size = [
+    dimensions(shipment.measurement),
+    shipment.measurement && `${number(shipment.measurement.weight_kg, 1)} kg`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const hasLeft = LEFT.includes(shipment.status);
+  // The sheet is on this page, still open for filling in: measure there.
+  const sheetOnPage = can('intake') && Boolean(shipment.intake);
+  const measureOnSheet = sheetOnPage && !shipment.intake.released;
   const canMove = (stage) => shipment.allowed_stages.includes(stage);
 
   return (
     <div className={styles.page} ref={topRef}>
-      <Link to="/warehouse" className={styles.backLink}>
+      <Link
+        to="/warehouse"
+        className={styles.backLink}
+        onClick={(event) => {
+          if (!mayLeave()) event.preventDefault();
+        }}
+      >
         {t('dashboard.flow.common.backToPackages')}
       </Link>
 
@@ -271,6 +326,8 @@ export default function PackagePage() {
           <span className={styles.statusPill}>{shipment.workflow_status_display}</span>
         </div>
 
+        {/* Only what a worker checks against the box in their hands. A fact
+            nobody has filled in is left out rather than shown as a dash. */}
         <dl className={styles.identity}>
           <Fact label={t(`${P}facts.tracking`)} big>
             {shipment.tracking_number}
@@ -279,45 +336,18 @@ export default function PackagePage() {
             {shipment.customer}
             {shipment.customer_phone && <span className={styles.factSub}>{shipment.customer_phone}</span>}
           </Fact>
-          <Fact label={t(`${P}facts.order`)}>{shipment.order_number}</Fact>
-          <Fact label={t(`${P}facts.destination`)}>
-            {shipment.destination}
-            {shipment.delivery_address_text && (
-              <span className={styles.factSub}>{shipment.delivery_address_text}</span>
-            )}
-          </Fact>
           <Fact label={t(`${P}facts.type`)}>
             {[shipment.package_type, shipment.freight_display].filter(Boolean).join(' · ')}
           </Fact>
-          <Fact label={t(`${P}facts.status`)}>{t(`dashboard.flow.stages.${shipment.warehouse_stage}`)}</Fact>
-          <Fact label={t(`${P}facts.location`)}>{shipment.warehouse_location}</Fact>
-
-          {/* The measurement, from the current record on the shipment. Each
-              falls back to the em dash a Fact draws for an empty value, so a
-              box that has not reached the measure step yet shows the same
-              three rows waiting to be filled rather than a card that changes
-              shape once somebody picks up a tape measure. */}
-          <Fact label={t(`${P}facts.dimensions`)}>{dimensions(shipment.measurement)}</Fact>
-          <Fact label={t(`${P}facts.weight`)}>
-            {shipment.measurement && `${number(shipment.measurement.weight_kg, 1)} kg`}
-          </Fact>
-          <Fact label={t(`${P}facts.chargeable`)}>
-            {shipment.measurement &&
-              `${number(shipment.measurement.chargeable_weight_kg, 1)} kg`}
-          </Fact>
-          <Fact label={t(`${P}facts.quantity`)}>
-            {shipment.intake?.colli ? `${shipment.intake.colli} colli` : ''}
-          </Fact>
-          <Fact label={t(`${P}facts.invoice`)}>
-            {shipment.invoice ? (
-              <>
-                {shipment.invoice.number}
-                <span className={styles.factSub}>{shipment.invoice.status_display}</span>
-              </>
-            ) : (
-              t(`${P}facts.noInvoice`)
-            )}
-          </Fact>
+          {shipment.destination && (
+            <Fact label={t(`${P}facts.destination`)}>
+              {shipment.destination}
+              {shipment.delivery_address_text && (
+                <span className={styles.factSub}>{shipment.delivery_address_text}</span>
+              )}
+            </Fact>
+          )}
+          {size && <Fact label={t(`${P}facts.dimensions`)}>{size}</Fact>}
         </dl>
 
         {/* A problem is not a flag here: ShipmentCard below shows it with its
@@ -329,17 +359,24 @@ export default function PackagePage() {
           </div>
         )}
 
-        {/* The rest of the shipment in the same card: the intake sheet, the
-            products, a problem, the stage corrections and the label. */}
+        {/* Starting the intake sheet, an open problem and the products. */}
         <ShipmentCard
           shipment={shipment}
-          onChange={(data) => {
-            setShipment(data);
-            setStep(stepFor(data.warehouse_stage));
-            refreshTimeline();
-          }}
+          onChange={changed}
+          canStartIntake={can('intake')}
+          onIntakeStarted={refreshShipment}
         />
       </section>
+
+      {sheetOnPage && (
+        <PackageIntake
+          key={shipment.intake.id}
+          sheetId={shipment.intake.id}
+          label={shipment.intake.label}
+          onSaved={refreshShipment}
+          onDirtyChange={setUnsaved}
+        />
+      )}
 
       {hasLeft ? (
         <Message tone="info">{fill(t(`${P}left`), { status: shipment.status_display.toLowerCase() })}</Message>
@@ -373,7 +410,11 @@ export default function PackagePage() {
               {shipment.intake_measured && (
                 <Message tone="info">{t(`${P}measuredOnIntake`)}</Message>
               )}
-              {!can('measurements') ? (
+              {/* One place to measure: with the sheet on the page, a second
+                  set of boxes here would only be confusing. */}
+              {measureOnSheet ? (
+                <Message tone="info">{t('dashboard.flow.card.measureOnSheet')}</Message>
+              ) : !can('measurements') ? (
                 <>
                   <Message tone="info">{t(`${P}switchedOff`)}</Message>
                   <button
@@ -464,9 +505,13 @@ export default function PackagePage() {
 
       {/* Photos for the customer: they appear in the shipment's pop-up on
           the customer's profile page. */}
-      {can('photos') && <PackagePhotos shipmentId={shipment.id} onChanged={refreshTimeline} />}
+      {can('photos') && <PackagePhotos shipmentId={shipment.id} label={shipment.tracking_number} onChanged={refreshTimeline} />}
 
-      <section className={styles.card}>
+      {/* Everything for when something is not right, in one place. */}
+      <section className={styles.card} aria-labelledby="package-wrong-heading">
+        <h2 id="package-wrong-heading" className={styles.cardTitle}>
+          {t(`${P}wrongTitle`)}
+        </h2>
         {reportingDamage ? (
           <>
             <h2 className={styles.cardTitle}>{t(`${P}damageTitle`)}</h2>
@@ -509,15 +554,60 @@ export default function PackagePage() {
             ))}
           </div>
         )}
-        {!hasLeft && (
-          <div className={styles.gapTop}>
-            <LocationForm shipment={shipment} />
-          </div>
-        )}
+        <div className={`${styles.buttonRow} ${styles.gapTop}`}>
+          <ProblemReport shipment={shipment} onChange={changed} />
+        </div>
       </section>
 
+      <details className={styles.disclosure}>
+        <summary>
+          <span className={styles.disclosureText}>
+            <span className={styles.disclosureTitle}>{t(`${P}moreTitle`)}</span>
+            <span className={styles.disclosureLead}>{t(`${P}moreLead`)}</span>
+          </span>
+          <span className={styles.disclosureToggle} aria-hidden="true" />
+        </summary>
+        <section className={styles.card}>
+          <dl className={`${styles.identity} ${styles.gapBottom}`}>
+            <Fact label={t(`${P}facts.order`)}>{shipment.order_number}</Fact>
+            <Fact label={t(`${P}facts.chargeable`)}>
+              {shipment.measurement && `${number(shipment.measurement.chargeable_weight_kg, 1)} kg`}
+            </Fact>
+            <Fact label={t(`${P}facts.quantity`)}>
+              {shipment.intake?.colli ? `${shipment.intake.colli} colli` : ''}
+            </Fact>
+            <Fact label={t(`${P}facts.invoice`)}>
+              {shipment.invoice ? (
+                <>
+                  {shipment.invoice.number}
+                  <span className={styles.factSub}>{shipment.invoice.status_display}</span>
+                </>
+              ) : (
+                t(`${P}facts.noInvoice`)
+              )}
+            </Fact>
+            <Fact label={t(`${P}facts.status`)}>
+              {t(`dashboard.flow.stages.${shipment.warehouse_stage}`)}
+              <span className={styles.factSub}>
+                {waitedFor(shipment.warehouse_stage_at)} · {shipment.status_display}
+              </span>
+            </Fact>
+          </dl>
+          {!hasLeft && <LocationForm shipment={shipment} />}
+          <div className={styles.gapTop}>
+            <StageCorrections shipment={shipment} onChange={changed} />
+          </div>
+          <Link
+            to={`/warehouse/shipments/${shipment.id}/label`}
+            className={`${styles.secondary} ${styles.wide} ${styles.gapTop}`}
+          >
+            {t(`${P}printLabel`)}
+          </Link>
+        </section>
+      </details>
+
       {showHistory && (
-        <details className={styles.disclosure} open>
+        <details className={styles.disclosure}>
           <summary>
             <span className={styles.disclosureText}>
               <span className={styles.disclosureTitle}>{fill(t(`${P}history`), { count: timeline.length })}</span>

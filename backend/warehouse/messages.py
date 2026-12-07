@@ -134,7 +134,9 @@ def body_for(sheet):
     """
     released_by = ""
     if sheet.released_by is not None:
-        released_by = sheet.released_by.get_full_name() or sheet.released_by.email
+        released_by = (
+            sheet.released_by_signature or sheet.released_by.get_full_name() or sheet.released_by.email
+        )
 
     signed = sheet.employee_name.strip() or released_by
 

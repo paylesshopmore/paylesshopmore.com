@@ -154,13 +154,13 @@ describe('on an ordinary computer', () => {
     expect(auth.signInWithEmailPin).not.toHaveBeenCalled();
   });
 
-  it('takes digits only, four at most', async () => {
+  it('takes digits only, six at most', async () => {
     const user = userEvent.setup();
     renderAt();
 
-    await user.type(await screen.findByLabelText('PIN'), 'a1b2c3d45');
+    await user.type(await screen.findByLabelText('PIN'), 'a1b2c3d4e5f67');
 
-    expect(screen.getByLabelText('PIN')).toHaveValue('1234');
+    expect(screen.getByLabelText('PIN')).toHaveValue('123456');
   });
 });
 

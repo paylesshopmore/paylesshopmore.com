@@ -26,6 +26,9 @@ import ConnectionError from '../../components/ConnectionError/ConnectionError';
 import {
   WORKER_ROLES,
   createCustomer,
+  emailWorkerPin,
+  grantWarehouseAccess,
+  setWarehouseAccess,
   issueWorkerPin,
   listWorkers,
   resetWorkerPin,
@@ -203,6 +206,42 @@ function SignInCodeBox({ onSend, busy, errors }) {
 }
 
 /**
+ * "Add warehouse access": an existing account, found by its e-mail address,
+ * gets the warehouse. No second account is made. The server decides who may
+ * give it to whom (staff/views.py grant_warehouse_access).
+ */
+function GrantAccessBox({ onGrant, busy, error }) {
+  const d = usePageText('workers');
+  const [email, setEmail] = useState('');
+
+  return (
+    <form
+      className={styles.officeBox}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onGrant(email.trim(), () => setEmail(''));
+      }}
+    >
+      <p className={styles.officeHead}>{d('grantHead')}</p>
+      <div className={styles.officeGrid}>
+        <Field
+          label={d('grantEmail')}
+          name="email"
+          type="email"
+          value={email}
+          onChange={setEmail}
+          errors={error ? { email: [error] } : {}}
+        />
+      </div>
+      <p className={styles.officeNote}>{d('grantNote')}</p>
+      <button type="submit" className={styles.rowButton} disabled={busy || !email.trim()}>
+        {busy ? d('granting') : d('grant')}
+      </button>
+    </form>
+  );
+}
+
+/**
  * A sign-in code shown to the admin instead of e-mailed, because the site has
  * no e-mail set up yet (the server decides: signin_codes.code_goes_on_screen).
  * The admin reads it to the worker or hands it over in person.
@@ -272,6 +311,10 @@ export default function Workers() {
   // the server narrows the list the same way (staff/views.py CustomerViewSet).
   const managerOnly = isManagerOnly(user);
   const canRunFloor = canManageWarehouse(user);
+  // Codes are switched off while e-mail and PIN is the only way in. "Reset
+  // PIN" goes with them: it leaves a worker with no PIN until a code arrives.
+  // "New PIN" replaces a forgotten or locked one.
+  const canUseCodes = canRunFloor && !user?.warehouseEmailPinOnly;
   const workerRoles = translatedOptions(WORKER_ROLES, c, 'role').filter(
     (role) => !managerOnly || role.value === 'warehouse',
   );
@@ -299,6 +342,9 @@ export default function Workers() {
   // box is sending, or the worker's id while that row's own button is, so the
   // right button says "Sending…" and the others stay usable.
   const [codeOpen, setCodeOpen] = useState(false);
+  // The "Add warehouse access" box, and why the server refused an address.
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [grantError, setGrantError] = useState('');
   const [codeBusy, setCodeBusy] = useState(null);
   const [codeErrors, setCodeErrors] = useState({});
   const [codeSent, setCodeSent] = useState('');
@@ -421,6 +467,28 @@ export default function Workers() {
     }
   }
 
+  // A temporary PIN by e-mail. It replaces any PIN they had, so it asks first.
+  async function sendPin(worker) {
+    if (!window.confirm(d('emailPinConfirm', { name: worker.name, email: worker.email }))) {
+      return;
+    }
+    setCodeBusy(`mail-${worker.id}`);
+    setError('');
+    setCodeSent('');
+    setCreated('');
+    setShownPin(null);
+    try {
+      const result = await emailWorkerPin(worker.id);
+      setCodeSent(d('pinEmailed', { email: result.sent_to }));
+      list.reload();
+    } catch (caught) {
+      const reason = caught?.fields?.detail;
+      setError(reason ? String(reason) : d('emailPinFailed'));
+    } finally {
+      setCodeBusy(null);
+    }
+  }
+
   // Switching an account off ends every session it has, at once; on again
   // lets it sign in as before. Nothing about the account is deleted.
   async function setActive(worker, active) {
@@ -477,6 +545,44 @@ export default function Workers() {
       list.reload();
     } catch {
       setError(d('resetTwoFactorFailed'));
+    } finally {
+      setCodeBusy(null);
+    }
+  }
+
+  async function grantAccess(email, clear) {
+    // Said first: a driver or customer account changes role.
+    if (!window.confirm(d('grantConfirm', { email }))) return;
+    setCodeBusy('grant');
+    setGrantError('');
+    setCodeSent('');
+    setError('');
+    try {
+      const result = await grantWarehouseAccess(email);
+      clear();
+      setGrantOpen(false);
+      setCodeSent(d('accessEnabled', { name: result.name }));
+      list.reload();
+    } catch (caught) {
+      const reason = caught?.fields?.email;
+      setGrantError(reason ? String(Array.isArray(reason) ? reason[0] : reason) : d('accessFailed'));
+    } finally {
+      setCodeBusy(null);
+    }
+  }
+
+  async function toggleWarehouse(worker) {
+    const enable = worker.warehouse_blocked;
+    if (!enable && !window.confirm(d('disableAccessConfirm', { name: worker.name }))) return;
+    setCodeBusy(`warehouse-${worker.id}`);
+    setError('');
+    setCodeSent('');
+    setCreated('');
+    try {
+      list.replaceRow(await setWarehouseAccess(worker.id, enable));
+      setCodeSent(d(enable ? 'accessEnabled' : 'accessDisabled', { name: worker.name }));
+    } catch (caught) {
+      setError(caught?.status === 403 ? d('activeRefused') : d('accessFailed'));
     } finally {
       setCodeBusy(null);
     }
@@ -600,6 +706,19 @@ export default function Workers() {
           <button
             type="button"
             className={styles.newButton}
+            onClick={() => {
+              setGrantOpen((isOpen) => !isOpen);
+              setGrantError('');
+              setCodeSent('');
+            }}
+          >
+            {grantOpen ? d('cancel') : d('grantOpen')}
+          </button>
+        )}
+        {canUseCodes && (
+          <button
+            type="button"
+            className={styles.newButton}
             data-tour="db-workers-code"
             onClick={() => {
               setCodeOpen((isOpen) => !isOpen);
@@ -622,7 +741,11 @@ export default function Workers() {
         <NewWorkerFields onCreate={addWorker} busy={creatingBusy} errors={createErrors} roles={workerRoles} />
       )}
 
-      {codeOpen && canRunFloor && (
+      {grantOpen && canRunFloor && (
+        <GrantAccessBox onGrant={grantAccess} busy={codeBusy === 'grant'} error={grantError} />
+      )}
+
+      {codeOpen && canUseCodes && (
         <SignInCodeBox
           onSend={(email, clear) => sendCode(email, 'form', clear)}
           busy={codeBusy === 'form'}
@@ -643,7 +766,6 @@ export default function Workers() {
                 <tr>
                   <th scope="col">{d('colId')}</th>
                   <th scope="col">{d('colWorker')}</th>
-                  <th scope="col">{d('colUsername')}</th>
                   <th scope="col">{d('colEmail')}</th>
                   <th scope="col">{d('colPhone')}</th>
                   <th scope="col">{d('colJoined')}</th>
@@ -658,7 +780,7 @@ export default function Workers() {
               {groups.map((group) => (
                 <tbody key={group.value}>
                   <tr className={styles.groupRow}>
-                    <td colSpan={8}>
+                    <td colSpan={7}>
                       <span className={styles.groupLabel}>
                         {group.label}
                         <span className={styles.groupCount}>
@@ -683,6 +805,13 @@ export default function Workers() {
                           </span>
                           <div>
                             <div className={styles.primaryCell}>{worker.name}</div>
+                            {/* What they type to sign in, when it is not
+                                simply their e-mail address. */}
+                            {worker.username !== worker.email && (
+                              <div className={styles.workerUsername}>
+                                {d('colUsername')}: <span className={styles.mono}>{worker.username}</span>
+                              </div>
+                            )}
                             <div className={styles.tagRow}>
                               {worker.is_superuser && (
                                 <StatusBadge tone="progress">{d('superuser')}</StatusBadge>
@@ -725,133 +854,171 @@ export default function Workers() {
                                   longer sign in. Worth saying out loud here:
                                   it looks like a working colleague in every
                                   other column. */}
+                              {worker.warehouse_blocked && !worker.is_erased && (
+                                <StatusBadge tone="off">{d('accessOff')}</StatusBadge>
+                              )}
                               {!worker.is_active && !worker.is_erased && (
                                 <StatusBadge tone="off">{d('cannotSignIn')}</StatusBadge>
                               )}
                             </div>
-                            {!worker.is_erased && (
-                              <button
-                                type="button"
-                                className={styles.linkButton}
-                                onClick={() => toggle(worker)}
-                              >
-                                {openId === worker.id ? d('close') : d('editDetails')}
-                              </button>
-                            )}
-                            {/* One click on a busy morning: the worker's own
-                                address is already on the row. Only for a
-                                warehouse account that can sign in - the same
-                                rule the server applies - and only to an
-                                admin or warehouse manager, the two it works for. */}
-                            {canRunFloor &&
-                              worker.role === 'warehouse' &&
-                              worker.is_active &&
-                              !worker.is_erased &&
-                              worker.email && (
+                            <div className={styles.workerActions}>
+                              {!worker.is_erased && (
                                 <button
                                   type="button"
-                                  className={styles.linkButton}
-                                  aria-label={d('sendCodeLabel', { name: worker.name })}
-                                  disabled={codeBusy === worker.id}
-                                  onClick={() => sendCode(worker.email, worker.id)}
+                                  className={styles.workerAction}
+                                  onClick={() => toggle(worker)}
                                 >
-                                  {codeBusy === worker.id ? d('sending') : d('sendSignInCode')}
+                                  {openId === worker.id ? d('close') : d('editDetails')}
                                 </button>
                               )}
-                            {canRunFloor &&
-                              (worker.pin_status === 'set' || worker.pin_status === 'locked') && (
+                              {/* One click on a busy morning: the worker's own
+                                  address is already on the row. Only for a
+                                  warehouse account that can sign in - the same
+                                  rule the server applies - and only to an
+                                  admin or warehouse manager, the two it works for. */}
+                              {canUseCodes &&
+                                worker.role === 'warehouse' &&
+                                worker.is_active &&
+                                !worker.is_erased &&
+                                worker.email && (
+                                  <button
+                                    type="button"
+                                    className={styles.workerAction}
+                                    aria-label={d('sendCodeLabel', { name: worker.name })}
+                                    disabled={codeBusy === worker.id}
+                                    onClick={() => sendCode(worker.email, worker.id)}
+                                  >
+                                    {codeBusy === worker.id ? d('sending') : d('sendSignInCode')}
+                                  </button>
+                                )}
+                              {canUseCodes &&
+                                (worker.pin_status === 'set' || worker.pin_status === 'locked') && (
+                                  <button
+                                    type="button"
+                                    className={styles.workerAction}
+                                    aria-label={d('resetLabel', { name: worker.name })}
+                                    disabled={codeBusy === `pin-${worker.id}`}
+                                    onClick={() => resetPin(worker)}
+                                  >
+                                    {codeBusy === `pin-${worker.id}` ? d('resetting') : d('resetPin')}
+                                  </button>
+                                )}
+                              {/* A new PIN, shown once, to hand over in person.
+                                  Also how a locked, forgotten or seen PIN is
+                                  replaced. Warehouse workers only (the server
+                                  refuses everyone else). */}
+                              {canRunFloor &&
+                                worker.role === 'warehouse' &&
+                                worker.is_active &&
+                                !worker.is_erased && (
+                                  <button
+                                    type="button"
+                                    className={styles.workerAction}
+                                    aria-label={d('generateLabel', { name: worker.name })}
+                                    disabled={codeBusy === `issue-${worker.id}`}
+                                    onClick={() => generatePin(worker)}
+                                  >
+                                    {codeBusy === `issue-${worker.id}`
+                                      ? d('generating')
+                                      : worker.pin_status === 'none'
+                                        ? d('generatePin')
+                                        : d('generateNewPin')}
+                                  </button>
+                                )}
+                              {canRunFloor &&
+                                worker.role === 'warehouse' &&
+                                worker.is_active &&
+                                !worker.is_erased &&
+                                !worker.warehouse_blocked &&
+                                worker.email && (
+                                  <button
+                                    type="button"
+                                    className={styles.workerAction}
+                                    aria-label={d('emailPinLabel', { name: worker.name })}
+                                    disabled={codeBusy === `mail-${worker.id}`}
+                                    onClick={() => sendPin(worker)}
+                                  >
+                                    {codeBusy === `mail-${worker.id}` ? d('sending') : d('emailPin')}
+                                  </button>
+                                )}
+                              {/* Warehouse access on/off: the account stays as
+                                  it is, only the warehouse closes. Admins always
+                                  have it; a manager switches warehouse workers. */}
+                              {canRunFloor &&
+                                (worker.role === 'warehouse' ||
+                                  (user?.isAdmin && ['office', 'manager'].includes(worker.role))) &&
+                                user?.id !== worker.id &&
+                                !worker.is_superuser &&
+                                !worker.is_erased && (
+                                  <button
+                                    type="button"
+                                    className={worker.warehouse_blocked ? styles.workerAction : styles.workerActionWarn}
+                                    aria-label={d(worker.warehouse_blocked ? 'enableAccessLabel' : 'disableAccessLabel', {
+                                      name: worker.name,
+                                    })}
+                                    disabled={codeBusy === `warehouse-${worker.id}`}
+                                    onClick={() => toggleWarehouse(worker)}
+                                  >
+                                    {d(worker.warehouse_blocked ? 'enableAccess' : 'disableAccess')}
+                                  </button>
+                                )}
+                              {/* Switch off / on. An admin for anybody but
+                                  themselves and superusers; a manager for the
+                                  warehouse workers they see. The server checks
+                                  the same. */}
+                              {(user?.isAdmin || managerOnly) &&
+                                user?.id !== worker.id &&
+                                !worker.is_superuser &&
+                                !worker.is_erased && (
+                                  <button
+                                    type="button"
+                                    className={!worker.is_active ? styles.workerAction : styles.workerActionWarn}
+                                    aria-label={d(worker.is_active ? 'deactivateLabel' : 'activateLabel', {
+                                      name: worker.name,
+                                    })}
+                                    disabled={codeBusy === `active-${worker.id}`}
+                                    onClick={() => setActive(worker, !worker.is_active)}
+                                  >
+                                    {d(worker.is_active ? 'deactivate' : 'activate')}
+                                  </button>
+                                )}
+                              {/* Sign out everywhere: same people as the switch
+                                  above, while the account is on. */}
+                              {(user?.isAdmin || managerOnly) &&
+                                user?.id !== worker.id &&
+                                !worker.is_superuser &&
+                                !worker.is_erased &&
+                                worker.is_active && (
+                                  <button
+                                    type="button"
+                                    className={styles.workerAction}
+                                    aria-label={d('signOutLabel', { name: worker.name })}
+                                    disabled={codeBusy === `out-${worker.id}`}
+                                    onClick={() => signOutEverywhere(worker)}
+                                  >
+                                    {d('signOutEverywhere')}
+                                  </button>
+                                )}
+                              {/* A colleague with a lost or new phone: their
+                                  next sign-in sets the app up again. Admins
+                                  only, never their own (the server agrees). */}
+                              {user?.isAdmin && worker.two_factor === 'on' && user?.id !== worker.id && (
                                 <button
                                   type="button"
-                                  className={styles.linkButton}
-                                  aria-label={d('resetLabel', { name: worker.name })}
-                                  disabled={codeBusy === `pin-${worker.id}`}
-                                  onClick={() => resetPin(worker)}
+                                  className={styles.workerAction}
+                                  aria-label={d('resetTwoFactorLabel', { name: worker.name })}
+                                  disabled={codeBusy === `2fa-${worker.id}`}
+                                  onClick={() => resetTwoFactor(worker)}
                                 >
-                                  {codeBusy === `pin-${worker.id}` ? d('resetting') : d('resetPin')}
+                                  {codeBusy === `2fa-${worker.id}` ? d('resetting') : d('resetTwoFactor')}
                                 </button>
                               )}
-                            {/* A new PIN, shown once, to hand over in person.
-                                Also how a locked, forgotten or seen PIN is
-                                replaced. Warehouse workers only (the server
-                                refuses everyone else). */}
-                            {canRunFloor &&
-                              worker.role === 'warehouse' &&
-                              worker.is_active &&
-                              !worker.is_erased && (
-                                <button
-                                  type="button"
-                                  className={styles.linkButton}
-                                  aria-label={d('generateLabel', { name: worker.name })}
-                                  disabled={codeBusy === `issue-${worker.id}`}
-                                  onClick={() => generatePin(worker)}
-                                >
-                                  {codeBusy === `issue-${worker.id}`
-                                    ? d('generating')
-                                    : worker.pin_status === 'none'
-                                      ? d('generatePin')
-                                      : d('generateNewPin')}
-                                </button>
-                              )}
-                            {/* Switch off / on. An admin for anybody but
-                                themselves and superusers; a manager for the
-                                warehouse workers they see. The server checks
-                                the same. */}
-                            {(user?.isAdmin || managerOnly) &&
-                              user?.id !== worker.id &&
-                              !worker.is_superuser &&
-                              !worker.is_erased && (
-                                <button
-                                  type="button"
-                                  className={styles.linkButton}
-                                  aria-label={d(worker.is_active ? 'deactivateLabel' : 'activateLabel', {
-                                    name: worker.name,
-                                  })}
-                                  disabled={codeBusy === `active-${worker.id}`}
-                                  onClick={() => setActive(worker, !worker.is_active)}
-                                >
-                                  {d(worker.is_active ? 'deactivate' : 'activate')}
-                                </button>
-                              )}
-                            {/* Sign out everywhere: same people as the switch
-                                above, while the account is on. */}
-                            {(user?.isAdmin || managerOnly) &&
-                              user?.id !== worker.id &&
-                              !worker.is_superuser &&
-                              !worker.is_erased &&
-                              worker.is_active && (
-                                <button
-                                  type="button"
-                                  className={styles.linkButton}
-                                  aria-label={d('signOutLabel', { name: worker.name })}
-                                  disabled={codeBusy === `out-${worker.id}`}
-                                  onClick={() => signOutEverywhere(worker)}
-                                >
-                                  {d('signOutEverywhere')}
-                                </button>
-                              )}
-                            {/* A colleague with a lost or new phone: their
-                                next sign-in sets the app up again. Admins
-                                only, never their own (the server agrees). */}
-                            {user?.isAdmin && worker.two_factor === 'on' && user?.id !== worker.id && (
-                              <button
-                                type="button"
-                                className={styles.linkButton}
-                                aria-label={d('resetTwoFactorLabel', { name: worker.name })}
-                                disabled={codeBusy === `2fa-${worker.id}`}
-                                onClick={() => resetTwoFactor(worker)}
-                              >
-                                {codeBusy === `2fa-${worker.id}` ? d('resetting') : d('resetTwoFactor')}
-                              </button>
-                            )}
+                            </div>
                           </div>
                         </div>
                       </td>
 
-                      <td className={styles.mutedCell}>
-                        <span className={styles.mono}>{worker.username}</span>
-                      </td>
-
-                      <td className={styles.contactCell}>
+                      <td className={styles.workerContact}>
                         {worker.email ? (
                           <a className={styles.link} href={`mailto:${worker.email}`}>
                             {worker.email}
@@ -861,7 +1028,7 @@ export default function Workers() {
                         )}
                       </td>
 
-                      <td className={styles.contactCell}>
+                      <td className={styles.workerContact}>
                         {worker.phone_number ? (
                           <a className={styles.link} href={`tel:${worker.phone_number}`}>
                             {worker.phone_number}

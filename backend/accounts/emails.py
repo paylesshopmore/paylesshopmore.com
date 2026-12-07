@@ -334,6 +334,83 @@ def send_sign_in_code(user, code, language=""):
     )
 
 
+# A temporary warehouse PIN, sent when a manager presses "Send PIN by e-mail".
+# The PIN is in the body only: subjects show on lock screens. It works until the
+# worker chooses their own, which they must do the first time they use it.
+PIN_MESSAGES = {
+    "nl": {
+        "subject": "Uw tijdelijke magazijnpincode",
+        "body": (
+            "Hallo {name},\n\n"
+            "Uw tijdelijke pincode voor het magazijn is:\n\n"
+            "{pin}\n\n"
+            "Log in met uw werk-e-mailadres ({email}) en deze pincode:\n\n"
+            "{link}\n\n"
+            "Daarna kiest u direct uw eigen pincode. Een eerdere pincode werkt "
+            "niet meer.\n\n"
+            "Deel deze pincode met niemand en verwijder dit bericht nadat u uw "
+            "eigen pincode hebt gekozen. Verwachtte u dit niet? Meld het dan bij "
+            "uw leidinggevende.\n\n"
+            "Met vriendelijke groet,\n"
+            "PayLesShopMore.com"
+        ),
+    },
+    "en": {
+        "subject": "Your temporary warehouse PIN",
+        "body": (
+            "Hello {name},\n\n"
+            "Your temporary warehouse PIN is:\n\n"
+            "{pin}\n\n"
+            "Sign in with your work e-mail address ({email}) and this PIN:\n\n"
+            "{link}\n\n"
+            "You then choose your own PIN straight away. Any earlier PIN no "
+            "longer works.\n\n"
+            "Do not share this PIN, and delete this message once you have chosen "
+            "your own. Were you not expecting it? Tell your manager.\n\n"
+            "Kind regards,\n"
+            "PayLesShopMore.com"
+        ),
+    },
+    "pap": {
+        "subject": "Bo PIN temporal di pakus",
+        "body": (
+            "Kon ta {name},\n\n"
+            "Bo PIN temporal pa pakus ta:\n\n"
+            "{pin}\n\n"
+            "Drenta ku bo e-mail di trabou ({email}) i e PIN aki:\n\n"
+            "{link}\n\n"
+            "Despues bo ta skohe mesora bo mes PIN. Un PIN anterior no ta traha "
+            "mas.\n\n"
+            "No kompartí e PIN aki ku niun hende, i kita e mensahe aki despues "
+            "ku bo a skohe bo mes PIN. Bo no tabata sper'é? Bisa bo hefe.\n\n"
+            "Saludo,\n"
+            "PayLesShopMore.com"
+        ),
+    },
+}
+
+
+def send_warehouse_pin(user, pin):
+    """E-mail a warehouse worker their temporary PIN, in their own language.
+
+    NOT fail_silently: the manager is watching, and the caller undoes the new
+    PIN when this fails, so the worker's old one keeps working.
+    """
+    copy = PIN_MESSAGES.get(user.language) or PIN_MESSAGES[DEFAULT_LANGUAGE]
+    send_mail(
+        subject=copy["subject"],
+        message=copy["body"].format(
+            name=user.first_name or user.get_username(),
+            pin=pin,
+            email=user.email,
+            link=f"{settings.FRONTEND_URL}/warehouse/login",
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )
+
+
 # Sent to the OLD address when the office changes a customer's e-mail address.
 # Dutch and English together: the account holds no language preference, and a
 # security notice that arrives in a language the reader cannot follow is one

@@ -387,7 +387,7 @@ export const translations = {
         noPin: 'Nog geen pincode',
         pinFor: 'Pincode voor {name}',
         pin: 'Pincode',
-        pinHint: 'Vier cijfers.',
+        pinHint: 'Je pincode.',
         notYou: '← Niet jij?',
         useCode: 'Inloggen met een gemailde code',
         usePassword: 'Kantoor: inloggen met wachtwoord',
@@ -404,10 +404,10 @@ export const translations = {
       setPin: {
         title: 'Kies je pincode',
         subtitle:
-          'Hiermee log je voortaan in op de gedeelde apparaten in het magazijn: tik op je naam en typ vier cijfers.',
+          'Hiermee log je voortaan in op de gedeelde apparaten in het magazijn: tik op je naam en typ je pincode.',
         pin: 'Nieuwe pincode',
         repeat: 'Herhaal de pincode',
-        hint: 'Vier cijfers. Geen 1234, 0000 of iets dergelijks, en laat niemand meekijken.',
+        hint: 'Zes cijfers. Geen 123456, 000000 of iets dergelijks, en laat niemand meekijken.',
         submit: 'Pincode opslaan',
         saving: 'Opslaan…',
         later: 'Later',
@@ -417,7 +417,7 @@ export const translations = {
         notAllowed:
           'Je kunt je pincode alleen instellen direct nadat je bent ingelogd met een gemailde code.',
         errors: {
-          invalid: 'Een pincode is precies vier cijfers.',
+          invalid: 'Een pincode is precies zes cijfers.',
           mismatch: 'De twee pincodes zijn niet hetzelfde.',
           failed: 'De pincode kon niet worden opgeslagen. Probeer het opnieuw.',
         },
@@ -431,7 +431,7 @@ export const translations = {
       subtitle: 'Log in met je werk-e-mailadres en je pincode.',
       email: 'E-mailadres',
       pin: 'Pincode',
-      pinHint: 'Vier cijfers. Laat niemand meekijken.',
+      pinHint: 'Je pincode. Laat niemand meekijken.',
       submit: 'Inloggen',
       forgotten: 'Pincode vergeten of geblokkeerd? Vraag je leidinggevende om een nieuwe.',
       office: 'Kantoor of beheer?',
@@ -443,7 +443,7 @@ export const translations = {
         failed: 'Dat e-mailadres of die pincode klopt niet.',
         tooMany: 'Te veel pogingen. Wacht even en probeer het opnieuw.',
         email: 'Vul je e-mailadres in.',
-        pin: 'Een pincode is precies vier cijfers.',
+        pin: 'Vul je pincode in.',
       },
     },
     signup: {
@@ -883,7 +883,7 @@ export const translations = {
       demoNotice:
         'Let op: dit scherm toont voorbeeldgegevens. Er is nog geen server gekoppeld, dus wijzigingen worden niet bewaard.',
       memberSince: 'Klant sinds',
-      goToWarehouse: 'Naar het magazijn',
+      goToWarehouse: 'Magazijn',
       // "What to do next" banner for customers (pages/Profile/NextSteps.jsx).
       nextSteps: {
         title: 'Wat is de volgende stap?',
@@ -896,6 +896,21 @@ export const translations = {
         },
       },
       // A warehouse worker signed in with a password opening the warehouse.
+      warehousePin: {
+        lead: 'Kies een pincode van zes cijfers. Daarmee en met uw werk-e-mailadres logt u voortaan in het magazijn in.',
+        leadChange: 'Kies een nieuwe pincode van zes cijfers voor het magazijn. Uw oude werkt dan niet meer.',
+        password: 'Uw wachtwoord (ter controle, het verandert niet)',
+        pin: 'Nieuwe pincode',
+        repeat: 'Nieuwe pincode nogmaals',
+        submit: 'Pincode opslaan',
+        saved: 'Uw pincode is opgeslagen.',
+        errors: {
+          password: 'Vul uw wachtwoord in.',
+          pin: 'Een pincode is precies zes cijfers.',
+          mismatch: 'De twee pincodes zijn niet gelijk.',
+          failed: 'Dat kon niet worden opgeslagen. Probeer het opnieuw.',
+        },
+      },
       unlock: {
         title: 'Naar het magazijn',
         intro: 'Vul je e-mailadres en je pincode in om het magazijn te openen.',
@@ -912,7 +927,7 @@ export const translations = {
           code: 'Inlogcode van de beheerder',
           pin: 'Nieuwe pincode',
           repeat: 'Herhaal de pincode',
-          hint: 'Vier cijfers. Geen 1234, 0000 of iets dergelijks.',
+          hint: 'Zes cijfers. Geen 123456, 000000 of iets dergelijks.',
           submit: 'Pincode opslaan en magazijn openen',
           errors: {
             code: 'De inlogcode is precies vier cijfers.',
@@ -922,7 +937,7 @@ export const translations = {
         },
         errors: {
           email: 'Vul je e-mailadres in.',
-          pin: 'Een pincode is precies vier cijfers.',
+          pin: 'Vul je pincode in.',
           failed: 'Dat e-mailadres of die pincode klopt niet.',
           tooMany: 'Te veel pogingen. Wacht even en probeer het opnieuw.',
           offline: 'Het magazijn kan nu niet worden geopend. Probeer het later opnieuw.',
@@ -985,10 +1000,12 @@ export const translations = {
         address: 'Bezorgadres',
         tracking: 'Track & Trace',
         shipments: 'Mijn zendingen',
+        photos: 'Pakketfoto\'s',
         bookings: 'Mijn boekingen',
         requests: 'Mijn aanvragen',
         offers: 'Mijn offertes',
         invoices: 'Mijn facturen',
+        warehousePin: 'Magazijnpincode',
         password: 'Wachtwoord wijzigen',
         twoFactor: 'Tweestapsverificatie',
         notifications: 'Meldingen',
@@ -1286,6 +1303,15 @@ export const translations = {
       deleteAccount: 'Account verwijderen',
       deleteConfirm: 'Weet u het zeker? Deze actie kan niet ongedaan worden gemaakt.',
       deletePasswordLabel: 'Bevestig met uw wachtwoord',
+      identityLocked:
+        'Uw naam en e-mailadres staan op al uw magazijnwerk. Alleen een manager of beheerder kan ze wijzigen.',
+      packagePhotos: {
+        lead: 'Foto\'s die ons magazijn van uw pakketten maakte. U kunt ze bekijken en downloaden.',
+        empty: 'Er zijn nog geen foto\'s.',
+        failed: 'De foto\'s konden niet worden geladen.',
+        shipment: 'Zending {number}',
+        intake: 'Intake {number}',
+      },
       deleteAnonymised:
         'Uw persoonsgegevens zijn verwijderd. Uw zendingsgegevens blijven bewaard omdat wij die wettelijk moeten bewaren.',
       deleteDone: 'Uw account is verwijderd.',
@@ -1814,6 +1840,7 @@ export const translations = {
         order_received: 'Uw bestelling is aangekomen in ons magazijn',
         invoice_requested: 'Wij missen de factuur van uw bestelling',
         confirmation_requested: 'Orderbevestiging gevraagd',
+        photos_added: "Foto's van uw zending",
         prealert_submitted: "Uw vooraanmelding is geregistreerd",
         other: 'Er is nieuws over uw zending',
       },
@@ -2745,8 +2772,8 @@ export const translations = {
             note: 'Alleen een beheerder ziet deze knop.',
           },
           code: {
-            title: 'Send sign-in code',
-            text: 'Stuur een magazijnmedewerker een code van vier cijfers. Die werkt één keer, 15 minuten lang. Daarna kiest de medewerker een eigen PIN voor de vloerapparaten.',
+            title: 'Pincode aanmaken',
+            text: 'Een pincode vergeten of geblokkeerd? Geef de medewerker een nieuwe. U ziet die één keer; de medewerker kiest daarna een eigen pincode.',
           },
           table: {
             title: 'De lijst',
@@ -2901,7 +2928,7 @@ export const translations = {
         warehousePin: {
           intro: {
             title: "Uw pincode",
-            text: "Kies een pincode van 4 cijfers. Daarmee logt u in op de magazijnapparaten door op uw naam te tikken.",
+            text: "Kies een pincode van 6 cijfers. Daarmee logt u in op de magazijnapparaten door op uw naam te tikken.",
           },
         },
         dashboardInvoiceEditor: {
@@ -3566,7 +3593,7 @@ export const translations = {
         noPin: 'No PIN yet',
         pinFor: 'PIN for {name}',
         pin: 'PIN',
-        pinHint: 'Four digits.',
+        pinHint: 'Your PIN.',
         notYou: '← Not you?',
         useCode: 'Sign in with an e-mailed code',
         usePassword: 'Office: sign in with a password',
@@ -3583,10 +3610,10 @@ export const translations = {
       setPin: {
         title: 'Choose your PIN',
         subtitle:
-          'From now on this is how you sign in on the shared warehouse devices: tap your name and type four digits.',
+          'From now on this is how you sign in on the shared warehouse devices: tap your name and type your PIN.',
         pin: 'New PIN',
         repeat: 'Repeat the PIN',
-        hint: 'Four digits. Not 1234, 0000 or anything like it, and do not let anybody watch.',
+        hint: 'Six digits. Not 123456, 000000 or anything like it, and do not let anybody watch.',
         submit: 'Save PIN',
         saving: 'Saving…',
         later: 'Later',
@@ -3596,7 +3623,7 @@ export const translations = {
         notAllowed:
           'You can only set your PIN straight after signing in with an e-mailed code.',
         errors: {
-          invalid: 'A PIN is exactly four digits.',
+          invalid: 'A PIN is exactly six digits.',
           mismatch: 'The two PINs are not the same.',
           failed: 'The PIN could not be saved. Please try again.',
         },
@@ -3610,7 +3637,7 @@ export const translations = {
       subtitle: 'Sign in with your work e-mail address and your PIN.',
       email: 'E-mail address',
       pin: 'PIN',
-      pinHint: 'Four digits. Do not let anybody watch.',
+      pinHint: 'Your PIN. Do not let anybody watch.',
       submit: 'Sign in',
       forgotten: 'Forgotten your PIN, or is it locked? Ask your manager for a new one.',
       office: 'Office or admin?',
@@ -3622,7 +3649,7 @@ export const translations = {
         failed: 'That e-mail address or PIN is not right.',
         tooMany: 'Too many tries. Wait a moment and try again.',
         email: 'Enter your e-mail address.',
-        pin: 'A PIN is exactly four digits.',
+        pin: 'Enter your PIN.',
       },
     },
     signup: {
@@ -4060,7 +4087,7 @@ export const translations = {
       demoNotice:
         'Note: this screen shows example data. No server is connected yet, so changes are not saved.',
       memberSince: 'Customer since',
-      goToWarehouse: 'Go to the warehouse',
+      goToWarehouse: 'Warehouse',
       // "What to do next" banner for customers (pages/Profile/NextSteps.jsx).
       nextSteps: {
         title: 'What is the next step?',
@@ -4073,6 +4100,21 @@ export const translations = {
         },
       },
       // A warehouse worker signed in with a password opening the warehouse.
+      warehousePin: {
+        lead: 'Choose a six-digit PIN. From now on you sign in to the warehouse with it and your work e-mail address.',
+        leadChange: 'Choose a new six-digit warehouse PIN. Your old one stops working.',
+        password: 'Your password (to check it is you; it does not change)',
+        pin: 'New PIN',
+        repeat: 'New PIN again',
+        submit: 'Save PIN',
+        saved: 'Your PIN has been saved.',
+        errors: {
+          password: 'Enter your password.',
+          pin: 'A PIN is exactly six digits.',
+          mismatch: 'The two PINs are not the same.',
+          failed: 'That could not be saved. Try again.',
+        },
+      },
       unlock: {
         title: 'Go to the warehouse',
         intro: 'Enter your e-mail address and your PIN to open the warehouse.',
@@ -4089,7 +4131,7 @@ export const translations = {
           code: 'Sign-in code from the admin',
           pin: 'New PIN',
           repeat: 'Repeat the PIN',
-          hint: 'Four digits. Not 1234, 0000 or anything like it.',
+          hint: 'Six digits. Not 123456, 000000 or anything like it.',
           submit: 'Save PIN and open the warehouse',
           errors: {
             code: 'The sign-in code is exactly four digits.',
@@ -4099,7 +4141,7 @@ export const translations = {
         },
         errors: {
           email: 'Please enter your e-mail address.',
-          pin: 'A PIN is exactly four digits.',
+          pin: 'Enter your PIN.',
           failed: 'That e-mail address or PIN is not right.',
           tooMany: 'Too many attempts. Wait a moment and try again.',
           offline: 'The warehouse cannot be opened right now. Please try again later.',
@@ -4162,10 +4204,12 @@ export const translations = {
         address: 'Delivery address',
         tracking: 'Track & Trace',
         shipments: 'My shipments',
+        photos: 'Package Photos',
         bookings: 'My bookings',
         requests: 'My requests',
         offers: 'My offers',
         invoices: 'My invoices',
+        warehousePin: 'Warehouse PIN',
         password: 'Change password',
         twoFactor: 'Two-factor sign-in',
         notifications: 'Notifications',
@@ -4463,6 +4507,15 @@ export const translations = {
       deleteAccount: 'Delete account',
       deleteConfirm: 'Are you sure? This cannot be undone.',
       deletePasswordLabel: 'Confirm with your password',
+      identityLocked:
+        'Your name and e-mail address sign all your warehouse work. Only a manager or administrator can change them.',
+      packagePhotos: {
+        lead: 'Photos our warehouse took of your packages. You can view and download them.',
+        empty: 'There are no photos yet.',
+        failed: 'The photos could not be loaded.',
+        shipment: 'Shipment {number}',
+        intake: 'Intake {number}',
+      },
       deleteAnonymised:
         'Your personal details have been erased. Your shipment records are kept because we are legally required to retain them.',
       deleteDone: 'Your account has been deleted.',
@@ -4984,6 +5037,7 @@ export const translations = {
         order_received: 'Your order has arrived at our warehouse',
         invoice_requested: 'We are missing the invoice of your order',
         confirmation_requested: 'Order confirmation required',
+        photos_added: 'Photos of your shipment',
         prealert_submitted: "Your pre-alert has been registered",
         other: 'There is news about your shipment',
       },
@@ -5913,8 +5967,8 @@ export const translations = {
             note: 'Only an admin sees this button.',
           },
           code: {
-            title: 'Send sign-in code',
-            text: 'Sends a warehouse worker a four-digit code. It works once, for 15 minutes. Straight after, they choose their own PIN for the floor devices.',
+            title: 'Generate PIN',
+            text: 'A PIN forgotten or locked? Give the worker a new one. It is shown to you once; they then choose their own.',
           },
           table: {
             title: 'The list',
@@ -6069,7 +6123,7 @@ export const translations = {
         warehousePin: {
           intro: {
             title: "Your PIN",
-            text: "Choose a 4-digit PIN. With it you sign in on the warehouse devices by tapping your name.",
+            text: "Choose a 6-digit PIN. With it you sign in on the warehouse devices by tapping your name.",
           },
         },
         dashboardInvoiceEditor: {
@@ -6625,7 +6679,7 @@ export const translations = {
         noPin: 'Ainda sin pin',
         pinFor: 'Pin pa {name}',
         pin: 'Pin',
-        pinHint: 'Kuater number.',
+        pinHint: 'Bo PIN.',
         notYou: '← No ta bo?',
         useCode: 'Drenta ku un kódigo manda pa e-mail',
         usePassword: 'Ofisina: drenta ku kontraseña',
@@ -6642,10 +6696,10 @@ export const translations = {
       setPin: {
         title: 'Skohe bo pin',
         subtitle:
-          'For di awor bo ta drenta asina riba e aparatonan kompartí den pakus: primi bo nòmber i tek kuater number.',
+          'For di awor bo ta drenta asina riba e aparatonan kompartí den pakus: primi bo nòmber i tek bo PIN.',
         pin: 'Pin nobo',
         repeat: 'Ripití e pin',
-        hint: 'Kuater number. No 1234, 0000 òf algu asina, i no laga niun hende wak.',
+        hint: 'Seis number. No 123456, 000000 òf algu asina, i no laga niun hende wak.',
         submit: 'Warda pin',
         saving: 'Wardando…',
         later: 'Despues',
@@ -6655,7 +6709,7 @@ export const translations = {
         notAllowed:
           'Bo por pone bo pin solamente mesora despues di drenta ku un kódigo manda pa e-mail.',
         errors: {
-          invalid: 'Un pin ta eksaktamente kuater number.',
+          invalid: 'Un pin ta eksaktamente seis number.',
           mismatch: 'E dos pinnan no ta mesun kos.',
           failed: 'No por a warda e pin. Purba atrobe.',
         },
@@ -6669,7 +6723,7 @@ export const translations = {
       subtitle: 'Drenta ku bo e-mail di trabou i bo PIN.',
       email: 'Adres di e-mail',
       pin: 'PIN',
-      pinHint: 'Kuater number. No laga ningun hende wak.',
+      pinHint: 'Bo PIN. No laga ningun hende wak.',
       submit: 'Drenta',
       forgotten: 'Bo a lubida bo PIN, òf e ta blokia? Puntra bo gerente pa un nobo.',
       office: 'Ofisina òf atministrashon?',
@@ -6681,7 +6735,7 @@ export const translations = {
         failed: 'E adres di e-mail òf PIN no ta korekto.',
         tooMany: 'Muchu purba. Warda un ratu i purba atrobe.',
         email: 'Yena bo adres di e-mail.',
-        pin: 'Un PIN ta eksaktamente kuater number.',
+        pin: 'Yena bo PIN.',
       },
     },
     signup: {
@@ -7117,7 +7171,7 @@ export const translations = {
       demoNotice:
         'Atenshon: e pantaya aki ta mustra dato di ehèmpel. Ainda no tin server konektá, pues kambionan no ta wòrdu warda.',
       memberSince: 'Kliente for di',
-      goToWarehouse: 'Bai na pakus',
+      goToWarehouse: 'Pakus',
       // "What to do next" banner for customers (pages/Profile/NextSteps.jsx).
       nextSteps: {
         title: 'Kiko ta e siguiente paso?',
@@ -7130,6 +7184,21 @@ export const translations = {
         },
       },
       // A warehouse worker signed in with a password opening the warehouse.
+      warehousePin: {
+        lead: 'Skohe un PIN di seis sifra. Di awor padilanti bo ta drenta pakus ku esaki i bo e-mail di trabou.',
+        leadChange: 'Skohe un PIN nobo di seis sifra pa pakus. Esun bieu ta stòp di traha.',
+        password: 'Bo password (pa kontrolá; e no ta kambia)',
+        pin: 'PIN nobo',
+        repeat: 'PIN nobo atrobe',
+        submit: 'Warda PIN',
+        saved: 'Bo PIN a wòrdu wardá.',
+        errors: {
+          password: 'Yena bo password.',
+          pin: 'Un PIN ta eksaktamente seis sifra.',
+          mismatch: 'E dos PINnan no ta meskos.',
+          failed: 'Esaki no por a wòrdu wardá. Purba atrobe.',
+        },
+      },
       unlock: {
         title: 'Bai na pakus',
         intro: 'Tek bo direkshon di e-mail i bo pin pa habri e pakus.',
@@ -7146,7 +7215,7 @@ export const translations = {
           code: 'Kódigo di e atministradó',
           pin: 'Pin nobo',
           repeat: 'Ripití e pin',
-          hint: 'Kuater number. No 1234, 0000 òf algu asina.',
+          hint: 'Seis number. No 123456, 000000 òf algu asina.',
           submit: 'Warda pin i habri e pakus',
           errors: {
             code: 'E kódigo ta eksaktamente kuater number.',
@@ -7156,7 +7225,7 @@ export const translations = {
         },
         errors: {
           email: 'Tek bo direkshon di e-mail.',
-          pin: 'Un pin ta eksaktamente kuater number.',
+          pin: 'Yena bo PIN.',
           failed: 'E direkshon di e-mail òf e pin ei no ta korekto.',
           tooMany: 'Demasiado purba. Warda un ratu i purba atrobe.',
           offline: 'No por habri e pakus awor. Purba atrobe despues.',
@@ -7219,10 +7288,12 @@ export const translations = {
         address: 'Adres di entrega',
         tracking: 'Track & Trace',
         shipments: 'Mi enbionan',
+        photos: 'Potrèt di pakete',
         bookings: 'Mi boekingnan',
         requests: 'Mi petishonnan',
         offers: 'Mi ofèrtanan',
         invoices: 'Mi fakturanan',
+        warehousePin: 'PIN di pakus',
         password: 'Kambia kontraseña',
         twoFactor: 'Verifikashon di dos paso',
         notifications: 'Notifikashonnan',
@@ -7521,6 +7592,15 @@ export const translations = {
       deleteAccount: 'Kita kuenta',
       deleteConfirm: 'Bo ta sigur? Esaki no por wòrdu deshasí.',
       deletePasswordLabel: 'Konfirmá ku bo kontraseña',
+      identityLocked:
+        'Bo nòmber i e-mail ta firma tur bo trabou den magazein. Solamente un manager òf atministradó por kambia nan.',
+      packagePhotos: {
+        lead: 'Potrèt ku nos magazein a saka di bo paketenan. Bo por mira i download nan.',
+        empty: 'No tin potrèt ainda.',
+        failed: 'No por a karga e potrètnan.',
+        shipment: 'Enbio {number}',
+        intake: 'Entrada {number}',
+      },
       deleteAnonymised:
         'Bo datonan personal a wòrdu kitá. Bo registronan di enbio ta keda pasobra lei ta obligá nos guarda nan.',
       deleteDone: 'Bo kuenta a wòrdu kitá.',
@@ -8042,6 +8122,7 @@ export const translations = {
         order_received: 'Bo òrdu a yega na nos depósito',
         invoice_requested: 'Nos ta falta e faktura di bo òrdu',
         confirmation_requested: 'Konfirmashon di òrdu rekeri',
+        photos_added: 'Potrètnan di bo enbio',
         prealert_submitted: "Bo pre-alerta a wòrdu registrá",
         other: 'Tin notisia tokante bo enbio',
       },
@@ -8976,8 +9057,8 @@ export const translations = {
             note: 'Ta djis un atministradó ta mira e boton aki.',
           },
           code: {
-            title: 'Send sign-in code',
-            text: 'Ta manda un trahadó di pakus un kódigo di kuater sifra. E ta traha un biaha, pa 15 minüt. Mesora despues nan ta skohe nan mes PIN pa e aparatonan di vloer.',
+            title: 'Traha PIN',
+            text: 'PIN lubidá òf blokiá? Duna e trahadó un nobo. Bo ta mir’é un biaha; despues e trahadó ta skohe su mes PIN.',
           },
           table: {
             title: 'E lista',
@@ -9132,7 +9213,7 @@ export const translations = {
         warehousePin: {
           intro: {
             title: "Bo pin",
-            text: "Skohe un pin di 4 sifra. Kuné bo ta drenta riba e aparatonan di pakus dor di tòk bo nòmber.",
+            text: "Skohe un pin di 6 sifra. Kuné bo ta drenta riba e aparatonan di pakus dor di tòk bo nòmber.",
           },
         },
         dashboardInvoiceEditor: {

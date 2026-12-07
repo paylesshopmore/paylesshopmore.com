@@ -25,7 +25,8 @@ import { listMyRequests } from '../../api/myRequests';
 import { useLiveList, useMyInvoices } from './useMyInvoices';
 import { listMyOffers } from '../../api/offers';
 import NextSteps from './NextSteps';
-import WarehouseUnlock from './WarehouseUnlock';
+import WarehousePinCard from './WarehousePinCard';
+import MyPackagePhotos from './MyPackagePhotos';
 import Shipments from './Shipments';
 import { AUTH_ERRORS } from '../../api/auth';
 import { useAuth } from '../../auth/useAuth';
@@ -134,6 +135,13 @@ function SectionIcon({ name }) {
         <path d="M8 10.5h5M10.5 8v5" />
       </>
     ),
+    // A camera, for "Package Photos".
+    photos: (
+      <>
+        <path d="M4 8h3l1.5-2.5h7L17 8h3v11H4Z" />
+        <circle cx="12" cy="13" r="3.4" />
+      </>
+    ),
     shipments: (
       <>
         <path d="M3 8.5 12 4l9 4.5v7L12 20l-9-4.5Z" />
@@ -166,6 +174,12 @@ function SectionIcon({ name }) {
         <path d="M14.6 3v3.9h3.9" />
         <path d="M9 12h6" />
         <path d="M9 16h4" />
+      </>
+    ),
+    'warehouse-pin': (
+      <>
+        <rect x="4.5" y="4" width="15" height="16" rx="2.5" />
+        <path d="M8.5 9h.01M12 9h.01M15.5 9h.01M8.5 12.5h.01M12 12.5h.01M15.5 12.5h.01M12 16h.01" />
       </>
     ),
     password: (
@@ -213,10 +227,12 @@ const SECTIONS = [
   { id: 'warehouse-address', labelKey: 'profile.sections.warehouseAddress' },
   { id: 'tracking', labelKey: 'profile.sections.tracking' },
   { id: 'shipments', labelKey: 'profile.sections.shipments' },
+  { id: 'photos', labelKey: 'profile.sections.photos' },
   { id: 'bookings', labelKey: 'profile.sections.bookings' },
   { id: 'requests', labelKey: 'profile.sections.requests' },
   { id: 'offers', labelKey: 'profile.sections.offers' },
   { id: 'invoices', labelKey: 'profile.sections.invoices' },
+  { id: 'warehouse-pin', labelKey: 'profile.sections.warehousePin' },
   { id: 'password', labelKey: 'profile.sections.password' },
   { id: 'two-factor', labelKey: 'profile.sections.twoFactor' },
   { id: 'notifications', labelKey: 'profile.sections.notifications' },
@@ -229,12 +245,15 @@ export default function Profile() {
   // customer table all render from the copy <AuthProvider> holds. Saving here
   // has to republish it, or the header goes on greeting the old name.
   const { signOut, setUser, user: signedIn } = useAuth();
+  // A warehouse worker's work is signed with their name and e-mail address,
+  // so only a manager or admin may change those. The server refuses too
+  // (backend accounts/identity.py); this just says so up front.
+  const identityLocked = signedIn?.role === 'warehouse';
   const navigate = useNavigate();
   const location = useLocation();
   const { hash } = location;
-  // The "Go to the warehouse" form. Already open when the warehouse sent a
-  // worker here to show their e-mail and PIN first (RequireWarehouse).
-  const [unlocking, setUnlocking] = useState(Boolean(location.state?.openWarehouse));
+  // Warehouse workers choose their own PIN here (WarehousePinCard).
+  const hasPinCard = signedIn?.role === 'warehouse' && !signedIn?.warehouseBlocked;
 
   const [profile, setProfile] = useState(null);
   const [details, setDetails] = useState(null);
@@ -576,34 +595,20 @@ export default function Profile() {
           </div>
 
           <div className={styles.identityActions}>
-            {/* Staff only. Like the header's link this is a shortcut, not a
-                permission — the dashboard has its own guard and the staff API
-                checks the flag again on every request. Untranslated, because
-                the back office is English throughout. */}
-            {profile.isStaff ? (
+            {/* Admins, office staff and warehouse managers get the
+                dashboard; warehouse workers (and managers) get the
+                warehouse. Shortcuts, not permissions: both places check
+                again on the server. */}
+            {(profile.isStaff || signedIn?.isWarehouseManager) && (
+              // Untranslated: the back office's own word.
               <Link to="/dashboard" className={styles.dashboardLink}>
                 Dashboard
               </Link>
-            ) : (
-              // A warehouse worker reads this page in their own language,
-              // so this one is translated. Straight in once this session has
-              // opened the warehouse; otherwise it asks for their e-mail and
-              // PIN first (WarehouseUnlock, below).
-              profile.isWarehouse &&
-              (signedIn?.warehouseUnlocked ? (
-                <Link to="/warehouse" className={styles.dashboardLink}>
-                  {t('profile.goToWarehouse')}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.dashboardLink}
-                  aria-expanded={unlocking}
-                  onClick={() => setUnlocking((open) => !open)}
-                >
-                  {t('profile.goToWarehouse')}
-                </button>
-              ))
+            )}
+            {!profile.isStaff && profile.isWarehouse && (
+              <Link to="/warehouse" className={styles.dashboardLink}>
+                {t('profile.goToWarehouse')}
+              </Link>
             )}
             <button
               type="button"
@@ -616,17 +621,6 @@ export default function Profile() {
           </div>
         </div>
       </section>
-
-      {unlocking && profile.isWarehouse && !profile.isStaff && (
-        <div className={styles.unlockWrap}>
-          <WarehouseUnlock
-            onOpened={() =>
-              navigate(location.state?.from ?? '/warehouse', { replace: true })
-            }
-            onCancel={() => setUnlocking(false)}
-          />
-        </div>
-      )}
 
       {/* "What to do next" - customers only. Staff and warehouse workers
           land here too but never book shipments, so they skip it. */}
@@ -644,6 +638,9 @@ export default function Profile() {
             if (section.id === 'invoices') return showInvoices;
             if (section.id === 'offers') return showOffers;
             if (section.id === 'requests') return showRequests;
+            // A worker has no "delete account" card to jump to.
+            if (section.id === 'danger') return !identityLocked;
+            if (section.id === 'warehouse-pin') return hasPinCard;
             // The two-factor card only exists while the admin has it on -
             // or for an admin, who sets up their own app before switching it on.
             return (
@@ -676,6 +673,8 @@ export default function Profile() {
             </h2>
 
             <form className={styles.form} onSubmit={handleDetailsSubmit} noValidate>
+              {identityLocked && <p className={styles.dangerText}>{t('profile.identityLocked')}</p>}
+
               {/* First and last name in their own boxes, as the account
                   stores them - no guessing where a name splits. */}
               <div className={styles.row}>
@@ -688,6 +687,7 @@ export default function Profile() {
                     value={details.firstName}
                     onChange={handleDetailChange}
                     autoComplete="given-name"
+                    readOnly={identityLocked}
                     aria-invalid={Boolean(detailErrors.firstName)}
                   />
                   {detailErrors.firstName && (
@@ -704,6 +704,7 @@ export default function Profile() {
                     value={details.lastName}
                     onChange={handleDetailChange}
                     autoComplete="family-name"
+                    readOnly={identityLocked}
                     aria-invalid={Boolean(detailErrors.lastName)}
                   />
                   {detailErrors.lastName && (
@@ -722,6 +723,7 @@ export default function Profile() {
                     value={details.email}
                     onChange={handleDetailChange}
                     autoComplete="email"
+                    readOnly={identityLocked}
                     aria-invalid={Boolean(detailErrors.email)}
                   />
                   {detailErrors.email && (
@@ -828,6 +830,15 @@ export default function Profile() {
             <Shipments invoices={invoices} />
           </section>
 
+          {/* Photos the warehouse sent to this customer. */}
+          <section className={styles.card} id="photos">
+            <h2 className={styles.cardTitle}>
+              <SectionIcon name="photos" />
+              {t('profile.sections.photos')}
+            </h2>
+            <MyPackagePhotos />
+          </section>
+
           {/* The booking forms this customer sent while signed in - what
               they placed, exactly as they filled it in. */}
           <section className={styles.card} id="bookings">
@@ -867,6 +878,8 @@ export default function Profile() {
               icon={<SectionIcon name="invoices" />}
             />
           )}
+
+          {hasPinCard && <WarehousePinCard icon={<SectionIcon name="password" />} />}
 
           {/* Change password */}
           <section className={styles.card} id="password">
@@ -1008,71 +1021,73 @@ export default function Profile() {
 
           {/* Deleting is irreversible, so it is visually separated and needs a
               second, explicit confirmation. */}
-          <section className={`${styles.card} ${styles.danger}`} id="danger">
-            <h2 className={styles.cardTitle}>
-              <SectionIcon name="danger" />
-              {t('profile.sections.danger')}
-            </h2>
-            <p className={styles.dangerText}>{t('profile.dangerText')}</p>
+          {!identityLocked && (
+            <section className={`${styles.card} ${styles.danger}`} id="danger">
+              <h2 className={styles.cardTitle}>
+                <SectionIcon name="danger" />
+                {t('profile.sections.danger')}
+              </h2>
+              <p className={styles.dangerText}>{t('profile.dangerText')}</p>
 
-            {deleted ? (
-              // The account is gone; there is nothing left to act on here.
-              <p className={styles.ok} role="status">
-                {deleted === 'anonymised'
-                  ? t('profile.deleteAnonymised')
-                  : t('profile.deleteDone')}
-              </p>
-            ) : confirmingDelete ? (
-              <form className={styles.confirm} onSubmit={handleDelete}>
-                <p className={styles.confirmText}>{t('profile.deleteConfirm')}</p>
+              {deleted ? (
+                // The account is gone; there is nothing left to act on here.
+                <p className={styles.ok} role="status">
+                  {deleted === 'anonymised'
+                    ? t('profile.deleteAnonymised')
+                    : t('profile.deleteDone')}
+                </p>
+              ) : confirmingDelete ? (
+                <form className={styles.confirm} onSubmit={handleDelete}>
+                  <p className={styles.confirmText}>{t('profile.deleteConfirm')}</p>
 
-                {/* The password is required by the server too. A destructive,
-                    irreversible action should not ride on a session alone. */}
-                <label className={styles.field}>
-                  <span className={styles.label}>
-                    {t('profile.deletePasswordLabel')}
-                  </span>
-                  <input
-                    className={styles.input}
-                    type="password"
-                    value={deletePassword}
-                    onChange={(event) => setDeletePassword(event.target.value)}
-                    autoComplete="current-password"
-                  />
-                </label>
+                  {/* The password is required by the server too. A destructive,
+                      irreversible action should not ride on a session alone. */}
+                  <label className={styles.field}>
+                    <span className={styles.label}>
+                      {t('profile.deletePasswordLabel')}
+                    </span>
+                    <input
+                      className={styles.input}
+                      type="password"
+                      value={deletePassword}
+                      onChange={(event) => setDeletePassword(event.target.value)}
+                      autoComplete="current-password"
+                    />
+                  </label>
 
-                <div className={styles.confirmActions}>
-                  <button
-                    type="button"
-                    className={styles.cancel}
-                    onClick={() => {
-                      setDeletePassword('');
-                      setConfirmingDelete(false);
-                    }}
-                  >
-                    {t('profile.deleteCancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    className={styles.deleteConfirmed}
-                    disabled={busy.danger}
-                  >
-                    {t('profile.deleteYes')}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <button
-                type="button"
-                className={styles.delete}
-                onClick={() => setConfirmingDelete(true)}
-              >
-                {t('profile.deleteAccount')}
-              </button>
-            )}
+                  <div className={styles.confirmActions}>
+                    <button
+                      type="button"
+                      className={styles.cancel}
+                      onClick={() => {
+                        setDeletePassword('');
+                        setConfirmingDelete(false);
+                      }}
+                    >
+                      {t('profile.deleteCancel')}
+                    </button>
+                    <button
+                      type="submit"
+                      className={styles.deleteConfirmed}
+                      disabled={busy.danger}
+                    >
+                      {t('profile.deleteYes')}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.delete}
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  {t('profile.deleteAccount')}
+                </button>
+              )}
 
-            {statusFor('danger')}
-          </section>
+              {statusFor('danger')}
+            </section>
+          )}
         </div>
       </div>
     </main>

@@ -6,16 +6,63 @@ row already exists by the time this runs. This only decides whether an e-mail
 about it should leave, and gets it out of the door.
 """
 
+import io
 import logging
 
 from celery import shared_task
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage
 from django.utils import timezone
 
 from .messages import body_for, subject_for
 from .models import Notification
 
 logger = logging.getLogger(__name__)
+
+# Photos are attached as smaller copies: a phone photo is several MB, and many
+# mailboxes refuse a message over about 20 MB. The originals stay on the profile.
+EMAIL_PHOTO_SIDE = 1600  # longest side, in pixels
+
+
+def _email_copy(data):
+    """A smaller, upright JPEG of one photo.
+
+    Saving it again also leaves out the phone's hidden data (such as where the
+    photo was taken).
+    """
+    from PIL import Image, ImageOps
+
+    with Image.open(io.BytesIO(data)) as image:
+        image = ImageOps.exif_transpose(image)  # phone photos: put them upright
+        image.thumbnail((EMAIL_PHOTO_SIDE, EMAIL_PHOTO_SIDE))
+        out = io.BytesIO()
+        image.convert("RGB").save(out, format="JPEG", quality=80)
+    return out.getvalue()
+
+
+def photo_attachments(notification):
+    """(filename, bytes, content type) for each photo this notification sends.
+
+    A photo deleted since, or one that cannot be read, is left out: the e-mail
+    still goes, and points at the profile page.
+    """
+    photo_ids = (notification.context or {}).get("photo_ids")
+    if not photo_ids:
+        return []
+
+    # Imported here: warehouse imports notifications while Django is starting.
+    from warehouse.photo_review import visible_to
+
+    attachments = []
+    # visible_to: never attach anything this person may not see on the site.
+    for photo in visible_to(notification.user).filter(pk__in=photo_ids).order_by("uploaded_at", "id"):
+        try:
+            with photo.image.open("rb") as handle:
+                content = _email_copy(handle.read())
+        except Exception:  # noqa: BLE001 - one bad file must not stop the e-mail
+            logger.warning("Photo %s could not be attached.", photo.pk, exc_info=True)
+            continue
+        attachments.append((f"photo-{len(attachments) + 1}.jpg", content, "image/jpeg"))
+    return attachments
 
 
 def should_email(notification):
@@ -96,15 +143,17 @@ def send_notification_email(self, notification_id):
         return
 
     try:
-        send_mail(
+        message = EmailMessage(
             subject=subject_for(notification),
-            message=body_for(notification),
+            body=body_for(notification),
             from_email=None,  # DEFAULT_FROM_EMAIL
-            recipient_list=[notification.user.email],
-            # Failures are raised so the retry above can see them. Without this
-            # a dead mail server is silently successful.
-            fail_silently=False,
+            to=[notification.user.email],
         )
+        for attachment in photo_attachments(notification):
+            message.attach(*attachment)
+        # Failures are raised so the retry above can see them. Without this
+        # a dead mail server is silently successful.
+        message.send(fail_silently=False)
     except Exception:
         # Hand the claim back, so a retry — or a later re-queue by hand — can
         # still send it. Leaving emailed_at set would mark as delivered

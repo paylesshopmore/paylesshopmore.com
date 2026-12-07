@@ -33,6 +33,7 @@ from django.db.models import Exists, Max, OuterRef, Q
 from django.utils import timezone
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
+from . import intake_log
 from .models import (
     FreedReference,
     IntakeAssignment,
@@ -41,6 +42,7 @@ from .models import (
     IntakeReview,
     IntakeSheet,
     IntakeSheetPhoto,
+    PackagePhoto,
     Measurement,
 )
 
@@ -181,6 +183,7 @@ def empty_sheets(queryset=None):
         .filter(Q(label_scans=[]) | Q(label_scans__isnull=True))
         .filter(~Exists(Measurement.objects.filter(sheet=OuterRef("pk"))))
         .filter(~Exists(IntakeSheetPhoto.objects.filter(sheet=OuterRef("pk"))))
+        .filter(~Exists(PackagePhoto.objects.filter(sheet=OuterRef("pk"))))
         .filter(~Exists(IntakeAssignment.objects.filter(sheet=OuterRef("pk"))))
         .filter(~Exists(IntakeReview.objects.filter(sheet=OuterRef("pk"))))
     )
@@ -245,6 +248,7 @@ def delete_empty(sheet, by):
             deleted_by=by,
         )
         reference = sheet.reference
+        intake_log.record(sheet, by, intake_log.Action.DELETED)
         sheet.delete()
         # Its PLSM shipment number goes back too, for the next new intake.
         free_reference(reference, by)
@@ -324,6 +328,7 @@ def archive(sheet, by, reason):
         archived_at=timezone.now(), archived_by=by, archive_reason=reason
     )
     sheet.refresh_from_db()
+    intake_log.record(sheet, by, intake_log.Action.ARCHIVED, reason)
     return sheet
 
 
@@ -334,6 +339,7 @@ def unarchive(sheet, by):
         archived_at=None, archived_by=None, archive_reason=""
     )
     sheet.refresh_from_db()
+    intake_log.record(sheet, by, intake_log.Action.UNARCHIVED)
     return sheet
 
 

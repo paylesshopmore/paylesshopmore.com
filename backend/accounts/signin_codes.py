@@ -79,6 +79,9 @@ def refusal_reason(user):
     if user.anonymised_at is not None or not user.is_active:
         return "That account is switched off or has been erased, so it cannot sign in."
 
+    if user.warehouse_blocked:
+        return "Warehouse access is switched off for that account."
+
     # A superuser is always is_staff, which here means Django's own /admin/ -
     # far more than a four-digit code should ever open - so they are refused
     # whatever role label they carry.

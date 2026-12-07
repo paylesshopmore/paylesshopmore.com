@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../test/utils';
 import {
   confirmDocumentJob,
+  deleteDocumentJob,
   editDocumentFields,
   getDocumentJob,
   listDocumentJobs,
@@ -22,6 +23,7 @@ import DocumentReview from './DocumentReview';
 
 vi.mock('../../api/staff', () => ({
   listDocumentJobs: vi.fn(),
+  deleteDocumentJob: vi.fn(),
   getDocumentJob: vi.fn(),
   uploadDocumentForReview: vi.fn(),
   searchDocumentCandidates: vi.fn(),
@@ -97,6 +99,28 @@ async function openJob(user) {
 }
 
 describe('the document review queue', () => {
+  it('deletes a document only after the person says yes', async () => {
+    const user = userEvent.setup();
+    listDocumentJobs.mockResolvedValue({ results: [{ ...ROW, can_delete: true }], count: 1 });
+    deleteDocumentJob.mockReset().mockResolvedValue(null);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderWithProviders(<DocumentReview />);
+
+    const button = await screen.findByRole('button', { name: 'Delete' });
+    await user.click(button);
+    expect(deleteDocumentJob).not.toHaveBeenCalled();
+
+    await user.click(button);
+    expect(deleteDocumentJob).toHaveBeenCalledWith(7);
+    confirm.mockRestore();
+  });
+
+  it('offers no delete for a linked document', async () => {
+    renderWithProviders(<DocumentReview />);
+    await screen.findByText('invoice.pdf');
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
   it('starts on the jobs that need review', async () => {
     renderWithProviders(<DocumentReview />);
     expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();

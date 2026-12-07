@@ -64,6 +64,7 @@ class RoleTests(WarehouseManagerTestCase):
         self.assertEqual(self.worker.role, User.Role.MANAGER)
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class RunningTheFloorTests(WarehouseManagerTestCase):
     def test_manages_locations_and_device_grants(self):
         created = self.client.post(LOCATIONS, {"name": "Packing area", "sections": ["packaging"]}, format="json")

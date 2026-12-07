@@ -487,15 +487,24 @@ class ActivityTests(OperationsTestCase):
         self.assertEqual(response.data["warehouse_location"], "PAYLESSHOPMORE")
         self.assertEqual(self.actions(), ["location_changed"])
 
-    def test_a_worker_with_history_is_anonymised_rather_than_deleted(self):
+    def test_a_worker_with_history_cannot_delete_their_own_account(self):
+        # Deleting would wipe the name on it: only an admin may do that.
         self.measure()
         self.client.force_authenticate(self.floor)
         response = self.client.post(
             reverse("account-delete"), {"current_password": "a-long-enough-password"}, format="json"
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertTrue(response.data["anonymised"])
-        self.assertEqual(PackageMeasurement.objects.get().worker_id, self.floor.pk)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.floor.refresh_from_db()
+        self.assertIsNone(self.floor.anonymised_at)
+
+    def test_history_survives_when_a_worker_account_is_erased(self):
+        self.measure()
+        signed_as = PackageMeasurement.objects.get().worker_name
+        self.floor.anonymise()
+        measurement = PackageMeasurement.objects.get()
+        self.assertEqual(measurement.worker_id, self.floor.pk)
+        self.assertEqual(measurement.worker_name, signed_as)
 
 
 class AutomaticStageTests(OperationsTestCase):

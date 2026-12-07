@@ -43,6 +43,7 @@ from rest_framework.views import APIView
 
 from accounts import floor as floor_pins
 from accounts import twofactor
+from accounts.identity import record_erasure, record_identity_change
 from accounts.emails import send_account_invite, send_email_changed_notice, send_sign_in_code
 from accounts.events import record_event
 from accounts.models import (
@@ -57,6 +58,7 @@ from accounts.models import (
 )
 from accounts.reauth import require_recent_reauth
 from accounts.signin_codes import CodeNotAllowed, code_goes_on_screen, issue_code
+from accounts.signin_ways import OtherSignInWaysOpen
 from accounts.views import ShipmentChangeRefused
 from accounts.warehouse import follow_status
 from bookings.models import Booking, BookingAttachment, BookingProduct
@@ -1795,7 +1797,10 @@ class CustomerViewSet(
         )
         serializer.is_valid(raise_exception=True)
         old_email = target.email
-        serializer.save()
+        old_name = target.get_full_name()
+        with transaction.atomic():
+            serializer.save()
+            record_identity_change(target, request.user, old_name=old_name, old_email=old_email)
 
         # A new address is where the next password-reset link goes, so this
         # is effectively handing the account over. Leave a trace of who did it
@@ -1840,6 +1845,10 @@ class CustomerViewSet(
         # Deleting an account cannot be undone: confirm it is really the admin.
         require_recent_reauth(request)
 
+        # Remembered now: anonymise() blanks the name and the role.
+        was_staff = target.role != User.Role.CUSTOMER
+        old_name = target.get_full_name()
+
         anonymised = target.packages.exists()
         if anonymised:
             target.anonymise()
@@ -1852,6 +1861,9 @@ class CustomerViewSet(
             except ProtectedError:
                 target.anonymise()
                 anonymised = True
+
+        if anonymised and was_staff:
+            record_erasure(target, request.user, old_name=old_name)
 
         return Response({"anonymised": anonymised}, status=http_status.HTTP_200_OK)
 
@@ -1975,6 +1987,110 @@ class CustomerViewSet(
         fresh = self.get_queryset().get(pk=target.pk)
         return Response(self.get_serializer(fresh).data)
 
+
+    # ---- warehouse access ----------------------------------------------
+
+    def _refuse_warehouse_change(self, target):
+        """The accounts whose warehouse access nobody here may switch."""
+        user = self.request.user
+        if not (user.is_admin or user.is_warehouse_manager):
+            raise PermissionDenied("Only an admin or a warehouse manager can do this.")
+        if target.pk == user.pk:
+            raise PermissionDenied("You cannot change your own warehouse access.")
+        if target.is_superuser or target.role == User.Role.ADMIN:
+            raise PermissionDenied("Admins always have warehouse access.")
+        if target.anonymised_at is not None:
+            raise ValidationError("This account has been erased.")
+        # A manager looks after warehouse workers, and may bring a colleague
+        # (a driver) onto the floor. Office staff and other managers are an
+        # admin's business.
+        if not user.is_admin and target.role not in (User.Role.WAREHOUSE, User.Role.DRIVER):
+            raise PermissionDenied("Only an admin can change this account.")
+
+    def _set_warehouse_access(self, target, enabled):
+        """Switch access on or off, record it, and apply it at once."""
+        user = self.request.user
+        new_role = enabled and not target.is_warehouse
+        if new_role:
+            # Giving a role is giving access: confirm it is really them.
+            require_recent_reauth(self.request)
+        elif target.warehouse_blocked == (not enabled):
+            return  # Already so; nothing to do or record.
+
+        with transaction.atomic():
+            if new_role:
+                old_role = target.role
+                target.role = User.Role.WAREHOUSE
+                target.save(update_fields=["role", "is_staff", "is_warehouse", "updated_at"])
+                FloorEvent.objects.create(
+                    kind=FloorEvent.Kind.ROLE_CHANGED,
+                    user=target,
+                    actor=user,
+                    details={"from_role": old_role, "to_role": target.role},
+                )
+            else:
+                target.warehouse_blocked = not enabled
+                target.save(update_fields=["warehouse_blocked", "updated_at"])
+            FloorEvent.objects.create(
+                kind=(
+                    FloorEvent.Kind.WAREHOUSE_ENABLED
+                    if enabled
+                    else FloorEvent.Kind.WAREHOUSE_DISABLED
+                ),
+                user=target,
+                actor=user,
+            )
+        # Ends every session the account has, so no open warehouse screen
+        # carries on from before. (The flag alone already refuses requests.)
+        if new_role or not enabled:
+            twofactor.sign_out_everywhere(target)
+
+    @action(detail=True, methods=["post"], url_path="warehouse-access")
+    def warehouse_access(self, request, pk=None):
+        """POST {"enabled": false} / true: switch one account's access."""
+        target = self.get_object()
+        self._refuse_warehouse_change(target)
+        enabled = request.data.get("enabled")
+        if not isinstance(enabled, bool):
+            raise ValidationError({"enabled": ["Send true or false."]})
+        if enabled and not target.is_warehouse and target.role != User.Role.DRIVER:
+            raise ValidationError("Give this account warehouse access by its e-mail address.")
+        self._set_warehouse_access(target, enabled)
+        return self._row(target) if self.get_queryset().filter(pk=target.pk).exists() else Response(status=204)
+
+    @action(detail=False, methods=["post"], url_path="grant-warehouse-access")
+    def grant_warehouse_access(self, request):
+        """POST {"email": ...}: give an EXISTING account warehouse access.
+
+        No new account is made. A driver or customer account becomes a
+        warehouse worker; a switched-off one is switched on again. A customer
+        account is an admin's call only: whoever can turn a customer into a
+        worker can also edit its e-mail address, which would let a manager
+        take over a customer's account.
+        """
+        user = request.user
+        if not (user.is_admin or user.is_warehouse_manager):
+            raise PermissionDenied("Only an admin or a warehouse manager can do this.")
+
+        email = str(request.data.get("email") or "").strip()
+        target = User.objects.filter(email__iexact=email, anonymised_at__isnull=True).first() if email else None
+        # One answer for "no such account" and "a customer" to a manager, so
+        # this cannot be used to find out who has an account.
+        if target is None or (target.role == User.Role.CUSTOMER and not user.is_admin):
+            raise ValidationError(
+                {"email": ["No employee account with this e-mail address. An admin can add it."]}
+            )
+        if not target.is_active:
+            raise ValidationError({"email": ["That account is switched off. Switch it on first."]})
+        if target.can_use_warehouse:
+            raise ValidationError({"email": ["That account already has warehouse access."]})
+        if target.role != User.Role.CUSTOMER:
+            self._refuse_warehouse_change(target)
+
+        self._set_warehouse_access(target, True)
+        return Response(
+            {"name": target.get_full_name() or target.email, "email": target.email, "role": target.role}
+        )
 
     @action(detail=True, methods=["post"])
     def active(self, request, pk=None):
@@ -2110,7 +2226,8 @@ class WarehouseSignInCodeView(APIView):
     typing the same address three times.
     """
 
-    permission_classes = [IsWarehouseManager]
+    # No codes are sent while they cannot be used (accounts/signin_ways.py).
+    permission_classes = [IsWarehouseManager, OtherSignInWaysOpen]
     throttle_scope = "warehouse_code_send"
     throttle_classes = [ScopedRateThrottle]
 

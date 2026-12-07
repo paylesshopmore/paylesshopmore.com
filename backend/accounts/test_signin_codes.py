@@ -88,6 +88,7 @@ class SignInCodeTestCase(ThrottleFreeAPITestCase):
         )
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class SendCodeTests(SignInCodeTestCase):
     def test_an_admin_e_mails_a_worker_a_code(self):
         response = self.send()
@@ -251,6 +252,7 @@ class SendCodeTests(SignInCodeTestCase):
         self.assertEqual(statuses, [200, 200, 429])
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class CodeLoginTests(SignInCodeTestCase):
     def test_the_right_code_signs_the_worker_in(self):
         self.send()
@@ -398,6 +400,7 @@ class CodeLoginTests(SignInCodeTestCase):
         self.assertEqual(statuses, [401, 401, 429])
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class AuditTrailTests(SignInCodeTestCase):
     """Who sent a code, to whom, and when it was spent: read-only in /admin/, no digest."""
 
@@ -440,6 +443,7 @@ class AuditTrailTests(SignInCodeTestCase):
         self.assertEqual(edit.status_code, status.HTTP_403_FORBIDDEN)
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class IdleSessionTests(SignInCodeTestCase):
     """A shared floor device must not stay signed in as whoever used it last."""
 
@@ -604,6 +608,7 @@ class IdleSessionTests(SignInCodeTestCase):
         )
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class CodeOnScreenTests(SignInCodeTestCase):
     """While the site cannot send real mail, the admin is shown the code to
     pass on in person - and it goes back to e-mail by itself once it can."""

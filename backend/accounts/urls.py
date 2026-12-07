@@ -3,12 +3,16 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from warehouse.photo_views import MyPackagePhotosViewSet
+
 from . import driver, public, twofactor_views, views
 
 router = DefaultRouter()
 # The driver's deliveries: what has arrived and is waiting to be handed over.
 router.register("driver/deliveries", driver.DeliveryViewSet, basename="driver-delivery")
 router.register("addresses", views.AddressViewSet, basename="address")
+# The photos the warehouse sent to the signed-in customer.
+router.register("package-photos", MyPackagePhotosViewSet, basename="my-package-photo")
 router.register("packages", views.PackageViewSet, basename="package")
 # The paperwork customers send in — receipts, shop invoices, customs
 # forms. Read by staff through the same routes; the queryset is what
@@ -90,6 +94,10 @@ urlpatterns = [
     path("profile/password/", views.PasswordChangeView.as_view(), name="password"),
     # A warehouse worker setting their floor PIN, straight after an e-mailed code.
     path("profile/pin/", views.PinView.as_view(), name="pin"),
+    # A signed-in worker walking into the warehouse, and choosing their PIN
+    # from the profile page.
+    path("profile/warehouse-enter/", views.WarehouseEnterView.as_view(), name="warehouse-enter"),
+    path("profile/warehouse-pin/", views.WarehousePinChangeView.as_view(), name="warehouse-pin"),
     path("profile/delete/", views.AccountDeleteView.as_view(), name="account-delete"),
     path("", include(router.urls)),
 ]

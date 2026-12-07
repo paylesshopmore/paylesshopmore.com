@@ -23,6 +23,7 @@ from accounts.events import record_event
 from accounts.models import Package, PackageEvent
 from accounts.warehouse import move_warehouse_stage
 
+from . import intake_log
 from .models import (
     MAX_SIDE_CM,
     MAX_WEIGHT_KG,
@@ -574,19 +575,30 @@ def report_damage(package, user, data, photos=()):
     return report
 
 
-def add_package_photos(package, user, photos):
-    """Store photos of a package for its customer to see. Returns the new rows.
+def add_package_photos(package, user, photos, *, sheet=None):
+    """Store photos of a package for review. Returns the new rows.
+
+    Nothing reaches the customer here: every photo starts as "pending" and an
+    admin or warehouse manager sends it (warehouse/photo_review.py).
+
+    Give `package`, `sheet`, or both. From a package page the intake sheet is
+    found by itself, so the photo carries the right intake number.
 
     The same checks as damage photos (_read_photo): real JPEG, PNG or WebP,
-    10 MB at most. Every file is checked before anything is written, and the
-    package never holds more than PackagePhoto.MAX_PER_PACKAGE.
+    10 MB at most. Every file is checked before anything is written.
     """
     check_can_operate(user)
+
+    if sheet is None and package is not None:
+        sheet = package.intake_sheets.filter(archived_at__isnull=True).order_by("-created_at").first()
+    if package is None and sheet is not None:
+        package = sheet.package
 
     photos = list(photos)
     if not photos:
         raise ValidationError({"photos": ["Choose at least one photo."]})
-    already = package.photos.count()
+    existing = PackagePhoto.objects.filter(package=package) if package else sheet.package_photos
+    already = existing.exclude(status=PackagePhoto.Status.REJECTED).count()
     if already + len(photos) > PackagePhoto.MAX_PER_PACKAGE:
         raise ValidationError(
             {
@@ -600,33 +612,45 @@ def add_package_photos(package, user, photos):
 
     stored = []
     with transaction.atomic():
-        for index, (photo, content_type) in enumerate(zip(photos, types), start=already + 1):
+        for photo, content_type in zip(photos, types):
             row = PackagePhoto(
-                package=package, worker=user, content_type=content_type, size_bytes=photo.size
+                package=package,
+                sheet=sheet,
+                reference=sheet.reference if sheet else "",
+                worker=user,
+                content_type=content_type,
+                size_bytes=photo.size,
             )
-            name = f"photo-{index}{PackageDamagePhoto.EXTENSIONS[content_type]}"
-            row.image.save(name, photo, save=False)
+            row.image.save(f"photo{PackageDamagePhoto.EXTENSIONS[content_type]}", photo, save=False)
             row.save()
             stored.append(row)
 
-        record_activity(
-            package,
-            user,
-            Action.PHOTO_ADDED,
-            f"{len(photos)} photo{'s' if len(photos) != 1 else ''} added",
-            photo_ids=[row.pk for row in stored],
-        )
+        text = f"{len(photos)} photo{'s' if len(photos) != 1 else ''} added"
+        if package is not None:
+            record_activity(
+                package, user, Action.PHOTO_ADDED, text, photo_ids=[row.pk for row in stored]
+            )
+        else:
+            intake_log.record(sheet, user, intake_log.Action.PACKAGE_PHOTOS_ADDED, text)
     return stored
 
 
 def remove_package_photo(photo, user):
-    """Delete a photo taken by mistake, file and all."""
+    """Delete a photo taken by mistake, file and all.
+
+    Not once it is approved or sent: then a reviewer has signed for it.
+    """
     check_can_operate(user)
-    package = photo.package
+    if photo.status in (PackagePhoto.Status.APPROVED, PackagePhoto.Status.SENT):
+        raise WarehouseConflict("This photo has been approved and cannot be removed.")
+    package, sheet = photo.package, photo.sheet
     with transaction.atomic():
         photo_id = photo.pk
         photo.delete()
-        record_activity(package, user, Action.PHOTO_REMOVED, "Photo removed", photo_id=photo_id)
+        if package is not None:
+            record_activity(package, user, Action.PHOTO_REMOVED, "Photo removed", photo_id=photo_id)
+        elif sheet is not None:
+            intake_log.record(sheet, user, intake_log.Action.PACKAGE_PHOTO_REMOVED)
         # The file goes only once the row is really gone.
         transaction.on_commit(lambda: photo.image.delete(save=False))
 
@@ -664,13 +688,18 @@ def add_intake_photos(sheet, user, photos):
             row.image.save(name, photo, save=False)
             row.save()
             stored.append(row)
+        intake_log.record(
+            sheet, user, intake_log.Action.PHOTO_ADDED, f"{len(stored)} photo(s)"
+        )
     return stored
 
 
-def remove_intake_photo(photo):
+def remove_intake_photo(photo, user):
     """Delete a photo taken by mistake, file and all."""
     with transaction.atomic():
+        sheet = photo.sheet
         photo.delete()
+        intake_log.record(sheet, user, intake_log.Action.PHOTO_REMOVED)
         # The file goes only once the row is really gone.
         transaction.on_commit(lambda: photo.image.delete(save=False))
 

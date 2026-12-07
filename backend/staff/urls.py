@@ -5,6 +5,7 @@ from rest_framework.routers import DefaultRouter
 
 from blog.views import StaffBlogPostViewSet
 from docreview.views import DocumentJobViewSet
+from warehouse.photo_views import PhotoReviewViewSet
 from feedback.views import StaffFeedbackViewSet
 from offers.views import OfferViewSet
 from ops import views as ops_views
@@ -25,6 +26,8 @@ router.register("messages", views.ContactMessageViewSet, basename="staff-message
 router.register("feedback", StaffFeedbackViewSet, basename="staff-feedback")
 # AI document reading with human review (docreview/views.py).
 router.register("document-jobs", DocumentJobViewSet, basename="staff-document-job")
+# Package Photo Review: admins and warehouse managers (warehouse/photo_views.py).
+router.register("package-photos", PhotoReviewViewSet, basename="staff-package-photo")
 router.register("packages", views.PackageViewSet, basename="staff-package")
 router.register("bookings", views.BookingViewSet, basename="staff-booking")
 # The products on the bookings, with the office's price check.
@@ -111,6 +114,12 @@ urlpatterns = [
         "workers/<int:pk>/issue-pin/",
         floor.WorkerPinIssueView.as_view(),
         name="staff-worker-issue-pin",
+    ),
+    # The same, e-mailed to the worker instead of shown.
+    path(
+        "workers/<int:pk>/email-pin/",
+        floor.WorkerPinEmailView.as_view(),
+        name="staff-worker-email-pin",
     ),
     path("floor-events/", floor.FloorEventListView.as_view(), name="staff-floor-events"),
     # What warehouse workers may see: read by the warehouse app, set by admins.

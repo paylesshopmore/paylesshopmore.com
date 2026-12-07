@@ -16,6 +16,7 @@ import { AUTH_ERRORS, getFloorRoster } from '../../api/auth';
 import { homeFor } from '../../auth/home';
 import { useAuth } from '../../auth/useAuth';
 import { useLanguage } from '../../i18n/useLanguage';
+import { useSiteSwitches } from '../../hooks/useSiteSwitches';
 import FloorSignIn from './FloorSignIn';
 import styles from './Login.module.css';
 
@@ -118,7 +119,13 @@ export default function Login() {
   // accounts/emails.py.
   const [searchParams] = useSearchParams();
 
-  const [method, setMethod] = useState(() => initialMethod(searchParams));
+  const [chosen, setMethod] = useState(() => initialMethod(searchParams));
+
+  // While warehouse workers sign in with e-mail and PIN only (on
+  // /warehouse/login), there is no code form here - even for a device that
+  // remembers it, or an old e-mailed link.
+  const { emailPinOnly } = useSiteSwitches();
+  const method = emailPinOnly ? 'password' : chosen;
 
   // Whether this visit may switch between the password and the code. Only
   // when the code form was in play from the start - the e-mailed link, or a
@@ -346,7 +353,7 @@ export default function Login() {
             signs in with codes. A customer never sees it - the warehouse
             code is nothing to them, and a second way in on their login page
             only invites the question of which one to use. */}
-        {(offerCode || isCode || roster) && (
+        {!emailPinOnly && (offerCode || isCode || roster) && (
           <div
             className={styles.methods}
             role="group"

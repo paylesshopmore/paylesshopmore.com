@@ -44,7 +44,16 @@ from .signin_codes import refusal_reason
 
 logger = logging.getLogger(__name__)
 
-PIN_LENGTH = 4
+# Every PIN chosen or generated from now on is six digits. PINs made before
+# that are four digits and keep working until their owner chooses a new one, so
+# nobody is locked out on the day this changes.
+PIN_LENGTH = 6
+OLD_PIN_LENGTH = 4
+
+
+def looks_like_pin(pin):
+    """Could this be somebody's PIN (new or old)? For signing in only."""
+    return len(pin) in (PIN_LENGTH, OLD_PIN_LENGTH) and pin.isdigit()
 
 # Wrong tries in a row before a PIN locks.
 MAX_PIN_ATTEMPTS = 5
@@ -272,20 +281,23 @@ def roster():
 
 
 def weak_pin_reason(pin):
-    """Why `pin` is not allowed, or None.
+    """Why `pin` may not be chosen as a new PIN, or None.
 
-    The first PINs anybody tries: one digit four times, a straight run up or
-    down, and two digits repeated. Refusing them takes the easiest few hundred
-    guesses' worth of luck out of the five a locked PIN allows.
+    The first PINs anybody tries: one digit repeated, a straight run up or
+    down, a short pattern repeated (121212, 123123) and doubled digits
+    (112233). Refusing them takes the easiest guesses' worth of luck out of the
+    five a locked PIN allows.
     """
     if len(pin) != PIN_LENGTH or not pin.isdigit():
-        return "A PIN is exactly four digits."
+        return "A PIN is exactly six digits."
     digits = [int(d) for d in pin]
     steps = {b - a for a, b in zip(digits, digits[1:])}
     if steps in ({0}, {1}, {-1}):
-        return "That PIN is too easy to guess. Avoid repeats and runs like 1234."
-    if pin[:2] == pin[2:] or (pin[0] == pin[1] and pin[2] == pin[3]):
-        return "That PIN is too easy to guess. Avoid repeats and runs like 1234."
+        return "That PIN is too easy to guess. Avoid repeats and runs like 123456."
+    repeated = pin == pin[:2] * 3 or pin == pin[:3] * 2
+    doubled = pin[0] == pin[1] and pin[2] == pin[3] and pin[4] == pin[5]
+    if repeated or doubled:
+        return "That PIN is too easy to guess. Avoid repeats and runs like 123456."
     return None
 
 
@@ -332,7 +344,7 @@ def generate_pin():
             return pin
 
 
-def issue_pin(user, issued_by):
+def issue_pin(user, issued_by, details=None):
     """Give `user` a new random PIN and return it, in plain text, ONCE.
 
     For a manager handing a worker their first PIN, or a replacement for one
@@ -361,7 +373,9 @@ def issue_pin(user, issued_by):
                 "must_change": True,
             },
         )
-        FloorEvent.objects.create(kind=FloorEvent.Kind.PIN_ISSUED, user=user, actor=issued_by)
+        FloorEvent.objects.create(
+            kind=FloorEvent.Kind.PIN_ISSUED, user=user, actor=issued_by, details=details or {}
+        )
     return pin
 
 
@@ -400,7 +414,7 @@ def sign_in_with_pin(device, user_id, pin):
     many wrong PINs lately.
     """
     pin = (pin or "").strip()
-    if len(pin) != PIN_LENGTH or not pin.isdigit():
+    if not looks_like_pin(pin):
         return None
 
     if device_is_cooling_off(device):
@@ -428,7 +442,7 @@ def sign_in_with_email(email, pin, device=None):
     """
     pin = (pin or "").strip()
     email = (email or "").strip()
-    if len(pin) != PIN_LENGTH or not pin.isdigit() or not email:
+    if not looks_like_pin(pin) or not email:
         return None
 
     if device is not None and device_is_cooling_off(device):
@@ -457,7 +471,7 @@ def unlock_with_pin(user, email, pin, device=None):
     """
     pin = (pin or "").strip()
     email = (email or "").strip()
-    if len(pin) != PIN_LENGTH or not pin.isdigit() or refusal_reason(user):
+    if not looks_like_pin(pin) or refusal_reason(user):
         return False
     if not email or email.lower() != (user.email or "").lower():
         return False

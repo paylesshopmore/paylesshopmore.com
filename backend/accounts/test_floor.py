@@ -9,6 +9,7 @@ session that began with an e-mailed code can set one.
 
 from unittest.mock import patch
 
+from django.test import override_settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -32,8 +33,8 @@ EVENTS_URL = reverse("staff-floor-events")
 WORKERS_URL = reverse("staff-customer-list")
 
 PASSWORD = "a-long-enough-password"
-PIN = "4826"
-WRONG_PIN = "9371"
+PIN = "482639"
+WRONG_PIN = "937139"
 
 
 def make_account(email, role, first="Wim", last="Tromp", **extra):
@@ -73,6 +74,7 @@ class FloorTestCase(ThrottleFreeAPITestCase):
         return WarehousePin.objects.get(user=user or self.worker)
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class RosterTests(FloorTestCase):
     def test_a_registered_device_lists_the_floor_by_first_name_and_initial(self):
         self.on_device()
@@ -151,6 +153,7 @@ class RosterTests(FloorTestCase):
         self.assertEqual(int(cookie["max-age"]), floor.DEVICE_COOKIE_AGE)
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class PinLoginTests(FloorTestCase):
     def test_the_right_pin_on_a_registered_device_signs_in(self):
         self.on_device()
@@ -189,7 +192,7 @@ class PinLoginTests(FloorTestCase):
         """Wrong PIN, nobody by that id, no PIN set, an office account: the
         same 401 and the same sentence, so the answers say nothing."""
         self.on_device()
-        floor.set_pin(self.other, "5937")
+        floor.set_pin(self.other, "593739")
         User.objects.filter(pk=self.other.pk).update(role=User.Role.OFFICE, is_staff=True)
 
         answers = [
@@ -197,7 +200,7 @@ class PinLoginTests(FloorTestCase):
             self.client.post(PIN_LOGIN_URL, {"worker": 999999, "pin": PIN}, format="json"),
             self.client.post(PIN_LOGIN_URL, {"worker": "x", "pin": PIN}, format="json"),
             self.pin_login(worker=self.customer),
-            self.pin_login(worker=self.other, pin="5937"),
+            self.pin_login(worker=self.other, pin="593739"),
         ]
 
         for response in answers:
@@ -298,17 +301,18 @@ class PinLoginTests(FloorTestCase):
 
         signed_in_elsewhere = self.client_class()
         signed_in_elsewhere.cookies[floor.DEVICE_COOKIE] = self.token
-        floor.set_pin(self.other, "5937")
+        floor.set_pin(self.other, "593739")
         answer = signed_in_elsewhere.post(
-            PIN_LOGIN_URL, {"worker": self.other.pk, "pin": "5937"}, format="json"
+            PIN_LOGIN_URL, {"worker": self.other.pk, "pin": "593739"}, format="json"
         )
 
         for text in [*logs.output, str(answer.data)]:
             self.assertNotIn(WRONG_PIN, text)
-            self.assertNotIn("5937", text)
+            self.assertNotIn("593739", text)
         self.assertNotEqual(self.pin_row().pin_hash, PIN)
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class SetPinTests(FloorTestCase):
     def sign_in_with_code(self, user=None):
         user = user or self.other
@@ -324,7 +328,7 @@ class SetPinTests(FloorTestCase):
         self.sign_in_with_code()
         self.assertTrue(self.client.get(PROFILE_URL).data["can_set_pin"])
 
-        response = self.client.post(PIN_URL, {"pin": "5937"}, format="json")
+        response = self.client.post(PIN_URL, {"pin": "593739"}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         profile = self.client.get(PROFILE_URL).data
@@ -332,20 +336,20 @@ class SetPinTests(FloorTestCase):
         self.assertFalse(profile["can_set_pin"])
         # Once per code.
         self.assertEqual(
-            self.client.post(PIN_URL, {"pin": "6048"}, format="json").status_code,
+            self.client.post(PIN_URL, {"pin": "604839"}, format="json").status_code,
             status.HTTP_403_FORBIDDEN,
         )
         self.on_device()
         self.client.post(reverse("logout"))
         self.on_device()
-        self.assertEqual(self.pin_login(worker=self.other, pin="5937").status_code, 200)
+        self.assertEqual(self.pin_login(worker=self.other, pin="593739").status_code, 200)
 
     def test_a_pin_session_cannot_change_the_pin(self):
         """Or whoever watched a colleague type it could change it and keep the account."""
         self.on_device()
         self.pin_login()
 
-        response = self.client.post(PIN_URL, {"pin": "5937"}, format="json")
+        response = self.client.post(PIN_URL, {"pin": "593739"}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
@@ -355,21 +359,21 @@ class SetPinTests(FloorTestCase):
         )
 
         self.assertEqual(
-            self.client.post(PIN_URL, {"pin": "5937"}, format="json").status_code,
+            self.client.post(PIN_URL, {"pin": "593739"}, format="json").status_code,
             status.HTTP_403_FORBIDDEN,
         )
 
     def test_the_first_pins_anybody_would_try_are_refused(self):
         self.sign_in_with_code()
 
-        for weak in ["0000", "7777", "1234", "6789", "4321", "0123", "1212", "1122", "123", "12a4"]:
+        for weak in ["000000", "777777", "123456", "456789", "654321", "012345", "121212", "123123", "112233", "4826", "12a456"]:
             response = self.client.post(PIN_URL, {"pin": weak}, format="json")
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, weak)
             self.assertIn("pin", response.data)
 
         # Still allowed to try again: a refused PIN does not spend the code.
         self.assertEqual(
-            self.client.post(PIN_URL, {"pin": "5937"}, format="json").status_code, 204
+            self.client.post(PIN_URL, {"pin": "593739"}, format="json").status_code, 204
         )
 
     def test_a_new_pin_after_a_code_unlocks_a_locked_one(self):
@@ -378,7 +382,7 @@ class SetPinTests(FloorTestCase):
         )
         self.sign_in_with_code(self.worker)
 
-        self.client.post(PIN_URL, {"pin": "5937"}, format="json")
+        self.client.post(PIN_URL, {"pin": "593739"}, format="json")
 
         row = self.pin_row()
         self.assertIsNone(row.locked_at)
@@ -397,6 +401,7 @@ class SetPinTests(FloorTestCase):
         self.assertFalse(self.client.get(PROFILE_URL).data["has_pin"])
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class AdminTests(FloorTestCase):
     def test_an_admin_registers_the_device_they_are_holding(self):
         self.client.force_authenticate(self.admin)
@@ -500,6 +505,7 @@ BOARD_URL = "/api/staff/warehouse/shipments/board/"
 UNLOCK_URL = reverse("warehouse-unlock")
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class PasswordThenPinTests(FloorTestCase):
     """A warehouse worker who signs in with a password, like a customer, gets
     the customer profile and nothing more until their e-mail and PIN open the
@@ -536,10 +542,10 @@ class PasswordThenPinTests(FloorTestCase):
 
     def test_the_address_must_be_their_own(self):
         """Not a way to open the warehouse with somebody else's details."""
-        floor.set_pin(self.other, "5937")
+        floor.set_pin(self.other, "593739")
         self.sign_in_with_password()
 
-        response = self.unlock(email="ana@example.com", pin="5937")
+        response = self.unlock(email="ana@example.com", pin="593739")
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(self.client.get(BOARD_URL).status_code, status.HTTP_403_FORBIDDEN)
@@ -593,6 +599,7 @@ class PasswordThenPinTests(FloorTestCase):
 SETUP_URL = reverse("warehouse-pin-setup")
 
 
+@override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
 class PinSetupOnProfileTests(FloorTestCase):
     """A worker signed in with a password, with no PIN yet (or a locked one),
     sets one on the profile page with a sign-in code and goes straight in."""
@@ -610,7 +617,7 @@ class PinSetupOnProfileTests(FloorTestCase):
             issue_code(user or self.other, self.admin)
         return f"{code:04d}"
 
-    def setup_pin(self, code, pin="5937"):
+    def setup_pin(self, code, pin="593739"):
         return self.client.post(SETUP_URL, {"code": code, "pin": pin}, format="json")
 
     def test_a_code_sets_the_pin_and_opens_the_warehouse(self):
@@ -627,18 +634,18 @@ class PinSetupOnProfileTests(FloorTestCase):
         # The new PIN works on a floor device too.
         self.client.post(reverse("logout"))
         self.on_device()
-        self.assertEqual(self.pin_login(worker=self.other, pin="5937").status_code, 200)
+        self.assertEqual(self.pin_login(worker=self.other, pin="593739").status_code, 200)
 
     def test_the_code_works_once(self):
         code = self.issue()
         self.setup_pin(code)
 
-        self.assertEqual(self.setup_pin(code, pin="6048").status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(self.setup_pin(code, pin="604839").status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_an_easy_pin_is_refused_without_spending_the_code(self):
         code = self.issue()
 
-        response = self.setup_pin(code, pin="1234")
+        response = self.setup_pin(code, pin="123456")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("pin", response.data)
@@ -660,7 +667,7 @@ class PinSetupOnProfileTests(FloorTestCase):
         self.assertFalse(WarehousePin.objects.filter(user=self.other).exists())
 
     def test_it_replaces_a_locked_pin(self):
-        floor.set_pin(self.other, "2468")
+        floor.set_pin(self.other, "246839")
         WarehousePin.objects.filter(user=self.other).update(
             failed_attempts=floor.MAX_PIN_ATTEMPTS, locked_at=timezone.now()
         )

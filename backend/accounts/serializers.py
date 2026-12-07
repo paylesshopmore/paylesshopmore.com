@@ -13,7 +13,9 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.urls import reverse
 from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 
+from .identity import identity_is_locked, record_identity_change
 from .models import Address, Package, PackageDocument
 from .public import public_stage_index, public_stages
 
@@ -74,6 +76,7 @@ class UserSerializer(serializers.ModelSerializer):
             # every request.
             "is_staff",
             "is_warehouse",
+            "warehouse_blocked",
             "role",
             "current_password",
         ]
@@ -84,6 +87,7 @@ class UserSerializer(serializers.ModelSerializer):
             "date_joined",
             "is_staff",
             "is_warehouse",
+            "warehouse_blocked",
             "role",
         ]
 
@@ -112,12 +116,32 @@ class UserSerializer(serializers.ModelSerializer):
         password = attrs.pop("current_password", "")
         user = self.instance
         email = attrs.get("email")
+        # A warehouse worker's name and address sign everything they do, so
+        # they are not theirs to change (accounts/identity.py). Sending the
+        # value already stored, as the profile form does, is not a change.
+        if user is not None and identity_is_locked(user):
+            for field in ("first_name", "last_name", "email"):
+                new = attrs.get(field)
+                old = getattr(user, field)
+                if field == "email":
+                    old = old.lower()
+                if new is not None and new != old:
+                    raise PermissionDenied(
+                        "Only an administrator or a warehouse manager can change your name or e-mail address."
+                    )
         if user is not None and email is not None and email != user.email.lower():
             if not password or not user.check_password(password):
                 raise serializers.ValidationError(
                     {"current_password": "Enter your current password to change your e-mail address."}
                 )
         return attrs
+
+    def update(self, instance, validated_data):
+        # An office worker or manager may rename themselves; it is recorded.
+        old_name, old_email = instance.get_full_name(), instance.email
+        user = super().update(instance, validated_data)
+        record_identity_change(user, user, old_name=old_name, old_email=old_email)
+        return user
 
 
 def lowercase_email(data):
@@ -411,6 +435,8 @@ class PackageSerializer(serializers.ModelSerializer):
                 "uploaded_at": photo.uploaded_at,
             }
             for photo in obj.photos.all()
+            # Only what a reviewer sent to this customer (photo_review.visible_to).
+            if photo.status == "sent" and photo.customer_id == obj.user_id
         ]
 
     def get_measurement(self, obj):

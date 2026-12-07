@@ -24,6 +24,8 @@ export function homeFor(profile, method) {
     return method === 'password' ? '/profile' : '/warehouse';
   }
   if (profile?.isAdmin) return '/profile';
-  if (profile?.isStaff) return '/warehouse/profile';
+  // Office staff keep their profile inside the warehouse - unless their
+  // warehouse access is switched off.
+  if (profile?.isStaff) return profile.warehouseBlocked ? '/profile' : '/warehouse/profile';
   return '/profile';
 }

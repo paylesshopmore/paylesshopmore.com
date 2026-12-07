@@ -21,11 +21,14 @@ class DocumentJobListSerializer(serializers.ModelSerializer):
     reasons = serializers.SerializerMethodField()
     customer_label = serializers.SerializerMethodField()
     package_label = serializers.SerializerMethodField()
+    # Whether the list offers a Delete button (the server checks again).
+    can_delete = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = DocumentJob
         fields = [
             "id",
+            "can_delete",
             "source",
             "source_display",
             "status",

@@ -11,8 +11,9 @@
 //   - anything uncertain waits here for a person   -> status "Needs review"
 //   - a document that could not be read            -> status "Failed"
 //
-// This page lists the jobs (the open ones first) and lets staff upload a
-// document to be read. Opening a job shows the document next to what was read
+// This page lists the jobs (the open ones first), lets staff upload a
+// document to be read, and delete one they do not need (never a linked one).
+// Opening a job shows the document next to what was read
 // and what it was matched to, with the buttons to fix it - that part is
 // DocumentJobPanel.jsx.
 //
@@ -27,7 +28,7 @@ import { useRef, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import Loading from '../../components/Loading/Loading';
 import ConnectionError from '../../components/ConnectionError/ConnectionError';
-import { listDocumentJobs, uploadDocumentForReview } from '../../api/staff';
+import { deleteDocumentJob, listDocumentJobs, uploadDocumentForReview } from '../../api/staff';
 import { useCollection } from './useCollection';
 import { formatDateTime } from './format';
 import { Banner, Empty, FilterSelect, Pagination, SearchInput, StatusBadge, Toolbar } from './ui';
@@ -123,6 +124,24 @@ export default function DocumentReview() {
     outlet.reload?.();
   }
 
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+
+  async function remove(job) {
+    // There is no undo, so ask first.
+    if (!window.confirm(d('deleteConfirm', { name: job.original_name || d('noName') }))) return;
+    setDeletingId(job.id);
+    setDeleteError('');
+    try {
+      await deleteDocumentJob(job.id);
+      afterChange();
+    } catch (err) {
+      setDeleteError(err?.fields?.detail ?? d('deleteFailed'));
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <>
       <header className={styles.head}>
@@ -160,6 +179,8 @@ export default function DocumentReview() {
           allLabel={d('allSources')}
         />
       </Toolbar>
+
+      <Banner tone="error">{deleteError}</Banner>
 
       {list.state === 'loading' && <Loading inline />}
       {list.state === 'error' && <ConnectionError inline onRetry={list.reload} />}
@@ -210,9 +231,21 @@ export default function DocumentReview() {
                       <div className={styles.mutedCell}>{job.customer_label}</div>
                     </td>
                     <td>
-                      <button type="button" className={styles.rowButton} onClick={() => setOpenId(job.id)}>
-                        {d('open')}
-                      </button>
+                      <div className={styles.docRowActions}>
+                        <button type="button" className={styles.rowButton} onClick={() => setOpenId(job.id)}>
+                          {d('open')}
+                        </button>
+                        {job.can_delete && (
+                          <button
+                            type="button"
+                            className={styles.deleteButton}
+                            disabled={deletingId === job.id}
+                            onClick={() => remove(job)}
+                          >
+                            {d('delete')}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
