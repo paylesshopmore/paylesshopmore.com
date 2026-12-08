@@ -24,6 +24,7 @@ import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import StoredPhoto from '../StoredPhoto/StoredPhoto';
 import styles from './PhotoGallery.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /**
  * @param {object} props
@@ -65,7 +66,7 @@ export default function PhotoGallery({ photos, title }) {
   const takenOn = (photo) =>
     photo.uploaded_at
       ? g('takenOn', {
-          date: new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short' }).format(
+          date: new Intl.DateTimeFormat(intlLanguage(language), { dateStyle: 'long', timeStyle: 'short' }).format(
             new Date(photo.uploaded_at),
           ),
         })

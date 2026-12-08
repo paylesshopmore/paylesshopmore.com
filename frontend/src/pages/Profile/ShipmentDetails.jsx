@@ -30,6 +30,7 @@ import { DESTINATIONS } from '../../data/destinations';
 import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Profile.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -151,7 +152,7 @@ export default function ShipmentDetails({
   onUpdated,
 }) {
   const { t, language } = useLanguage();
-  const dayFormat = new Intl.DateTimeFormat(language, {
+  const dayFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

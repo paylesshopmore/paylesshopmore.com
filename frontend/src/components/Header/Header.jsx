@@ -144,9 +144,9 @@ export default function Header() {
             height="128"
           />
           {/* One span, so the flex gap sits only between picture and name,
-              not between "PayLesShopMore" and ".com". */}
+              not between "PayLessShopMore" and ".com". */}
           <span>
-            PayLesShopMore<span className={styles.logoDot}>.com</span>
+            PayLessShopMore<span className={styles.logoDot}>.com</span>
           </span>
         </Link>
 

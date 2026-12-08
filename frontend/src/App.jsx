@@ -79,10 +79,12 @@ const TwoFactorPage = lazy(() => import('./pages/TwoFactor/TwoFactorPage'));
 // open these chunks.
 const DashboardLayout = lazy(() => import('./pages/Dashboard/DashboardLayout'));
 const Overview = lazy(() => import('./pages/Dashboard/Overview'));
+const DailyReportPage = lazy(() => import('./pages/Dashboard/DailyReport'));
 const Quotes = lazy(() => import('./pages/Dashboard/Quotes'));
 const Offers = lazy(() => import('./pages/Dashboard/Offers'));
 const OfferEditor = lazy(() => import('./pages/Dashboard/offer/OfferEditor'));
 const Messages = lazy(() => import('./pages/Dashboard/Messages'));
+const Helpdesk = lazy(() => import('./pages/Dashboard/Helpdesk'));
 const FeedbackPage = lazy(() => import('./pages/Dashboard/Feedback'));
 const Packages = lazy(() => import('./pages/Dashboard/Packages'));
 const Intake = lazy(() => import('./pages/Dashboard/Intake'));
@@ -130,6 +132,7 @@ const WarehouseLogin = lazy(() => import('./pages/Warehouse/WarehouseLogin'));
 const ManagerLayout = lazy(() => import('./pages/Warehouse/ManagerLayout'));
 const ManagerOverview = lazy(() => import('./pages/Warehouse/ManagerOverview'));
 const ManagerActivity = lazy(() => import('./pages/Warehouse/ManagerActivity'));
+const WarehouseChecks = lazy(() => import('./pages/Warehouse/WarehouseChecks'));
 const UnassignedQueue = lazy(() => import('./pages/Warehouse/UnassignedQueue'));
 const AssignCustomer = lazy(() => import('./pages/Warehouse/AssignCustomer'));
 const ManagerReview = lazy(() => import('./pages/Warehouse/ManagerReview'));
@@ -384,11 +387,15 @@ export default function App() {
               }
             >
               <Route index element={<Overview />} />
+              {/* The Overview's daily report on its own: warehouse managers. */}
+              <Route path="daily-report" element={<DailyReportPage />} />
               <Route path="quotes" element={<Quotes />} />
               <Route path="offers" element={<Offers />} />
               <Route path="offers/new" element={<OfferEditor />} />
               <Route path="offers/:id" element={<OfferEditor />} />
               <Route path="messages" element={<Messages />} />
+              {/* Support tickets, AI chats, knowledge base and opening hours. */}
+              <Route path="helpdesk" element={<Helpdesk />} />
               {/* Website feedback and delivery reviews. */}
               <Route path="feedback" element={<FeedbackPage />} />
               <Route path="packages" element={<Packages />} />
@@ -457,6 +464,8 @@ export default function App() {
               <Route path="pin" element={<SetPinPage />} />
               {/* Goods without a customer, and finding whose they are. */}
               <Route path="unassigned" element={<UnassignedQueue />} />
+              {/* Duplicates, unassigned, missing measurements, needs invoice. */}
+              <Route path="checks" element={<WarehouseChecks />} />
               <Route path="assign/:sheetId" element={<AssignCustomer />} />
               {/* Warehouse management: admins and warehouse managers only
                   (ManagerLayout checks; the server refuses everyone else).

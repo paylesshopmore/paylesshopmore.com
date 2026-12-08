@@ -39,10 +39,11 @@ describe('Two-factor card', () => {
     expect(await screen.findByRole('button', { name: 'Turn on' })).toBeInTheDocument();
   });
 
-  it('tells the admin when their account is ready to switch it on', async () => {
+  it('says no code is asked yet while the site has it switched off, and never plain "On"', async () => {
     auth.user = { id: 1, isAdmin: true, twoFactorMode: 'disabled', twoFactorEnabled: true };
     renderWithProviders(<TwoFactorCard />);
-    expect(screen.getByRole('note')).toHaveTextContent('Your account is ready');
+    expect(screen.getByRole('note')).toHaveTextContent('you are not asked for a code yet');
+    expect(screen.getByText('Set up, not active yet')).toBeInTheDocument();
   });
 
   it('offers to turn it on when it is off', async () => {

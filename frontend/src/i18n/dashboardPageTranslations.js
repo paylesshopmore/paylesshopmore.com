@@ -46,8 +46,11 @@ import { feedbackStaff } from './pages/feedbackStaff';
 import { productReceipts } from './pages/productReceipts';
 import { loginActivity } from './pages/loginActivity';
 import { offers } from './pages/offers';
+import { helpdesk } from './pages/helpdesk';
+import { warehouseChecks } from './pages/warehouseChecks';
+import { dailyReport } from './pages/dailyReport';
 
-const PAGES = { common, floorDevices, workers, bookingWarehouse, documents, intakeCamera, quotes, packages, bookings, invoices, addInvoice, shops, customers, intake, measurements, measurementsList, warehouseAccess, messages, blog, warehouseProfile, security, courierTracking, prealerts, reports, system, documentReview, photoReview, website, warehouseManager, warehouseCustomers, warehouseReview, warehouseIntakes, feedbackStaff, productReceipts, loginActivity, offers };
+const PAGES = { common, floorDevices, workers, bookingWarehouse, documents, intakeCamera, quotes, packages, bookings, invoices, addInvoice, shops, customers, intake, measurements, measurementsList, warehouseAccess, messages, blog, warehouseProfile, security, courierTracking, prealerts, reports, system, documentReview, photoReview, website, warehouseManager, warehouseCustomers, warehouseReview, warehouseIntakes, feedbackStaff, productReceipts, loginActivity, offers, helpdesk, warehouseChecks, dailyReport };
 
 function forLanguage(language) {
   return Object.fromEntries(Object.entries(PAGES).map(([name, page]) => [name, page[language]]));

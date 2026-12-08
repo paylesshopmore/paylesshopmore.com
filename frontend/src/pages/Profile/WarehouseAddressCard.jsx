@@ -10,9 +10,8 @@
 //      EVERY order, as the delivery address.
 //   2. The address, field by field, the way a checkout asks for it - each
 //      line with its own copy button, because checkouts have separate boxes.
-//      Full name: the account holder's full name, from their account.
-//      Company: our name, for a checkout that
-//      has the box, so the courier knows the address is a business.
+//      First name box: the account holder's own full name ("Christopher
+//      Molina"). Last name box: our company name.
 //   3. "Copy the whole address", for a checkout with one big address box.
 //   4. What to do after ordering: pre-alert the parcel with the courier's
 //      track-and-trace, so we can follow it and recognise it when it arrives.
@@ -31,9 +30,10 @@ import styles from './Profile.module.css';
 /**
  * @param {object} props
  * @param {string} props.firstName  the account holder's first name
+ * @param {string} [props.lastName]  and last name
  * @param {import('react').ReactNode} [props.icon]  the section icon
  */
-export default function WarehouseAddressCard({ firstName, icon }) {
+export default function WarehouseAddressCard({ firstName, lastName, icon }) {
   const { t } = useLanguage();
   const a = (key) => t(`profile.warehouseAddress.${key}`);
 
@@ -43,16 +43,16 @@ export default function WarehouseAddressCard({ firstName, icon }) {
   const resetTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
 
-  // First name: the customer's own. Last name: always the company's
-  // ("Pay less Shop More") - that is how the warehouse knows the parcel is
-  // for us, and the first name tells us whose it is. A placeholder when the
-  // account has no first name yet, which tells the customer what goes there.
-  const ownFirstName = firstName?.trim() || a('firstNameFallback');
+  // The checkout's "first name" box gets the customer's whole name, and its
+  // "last name" box always gets ours ("Pay less Shop More"): that is how the
+  // warehouse knows the parcel is for us, and whose it is. A placeholder when
+  // the account has no name yet, which tells the customer what goes there.
+  const ownName = [firstName?.trim(), lastName?.trim()].filter(Boolean).join(' ') || a('firstNameFallback');
   const country = t('onboarding.address.countryValue');
 
   // In the order a checkout asks for them.
   const rows = [
-    { key: 'firstName', label: a('firstName'), value: ownFirstName },
+    { key: 'firstName', label: a('firstName'), value: ownName },
     { key: 'lastName', label: a('lastName'), value: WAREHOUSE_ADDRESS.lastName },
     { key: 'street', label: a('street'), value: WAREHOUSE_ADDRESS.street },
     { key: 'postcode', label: a('postcode'), value: WAREHOUSE_ADDRESS.postcode },
@@ -70,7 +70,7 @@ export default function WarehouseAddressCard({ firstName, icon }) {
 
   // The whole address as it would be written on an envelope.
   const wholeAddress = [
-    `${ownFirstName} ${WAREHOUSE_ADDRESS.lastName}`,
+    `${ownName} ${WAREHOUSE_ADDRESS.lastName}`,
     WAREHOUSE_ADDRESS.street,
     `${WAREHOUSE_ADDRESS.postcode} ${WAREHOUSE_ADDRESS.town}`,
     country,

@@ -107,7 +107,8 @@ export default function TwoFactorCard({ icon }) {
       )}
 
       <p className={styles.cardIntro}>
-        <strong>{enabled ? s('on') : s('off')}</strong>
+        {/* Set up while the site has it switched off: no code is asked yet. */}
+        <strong>{enabled ? s(preparing ? 'notActive' : 'on') : s('off')}</strong>
         {enabled && status && ` · ${s('codesLeft', { count: status.recovery_codes_left })}`}
         {required && ` · ${s('required')}`}
       </p>

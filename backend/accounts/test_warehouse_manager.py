@@ -124,7 +124,7 @@ class WorkersPageTests(WarehouseManagerTestCase):
         )
         self.assertEqual(response.status_code, 200, response.content)
         self.worker.refresh_from_db()
-        self.assertEqual(self.worker.phone_number, "+599 9 765 4321")
+        self.assertEqual(self.worker.phone_number, "+59997654321")
 
     def test_opens_warehouse_worker_accounts_only(self):
         made = self.client.post(

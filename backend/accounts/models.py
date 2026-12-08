@@ -327,7 +327,11 @@ class User(AbstractUser):
         """
         from django.utils import timezone
 
+        from helpdesk.services import erase_customer
+
         self.addresses.all().delete()
+        # AI chats and support tickets: what the person typed to us.
+        erase_customer(self)
 
         # Unique columns need unique replacements, so the primary key goes
         # into both. .invalid is reserved by RFC 2606 and can never be a real
@@ -877,7 +881,7 @@ class Package(models.Model):
     def overdue_since(self):
         """When this shipment started waiting too long, or None if it is not."""
         limit = self.WAREHOUSE_STAGE_LIMITS.get(self.warehouse_stage)
-        if limit is None or self.warehouse_stage_at is None:
+        if limit is None or self.warehouse_stage_at is None or self.status in self.TERMINAL_STATUSES:
             return None
         due = self.warehouse_stage_at + limit
         return due if due <= timezone.now() else None

@@ -1,6 +1,6 @@
-# PayLesShopMore — Software Developer Handbook
+# PayLessShopMore — Software Developer Handbook
 
-The official technical handbook for the PayLesShopMore web application
+The official technical handbook for the PayLessShopMore web application
 (`paylesshopmore/paylesshopmore.com`). It is written so that a developer who
 has never met the original author can understand, run, maintain, troubleshoot,
 secure and extend the whole system.

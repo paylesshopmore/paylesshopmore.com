@@ -53,7 +53,7 @@ DOCUMENT_TYPES = [
     "order_confirmation",  # "thank you for your order" from a webshop
     "shipping_label",  # a courier label on a parcel
     "customs_form",
-    "our_invoice",  # an invoice issued by PayLesShopMore itself
+    "our_invoice",  # an invoice issued by PayLessShopMore itself
     "email",  # an e-mail with no attachment worth reading
     "photo",  # a photo of a parcel without a readable label
     "other",
@@ -118,8 +118,8 @@ number, code, name or e-mail address. If something is not clearly readable, leav
 - shipment_numbers: our own shipment numbers, which look like PLSM-00012 or PLSM-B00003.
 - customer_code: our customer number, which looks like PLSM-C00012. Customers often write it on the parcel or label.
 - carrier_tracking_numbers: courier tracking numbers (PostNL, DHL, DPD, UPS, GLS, Amazon, ...). Not our PLSM numbers.
-- customer_email / customer_name: the customer of PayLesShopMore (the buyer or the parcel's recipient), not the \
-shop, the courier or PayLesShopMore itself.
+- customer_email / customer_name: the customer of PayLessShopMore (the buyer or the parcel's recipient), not the \
+shop, the courier or PayLessShopMore itself.
 - invoice_number, invoice_date (YYYY-MM-DD), total_amount (digits with a dot for decimals, e.g. 1234.50), \
 currency (ISO code such as EUR): only when the document is an invoice or receipt and shows them.
 - summary: one short sentence saying what the document is.

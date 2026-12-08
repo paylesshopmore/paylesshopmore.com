@@ -94,6 +94,10 @@ class ContactReply(models.Model):
 
     body = models.TextField()
 
+    # True for a follow-up the CUSTOMER wrote on their support ticket
+    # (helpdesk/): then `author` is the customer and nothing is e-mailed.
+    from_customer = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     emailed_at = models.DateTimeField(null=True, blank=True)
     # Short and technical ("Connection refused"), for whoever has to fix it.

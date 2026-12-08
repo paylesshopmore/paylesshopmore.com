@@ -20,4 +20,8 @@ export const ChatContext = createContext({
   chatOpen: false,
   setChatOpen: () => {},
   send: () => {},
+  // A person should take over: show "Speak to an employee".
+  offerHuman: false,
+  conversationId: null,
+  notHelpful: () => {},
 });

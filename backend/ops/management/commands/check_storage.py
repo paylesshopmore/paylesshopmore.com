@@ -38,7 +38,7 @@ class Command(BaseCommand):
 
         # A random name in its own folder, so it can never hit a real file.
         name = f"storage-check/{uuid.uuid4().hex}.txt"
-        content = b"PayLesShopMore storage check"
+        content = b"PayLessShopMore storage check"
         try:
             saved = default_storage.save(name, ContentFile(content))
             with default_storage.open(saved, "rb") as handle:

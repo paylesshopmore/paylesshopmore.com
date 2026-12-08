@@ -1,25 +1,16 @@
 // src/pages/Dashboard/format.js
 //
-// Date and money formatting for the dashboard. The back office is used by
-// staff in one place, so these are fixed to nl-NL rather than following the
-// site's language switcher — a shipment date that changes shape depending on
-// which language tab someone left open is a way to misread it.
+// Date and money formatting for the dashboard. Dates follow the chosen
+// language ("22 okt" in Dutch, "22 Oct" in English). Money and weights stay
+// Dutch for everybody, so a comma never turns into a thousands separator
+// between two colleagues.
+
+import { dateLocale } from '../../i18n/dateLocale';
 
 const LOCALE = 'nl-NL';
 
-const dateFormat = new Intl.DateTimeFormat(LOCALE, {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
-
-const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
+const DATE = { day: 'numeric', month: 'short', year: 'numeric' };
+const DATE_TIME = { ...DATE, hour: '2-digit', minute: '2-digit' };
 
 const moneyFormat = new Intl.NumberFormat(LOCALE, {
   style: 'currency',
@@ -29,12 +20,12 @@ const moneyFormat = new Intl.NumberFormat(LOCALE, {
 /** @param {string|null} value an ISO timestamp from the API */
 export function formatDate(value) {
   if (!value) return '—';
-  return dateFormat.format(new Date(value));
+  return new Intl.DateTimeFormat(dateLocale(), DATE).format(new Date(value));
 }
 
 export function formatDateTime(value) {
   if (!value) return '—';
-  return dateTimeFormat.format(new Date(value));
+  return new Intl.DateTimeFormat(dateLocale(), DATE_TIME).format(new Date(value));
 }
 
 /** The API sends decimals as strings, so that they survive the trip exactly. */

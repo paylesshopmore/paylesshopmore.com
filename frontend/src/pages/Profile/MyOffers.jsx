@@ -11,6 +11,7 @@
 import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Profile.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /** '2026-12-31' as a local date: new Date() would read it as UTC midnight,
  *  which on the islands is still the day before. */
@@ -28,7 +29,7 @@ function localDay(iso) {
  */
 export default function MyOffers({ offers, failed, onRetry, icon }) {
   const { t, language } = useLanguage();
-  const dateFormat = new Intl.DateTimeFormat(language, {
+  const dateFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

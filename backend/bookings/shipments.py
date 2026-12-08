@@ -224,7 +224,11 @@ MEASURED_STAGES = (
 
 
 def ready_to_invoice(package):
-    """The warehouse has measured it and nobody has made its invoice yet."""
+    """The warehouse has measured it, nobody has made its invoice yet, and its
+    booking (if any) has what customs needs."""
+    booking = getattr(package, "booking", None)
+    if booking is not None and booking.missing_details:
+        return False
     return bool(
         package is not None
         and package.status != Package.Status.CANCELLED

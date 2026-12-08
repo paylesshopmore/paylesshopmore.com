@@ -12,8 +12,11 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import serializers
 
+from config.phones import MESSAGE as PHONE_MESSAGE
+from config.phones import to_e164
 from shops.models import Shop
 
+from .addresses import ISLAND_NAMES, address_problem
 from .models import (
     Booking,
     BookingAttachment,
@@ -478,7 +481,7 @@ SENDER_FIELDS = [
 # Fields the sender may give that the office may also set or correct. The
 # value: the form no longer asks for it, so the office fills it in from the
 # customer's screenshots.
-OFFICE_EDITABLE = ["value_eur"]
+OFFICE_EDITABLE = ["value_eur", "quantity"]
 
 # What only the counter fills in.
 OFFICE_FIELDS = [
@@ -531,6 +534,28 @@ class BookingSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         errors = {}
+
+        # Stored as +31...: a local number belongs to the sender's country (NL),
+        # or for the recipient to the island it is going to.
+        island = attrs.get("destination")
+        for field, regions in (
+            ("sender_phone", ("NL", "CW", "AW", "BQ")),
+            ("recipient_phone", (island, "NL") if island in ISLAND_NAMES else ("CW", "NL")),
+        ):
+            if attrs.get(field):
+                number = to_e164(attrs[field], regions)
+                if number is None:
+                    errors[field] = PHONE_MESSAGE
+                else:
+                    attrs[field] = number
+
+        problem = address_problem(island, attrs.get("recipient_address"), attrs.get("recipient_city"))
+        if problem:
+            errors["recipient_city"] = (
+                "The recipient's address must be on the destination, not in the Netherlands."
+                if problem == "netherlands"
+                else "The recipient's address is on another island than the destination."
+            )
 
         # "Overig" is only a destination once it says where.
         if attrs.get("destination") == Booking.Destination.OTHER:
@@ -607,6 +632,11 @@ class StaffBookingSerializer(serializers.ModelSerializer):
     # status ("partial", ...) - the same rows the customer sees behind
     # "Factuur bekijken". Worked out by warehouse/receipts.py.
     received_products = serializers.SerializerMethodField()
+    # Value and package count not filled in yet (Booking.missing_details), and
+    # an address that does not fit the destination (addresses.py). Both are
+    # shown as warnings; nothing is changed.
+    missing_details = serializers.ListField(read_only=True)
+    address_warning = serializers.SerializerMethodField()
     # The handling costs by the purchase value, and how many suppliers (stores)
     # the consignment has - see handling_for.
     handling = serializers.SerializerMethodField()
@@ -620,6 +650,8 @@ class StaffBookingSerializer(serializers.ModelSerializer):
             + SENDER_FIELDS
             + [
                 "orders",
+                "missing_details",
+                "address_warning",
                 "handling",
                 "supplier_count",
                 "account",
@@ -651,6 +683,50 @@ class StaffBookingSerializer(serializers.ModelSerializer):
         if value is not None and value < 0:
             raise serializers.ValidationError("The value cannot be negative.")
         return value
+
+    def validate_status(self, value):
+        """Only the moves in Booking.STATUS_MOVES. Saving the same status is fine."""
+        booking = self.instance
+        if booking is None or value == booking.status:
+            return value
+        if value not in Booking.STATUS_MOVES.get(booking.status, ()):
+            labels = dict(Booking.Status.choices)
+            raise serializers.ValidationError(
+                f"A booking cannot go from {labels[booking.status]} to {labels[value]}."
+            )
+        # A cancelled shipment stays cancelled, so its booking cannot come back.
+        # (booking.package is that shipment.)
+        if booking.status == Booking.Status.CANCELLED and booking.package_id:
+            raise serializers.ValidationError(
+                "This booking's shipment was cancelled too. Make a new booking instead."
+            )
+        return value
+
+    def validate(self, attrs):
+        """No moving on to Booked in or Shipped without value and package count."""
+        booking = self.instance
+        status = attrs.get("status")
+        if booking is None:
+            return attrs
+
+        def filled(field):
+            return attrs.get(field, getattr(booking, field))
+
+        missing = [name for name, field in (("declared value", "value_eur"), ("number of packages", "quantity"))
+                   if filled(field) in (None, "")]
+        moving_on = status not in (None, booking.status) and status in Booking.NEEDS_DETAILS
+        # Emptying a box on a booking that already moved on is refused too;
+        # old records that never had it can still be saved.
+        emptied = booking.status in Booking.NEEDS_DETAILS and any(
+            field in attrs and attrs[field] is None and getattr(booking, field) is not None
+            for field in ("value_eur", "quantity")
+        )
+        if missing and (moving_on or emptied):
+            raise serializers.ValidationError({"status": [f"Fill in the {' and the '.join(missing)} first."]})
+        return attrs
+
+    def get_address_warning(self, obj):
+        return address_problem(obj.destination, obj.recipient_address, obj.recipient_city)
 
     def validate_shipping_number(self, value):
         error = ShippingNumberSequence.typed_error(value)

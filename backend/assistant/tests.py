@@ -60,14 +60,15 @@ class AssistantTests(ThrottleFreeAPITestCase):
             response = ask(self.client, [{"role": "user", "content": "Hi"}])
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json(), {"reply": "Hello!", "tool_calls": []})
+        body = response.json()
+        self.assertEqual((body["reply"], body["tool_calls"], body["offer_human"]), ("Hello!", [], None))
 
         sent = client_class.return_value.responses.create.call_args.kwargs
         self.assertEqual(sent["model"], "gpt-test")
         self.assertIs(sent["store"], False)
         self.assertEqual(sent["input"], [{"role": "user", "content": "Hi"}])
         self.assertIn("Site language: en", sent["instructions"])
-        self.assertEqual({tool["name"] for tool in sent["tools"]}, ai.TOOL_NAMES)
+        self.assertEqual({tool["name"] for tool in sent["tools"]}, ai.TOOL_NAMES | {"offer_human_support"})
         # The key never travels back to the browser.
         self.assertNotIn("test-key", response.content.decode())
 
@@ -138,7 +139,7 @@ class AssistantTests(ThrottleFreeAPITestCase):
 
     def test_strict_tool_schemas_list_every_property_as_required(self):
         # OpenAI's strict mode refuses a schema where they differ.
-        for tool in ai.TOOLS:
+        for tool in [*ai.TOOLS, ai.HUMAN_TOOL]:
             parameters = tool["parameters"]
             self.assertEqual(set(parameters["required"]), set(parameters["properties"]), tool["name"])
             self.assertIs(parameters["additionalProperties"], False)
@@ -189,7 +190,8 @@ class MyShipmentsTests(ThrottleFreeAPITestCase):
             )
 
         # The browser gets the answer, and no tool call to run.
-        self.assertEqual(response.json(), {"reply": "Your parcel PLSM-MINE is in transit.", "tool_calls": []})
+        body = response.json()
+        self.assertEqual((body["reply"], body["tool_calls"]), ("Your parcel PLSM-MINE is in transit.", []))
         create = client_class.return_value.responses.create
         self.assertEqual(create.call_count, 2)
         second = create.call_args_list[1].kwargs

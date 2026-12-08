@@ -1,6 +1,8 @@
 // src/components/Slideshow/Slideshow.jsx
 import { useEffect, useState } from 'react';
 import styles from './Slideshow.module.css';
+import { fill } from '../../i18n/fill';
+import { useLanguage } from '../../i18n/useLanguage';
 import aruba from '../../images/Flag_of_Aruba.svg';
 import bonaire from '../../images/Flag_of_Bonaire.svg';
 import curacao from '../../images/Flag_of_Curacao.webp';
@@ -18,6 +20,7 @@ const SLIDES = [
 const INTERVAL_MS = 2000;
 
 export default function Slideshow() {
+  const { t } = useLanguage();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   // bumped on every click so the autoplay timer restarts from zero
@@ -43,7 +46,7 @@ export default function Slideshow() {
     <section
       className={styles.slideshow}
       aria-roledescription="carousel"
-      aria-label="Featured deals"
+      aria-label={t('pictures.flags')}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -60,12 +63,12 @@ export default function Slideshow() {
                 key={slide.id}
                 className={styles.slide}
                 aria-roledescription="slide"
-                aria-label={`${i + 1} of ${SLIDES.length}`}
+                aria-label={fill(t('pictures.position'), { number: i + 1, total: SLIDES.length })}
                 aria-hidden={i !== index}
               >
                 <img
                   src={slide.image}
-                  alt={`Flag of ${slide.caption}`}
+                  alt={fill(t('pictures.flagOf'), { name: slide.caption })}
                   className={styles.image}
                   // The first slide is what the visitor sees; the rest are
                   // off to the side until the track moves, and a phone on a
@@ -84,7 +87,7 @@ export default function Slideshow() {
           type="button"
           className={`${styles.arrow} ${styles.prev}`}
           onClick={() => move(-1)}
-          aria-label="Previous flag"
+          aria-label={t('pictures.previous')}
         >
           &#8249;
         </button>
@@ -92,7 +95,7 @@ export default function Slideshow() {
           type="button"
           className={`${styles.arrow} ${styles.next}`}
           onClick={() => move(1)}
-          aria-label="Next flag"
+          aria-label={t('pictures.next')}
         >
           &#8250;
         </button>

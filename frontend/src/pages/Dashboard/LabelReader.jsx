@@ -197,9 +197,9 @@ export default function LabelReader({
    * A label has been read: keep it as read, show it as chips, and fill in
    * what has a printed caption. Returns the assignments made by themselves.
    */
-  function show(read, source) {
+  function show(read, source, fields) {
     const original = read.map((line) => String(line));
-    if (original.length) onScanned?.({ lines: original, source });
+    if (original.length) onScanned?.({ lines: original, source, ...(fields && { fields }) });
     const chips = splitChips(original);
     setLines(chips.length ? chips : null);
     setSelected([]);
@@ -215,7 +215,13 @@ export default function LabelReader({
     try {
       const result = await readLabelWithAi(image);
       const filled = onAiFill(result);
-      const auto = show(result.lines ?? [], 'ai');
+      // What the AI made of the four details, so a correction can be seen.
+      const auto = show(result.lines ?? [], 'ai', {
+        courier: result.courier ?? '',
+        tracking_number: result.tracking_number ?? '',
+        recipient: result.fields?.recipient ?? '',
+        reference: result.booking_reference ?? '',
+      });
       setMatch(result.match ?? null);
       setCameraOpen(false);
       const names = [

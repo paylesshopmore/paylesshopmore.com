@@ -201,6 +201,13 @@ const FAILURE_KEYS = {
   [API_ERRORS.UNAVAILABLE]: 'booking.errors.offline',
 };
 
+// Checks only the server can make, and our words for them.
+const SERVER_FIELD_KEYS = {
+  sender_phone: 'booking.errors.phone',
+  recipient_phone: 'booking.errors.phone',
+  recipient_city: 'booking.errors.recipientAddress',
+};
+
 /** A labelled text input, since the form has thirty of them. */
 function TextField({
   name,
@@ -597,6 +604,15 @@ export default function Booking() {
         setOrderServerError(t('booking.orders.refused'));
         // In the guided form the stores are on their own step: go there.
         if (guided) showStep(3);
+      }
+      // A refused phone number or address: say so next to that box.
+      const refused = Object.fromEntries(
+        Object.entries(SERVER_FIELD_KEYS).filter(([field]) => error.fields?.[field]),
+      );
+      if (Object.keys(refused).length > 0) {
+        setErrors(refused);
+        const first = STEPS.findIndex((_, index) => Object.keys(errorsForStep(index, refused)).length > 0);
+        if (guided && first !== -1) showStep(first);
       }
       setFailureKey(FAILURE_KEYS[error.code] ?? 'booking.errors.offline');
     } finally {

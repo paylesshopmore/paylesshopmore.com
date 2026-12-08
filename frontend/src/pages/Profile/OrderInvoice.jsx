@@ -33,6 +33,7 @@ import { ArrowLeftIcon, DownloadIcon, RestartIcon } from '../../components/Icons
 import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Profile.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 // The server's status codes, each with the colour it gets in the CSS
 // (.receiptStatus[data-status=...] in Profile.module.css).
@@ -79,7 +80,7 @@ export default function OrderInvoice({ shipment, onBack }) {
   }
 
   const money = new Intl.NumberFormat(language, { style: 'currency', currency: 'EUR' });
-  const day = new Intl.DateTimeFormat(language, { year: 'numeric', month: 'long', day: 'numeric' });
+  const day = new Intl.DateTimeFormat(intlLanguage(language), { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
     <div className={styles.shipmentDetails}>

@@ -13,6 +13,7 @@ import { BellIcon } from '../Icons/icons';
 import { useNotifications } from './context';
 import { describeNotification } from './notificationText';
 import styles from './Notifications.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 const SHOWN = 8;
 
@@ -43,7 +44,7 @@ export default function NotificationBell({ className, onNavigate }) {
 
   if (!enabled) return null;
 
-  const when = new Intl.DateTimeFormat(language, {
+  const when = new Intl.DateTimeFormat(intlLanguage(language), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

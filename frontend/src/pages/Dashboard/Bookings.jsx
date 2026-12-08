@@ -41,6 +41,7 @@ import {
   StatusSelect,
   Toolbar,
 } from './ui';
+import { weightWarning } from '../../utils/weightCheck';
 import styles from './Dashboard.module.css';
 import { labelFor, translatedOptions, usePageText } from './usePageText';
 
@@ -62,10 +63,30 @@ const PACKING_QUALITY = [
  * "3 Dozen", or the unit alone when the sender left the count open - somebody
  * who ordered online cannot know how many parcels the shop will send.
  */
-function describeQuantity(booking, d) {
-  return booking.quantity == null
-    ? d('countNotGiven', { unit: booking.unit_display })
-    : `${booking.quantity} ${booking.unit_display}`;
+/** "Declared value, Quantity": what still has to be filled in (the server says). */
+function missingList(booking, d) {
+  const labels = { value_eur: 'declaredValue', quantity: 'quantity' };
+  return (booking.missing_details ?? []).map((field) => d(labels[field])).join(', ');
+}
+
+/** Everything the booking says is in it, for the weight check. */
+function bookingContents(booking) {
+  const products = (booking.orders ?? []).flatMap((order) => order.products ?? []);
+  return [booking.contents, ...products.map((product) => product.description)].filter(Boolean).join(', ');
+}
+
+/** The draft as the server wants it: an empty box is "not filled in", not 0. */
+function officeChanges(draft) {
+  const changes = { ...draft };
+  for (const field of ['value_eur', 'quantity', 'volume_m3', 'weight_kg']) {
+    if (changes[field] === '') changes[field] = null;
+  }
+  return changes;
+}
+
+function describeQuantity(booking, d, c) {
+  const unit = labelFor(c, 'bookingUnit', booking.unit, booking.unit_display);
+  return booking.quantity == null ? d('countNotGiven', { unit }) : `${booking.quantity} ${unit}`;
 }
 
 /**
@@ -80,6 +101,7 @@ function OfficeFields({ booking, onSave, onSend, busy }) {
   const [draft, setDraft] = useState({
     shipping_number: booking.shipping_number ?? '',
     value_eur: booking.value_eur ?? '',
+    quantity: booking.quantity ?? '',
     volume_m3: booking.volume_m3 ?? '',
     weight_kg: booking.weight_kg ?? '',
     packing_quality: booking.packing_quality ?? '',
@@ -93,6 +115,8 @@ function OfficeFields({ booking, onSave, onSend, busy }) {
   function set(field, value) {
     setDraft((current) => ({ ...current, [field]: value }));
   }
+
+  const heavy = weightWarning(bookingContents(booking), draft.weight_kg);
 
   return (
     <div className={styles.officeBox}>
@@ -126,6 +150,18 @@ function OfficeFields({ booking, onSave, onSend, busy }) {
         </label>
 
         <label className={styles.officeField}>
+          <span className={styles.officeLabel}>{d('quantity')}</span>
+          <input
+            className={styles.officeInput}
+            type="number"
+            step="1"
+            min="1"
+            value={draft.quantity}
+            onChange={(event) => set('quantity', event.target.value)}
+          />
+        </label>
+
+        <label className={styles.officeField}>
           <span className={styles.officeLabel}>{d('volumeM3')}</span>
           <input
             className={styles.officeInput}
@@ -147,6 +183,11 @@ function OfficeFields({ booking, onSave, onSend, busy }) {
             value={draft.weight_kg}
             onChange={(event) => set('weight_kg', event.target.value)}
           />
+          {heavy && (
+            <span className={styles.mutedCell} role="status">
+              {d('weightUnusual', { item: heavy.item, low: heavy.low, high: heavy.high })}
+            </span>
+          )}
         </label>
 
         <label className={styles.officeField}>
@@ -184,15 +225,7 @@ function OfficeFields({ booking, onSave, onSend, busy }) {
         type="button"
         className={styles.rowButton}
         disabled={!dirty || busy}
-        onClick={() =>
-          onSave({
-            ...draft,
-            // Empty means "not measured yet", which is null rather than 0.
-            value_eur: draft.value_eur === '' ? null : draft.value_eur,
-            volume_m3: draft.volume_m3 === '' ? null : draft.volume_m3,
-            weight_kg: draft.weight_kg === '' ? null : draft.weight_kg,
-          })
-        }
+        onClick={() => onSave(officeChanges(draft))}
       >
         {busy ? c('saving') : d('save')}
       </button>
@@ -207,18 +240,7 @@ function OfficeFields({ booking, onSave, onSend, busy }) {
             type="button"
             className={styles.intakeRelease}
             disabled={busy}
-            onClick={() =>
-              onSend(
-                dirty
-                  ? {
-                      ...draft,
-                      value_eur: draft.value_eur === '' ? null : draft.value_eur,
-                      volume_m3: draft.volume_m3 === '' ? null : draft.volume_m3,
-                      weight_kg: draft.weight_kg === '' ? null : draft.weight_kg,
-                    }
-                  : null,
-              )
-            }
+            onClick={() => onSend(dirty ? officeChanges(draft) : null)}
           >
             {busy ? c('saving') : d('sendToWarehouse')}
           </button>
@@ -298,7 +320,7 @@ function WarehouseState({ shipment }) {
  * warehouse has measured it - the button that makes it, in the invoice
  * editor with the shipment and the warehouse's measurements filled in.
  */
-function InvoiceState({ shipment }) {
+function InvoiceState({ shipment, missing }) {
   const d = usePageText('bookings');
   const c = usePageText('common');
   if (!shipment) return <Chip tone="off">{d('invoiceNoShipment')}</Chip>;
@@ -328,6 +350,7 @@ function InvoiceState({ shipment }) {
       </Link>
     );
   }
+  if (missing) return <Chip tone="bad">{d('fillInFirst', { fields: missing })}</Chip>;
   return <Chip tone="off">{d('invoiceAfterMeasuring')}</Chip>;
 }
 
@@ -373,7 +396,7 @@ function BookingSheet({ booking, busy, onSave, onSend, onBookingChanged }) {
           <ShipmentLink booking={booking} />
         </Field>
         <Field label={d('invoice')} wide>
-          <InvoiceState shipment={booking.shipment} />
+          <InvoiceState shipment={booking.shipment} missing={missingList(booking, d)} />
         </Field>
         <Field label={c('progress')} wide>
           <Progress
@@ -450,7 +473,7 @@ function BookingSheet({ booking, busy, onSave, onSend, onBookingChanged }) {
       </Group>
 
       <Group title={d('consignment')}>
-        <Field label={d('quantity')}>{describeQuantity(booking, d)}</Field>
+        <Field label={d('quantity')}>{describeQuantity(booking, d, c)}</Field>
         <Field label={d('declaredValue')}>
           {booking.value_eur == null ? (
             <Chip tone="bad">{d('notFilledIn')}</Chip>
@@ -499,7 +522,7 @@ function BookingSheet({ booking, busy, onSave, onSend, onBookingChanged }) {
             <Chip tone="off">{d('no')}</Chip>
           )}
         </Field>
-        <Field label={d('packingBy')}>{booking.packing_display}</Field>
+        <Field label={d('packingBy')}>{labelFor(c, 'bookingPacking', booking.packing, booking.packing_display)}</Field>
         <Field label={d('packingCheck')}>
           {packingCheck ? (
             <Chip tone={packingCheck.tone}>{d(packingCheck.key)}</Chip>
@@ -507,8 +530,8 @@ function BookingSheet({ booking, busy, onSave, onSend, onBookingChanged }) {
             <Chip tone="off">{d('notChecked')}</Chip>
           )}
         </Field>
-        <Field label={d('payment')}>{booking.payment_display}</Field>
-        <Field label={d('vehicle')}>{booking.vehicle_display}</Field>
+        <Field label={d('payment')}>{labelFor(c, 'bookingPayment', booking.payment, booking.payment_display)}</Field>
+        <Field label={d('vehicle')}>{labelFor(c, 'bookingVehicle', booking.vehicle, booking.vehicle_display)}</Field>
         <Field label={d('emigration')}>
           {booking.emigration ? (
             <span className={styles.bkChips}>
@@ -698,6 +721,20 @@ export default function Bookings() {
     }
   }
 
+  // Shipped and Cancelled move the shipment and cannot be taken back, so a
+  // slip of the dropdown must not do it. Saying no leaves the old status.
+  function changeStatus(booking, status) {
+    // Customs needs the value and the count first (the server checks too).
+    if (['booked_in', 'shipped'].includes(status) && booking.missing_details?.length) {
+      setError(d('fillInFirst', { fields: missingList(booking, d) }));
+      return;
+    }
+    const question = { shipped: 'confirmShipped', cancelled: 'confirmCancelled' }[status];
+    const number = booking.shipping_number || booking.sender_name;
+    if (question && !window.confirm(d(question, { number }))) return;
+    save(booking, { status });
+  }
+
   async function save(booking, changes) {
     setSavingId(booking.id);
     setError('');
@@ -713,8 +750,8 @@ export default function Bookings() {
         setError(d('cannotSendNoAccount'));
       }
     } catch (failure) {
-      // A refused shipping number comes with the server's reason: show that.
-      const reason = failure?.fields?.shipping_number;
+      // A refused number or status comes with the server's reason: show that.
+      const reason = failure?.fields?.shipping_number ?? failure?.fields?.status;
       setError(reason ? [reason].flat()[0] : c('changeFailed'));
     } finally {
       setSavingId(null);
@@ -827,10 +864,13 @@ export default function Bookings() {
                         {booking.recipient_address}, {booking.recipient_city}
                       </div>
                       <div className={styles.mutedCell}>{booking.recipient_phone}</div>
+                      {booking.address_warning && (
+                        <StatusBadge tone="attention">{d(`address_${booking.address_warning}`)}</StatusBadge>
+                      )}
                     </td>
 
                     <td className={styles.numberCell}>
-                      <div>{describeQuantity(booking, d)}</div>
+                      <div>{describeQuantity(booking, d, c)}</div>
                       <div className={styles.mutedCell}>
                         {booking.value_eur == null
                           ? d('valueNotFilledIn')
@@ -851,7 +891,7 @@ export default function Bookings() {
                         value={booking.status}
                         options={statuses}
                         busy={savingId === booking.id}
-                        onChange={(status) => save(booking, { status })}
+                        onChange={(status) => changeStatus(booking, status)}
                       />
                       <div style={{ marginTop: '0.35rem' }}>
                         <StatusBadge tone={TONES[booking.status]}>
@@ -873,6 +913,11 @@ export default function Bookings() {
                       )}
                       {/* The office's cue: measured by the warehouse, no
                           invoice yet. */}
+                      {booking.status !== 'cancelled' && booking.missing_details?.length > 0 && (
+                        <div className={styles.mutedCell} style={{ marginTop: '0.35rem' }}>
+                          {d('fillInFirst', { fields: missingList(booking, d) })}
+                        </div>
+                      )}
                       {booking.shipment?.ready_to_invoice && (
                         <div style={{ marginTop: '0.35rem' }}>
                           <StatusBadge tone="attention">{d('readyToInvoice')}</StatusBadge>

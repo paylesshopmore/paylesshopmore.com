@@ -18,6 +18,10 @@ export const MANAGER_PAGES = [
   '/dashboard/courier-tracking',
   // Read the pre-alerts: which parcels are expected.
   '/dashboard/prealerts',
+  // The AI's knowledge base and the opening hours (not tickets or chats).
+  '/dashboard/helpdesk',
+  // The daily report: the server gives them its warehouse sections only.
+  '/dashboard/daily-report',
 ];
 
 /** Where a warehouse manager lands when they open the dashboard. */

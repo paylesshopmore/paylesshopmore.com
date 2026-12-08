@@ -428,6 +428,16 @@ class InvoiceEditorSerializer(serializers.Serializer):
             raise serializers.ValidationError("That invoice number is already used by another invoice.")
         return value
 
+    def validate_package(self, package):
+        """A new invoice waits until the booking has what customs needs."""
+        if self.check_duplicates and self.context.get("invoice") is None:
+            booking = getattr(package, "booking", None)
+            if booking is not None and booking.missing_details:
+                raise serializers.ValidationError(
+                    "Fill in the declared value and the number of packages on the booking first."
+                )
+        return package
+
     def validate_invoice_date(self, value):
         return InvoiceCreateSerializer().validate_invoice_date(value)
 

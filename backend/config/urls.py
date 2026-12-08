@@ -56,6 +56,9 @@ urlpatterns = [
     # The chat assistant on the website (assistant/views.py).
     path('api/', include('assistant.urls')),
     path('api/', include('feedback.urls')),
+    # The AI helpdesk: contact details, opening hours, FAQ and support tickets.
+    path('api/', include('helpdesk.urls')),
+    path('api/staff/helpdesk/', include('helpdesk.staff_urls')),
     # Online invoice payment: the checkout and Stripe's webhook (payments/).
     path('api/payments/', include('payments.urls')),
     # The office's login activity map (loginactivity/). Staff only.

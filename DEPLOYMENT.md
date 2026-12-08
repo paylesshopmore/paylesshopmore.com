@@ -1,4 +1,4 @@
-# Deploying PayLesShopMore
+# Deploying PayLessShopMore
 
 Two things are deployed, and they are independent of each other:
 
@@ -226,7 +226,11 @@ as a CSRF failure days later.
 
 ## What runs on a schedule
 
-`.github/workflows/smoke.yml` asks the deployed site the questions a browser
+On the host, once the job is added: the daily report, every 15 minutes
+(`python manage.py generate_daily_report --if-due`, see
+[docs/DAILY-REPORT.md](docs/DAILY-REPORT.md)).
+
+On GitHub: `.github/workflows/smoke.yml` asks the deployed site the questions a browser
 would: the API answered through the site's own origin rather than the API
 host's, a prerendered page with real metadata in it, a deep link opened cold, the
 security headers Django sends on `/api`, and a `robots.txt` that does not

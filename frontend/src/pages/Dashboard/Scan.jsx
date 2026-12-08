@@ -37,6 +37,7 @@ import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import { Banner, StatusBadge } from './ui';
 import styles from './Dashboard.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /**
  * A touch device - a tablet or phone, where the camera is the scanner. On a
@@ -149,7 +150,7 @@ function CourierParcel({ code, courier, onOpenShipment }) {
 
   const when = (value) =>
     value
-      ? new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+      ? new Intl.DateTimeFormat(intlLanguage(language), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
       : '';
 
   async function confirm() {

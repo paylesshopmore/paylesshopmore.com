@@ -22,6 +22,7 @@ import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import { prealertStatus } from './prealertStatus';
 import styles from './Profile.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 export default function PreAlerts() {
   const { t, language } = useLanguage();
@@ -41,7 +42,7 @@ export default function PreAlerts() {
   }, []);
   useEffect(load, [load]);
 
-  const day = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric' });
+  const day = new Intl.DateTimeFormat(intlLanguage(language), { day: 'numeric', month: 'short', year: 'numeric' });
   const selected = prealerts?.find((row) => row.id === openId);
 
   return (

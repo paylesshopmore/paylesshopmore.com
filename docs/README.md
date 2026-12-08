@@ -1,7 +1,7 @@
-# PayLesShopMore — Developer Documentation
+# PayLessShopMore — Developer Documentation
 
 This folder is the starting point for any developer who takes over the
-PayLesShopMore web application. It explains what the system does, how to run
+PayLessShopMore web application. It explains what the system does, how to run
 it, how it is built, and how to change it safely — without needing the
 original author.
 
@@ -76,12 +76,12 @@ Secrets are **never** reproduced. Where a file holds one (`backend/.env`,
 
 ### Project name
 
-**PayLesShopMore** (also written *Pay Less Shop More*, short code **PLSM**).
+**PayLessShopMore** (also written *Pay Less Shop More*, short code **PLSM**).
 GitHub repository: `paylesshopmore/paylesshopmore.com` (from `.do/app.yaml`).
 
 ### Purpose of the website
 
-PayLesShopMore is a **shop-and-ship logistics company** between the
+PayLessShopMore is a **shop-and-ship logistics company** between the
 Netherlands and the Dutch Caribbean. Customers on **Aruba, Bonaire and
 Curaçao** buy from Dutch and European webshops (Bol.com, Coolblue, IKEA, …),
 the parcels are delivered to the company's warehouse in the Netherlands, and

@@ -3,12 +3,12 @@
 // CONNECTED PAGES  (the whole map: docs/WEBSITE-MAP.md)
 //   Address:      /dashboard/messages
 //   Who can open: office staff
-//   Links to:     nothing
+//   Links to:     /dashboard/helpdesk (for a message that is a support ticket)
 //   Linked from:  the dashboard sidebar, Overview
 //   Backend:      api/staff.js
 
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Loading from '../../components/Loading/Loading';
 import ConnectionError from '../../components/ConnectionError/ConnectionError';
 import HelpDialog from '../../components/HelpDialog/HelpDialog';
@@ -261,6 +261,17 @@ export default function Messages() {
 
                       <td>
                         {message.subject}
+                        {/* A support ticket: handled further on the AI Helpdesk page. */}
+                        {message.ticket && (
+                          <div className={styles.mutedCell}>
+                            <Link
+                              className={styles.link}
+                              to={`/dashboard/helpdesk?search=${message.ticket.number}`}
+                            >
+                              {d('ticket', { number: message.ticket.number })}
+                            </Link>
+                          </div>
+                        )}
                         {/* The AI's sorting: urgency and topic. Spam and
                             "can wait" are muted rather than hidden - every
                             message stays in the list. */}
@@ -398,7 +409,9 @@ export default function Messages() {
                     <li key={reply.id} className={styles.replyItem}>
                       <p className={styles.replyMeta}>
                         {reply.author_name || d('someone')} · {formatDateTime(reply.created_at)}{' '}
-                        {reply.sent ? (
+                        {reply.from_customer ? (
+                          <Chip tone="off">{d('fromCustomer')}</Chip>
+                        ) : reply.sent ? (
                           <Chip tone="good">{d('replySent')}</Chip>
                         ) : (
                           <Chip tone="bad">{d('replyNotSent')}</Chip>

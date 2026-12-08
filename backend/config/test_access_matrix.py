@@ -31,6 +31,7 @@ from django.urls.resolvers import URLResolver
 from accounts.models import Address, Package
 from bookings.models import Booking
 from config.testing import FloorAPIClient, ThrottleFreeAPITestCase
+from helpdesk.services import create_ticket
 from invoicing.services import ensure_invoice_for_package
 from notifications.models import Notification
 
@@ -49,7 +50,9 @@ PUBLIC = re.compile(
     r"feedback/$|"
     # The handling-cost rules for the shipping calculator: prices the site
     # shows anyway, read-only (invoicing/pricing_views.py).
-    r"pricing/handling/$)"
+    r"pricing/handling/$|"
+    # How to reach customer service, and the managed FAQ questions.
+    r"support/(info|faq)/$)"
 )
 
 # What a signed-in customer may call at all. Their own records only; the
@@ -57,7 +60,7 @@ PUBLIC = re.compile(
 CUSTOMER_ROUTES = re.compile(
     r"^api/(auth/|profile|addresses|documents|invoices|offers|my-requests|notifications|packages|prealerts|"
     r"bookings|track|stats|blog|shops|contact|quote|health|ready|client-errors|assistant|site/$|about/$|feedback/|"
-    r"package-photos|pricing/handling/$)|^api/staff/warehouse/access/$"
+    r"package-photos|pricing/handling/$|support/)|^api/staff/warehouse/access/$"
 )
 
 # Routes a customer may call with somebody else's id in them without that
@@ -144,6 +147,10 @@ class AccessMatrixTests(ThrottleFreeAPITestCase):
             contents="Victim's goods",
         )
 
+        self.ticket = create_ticket(
+            user=self.victim, subject="Victim ticket", description="Please help with my parcel."
+        )
+
         self.secrets = [
             self.victim.email,
             self.victim.phone_number,
@@ -163,6 +170,8 @@ class AccessMatrixTests(ThrottleFreeAPITestCase):
         """The victim's record that a route's <pk> points at."""
         table = [
             ("api/addresses", self.address.pk),
+            ("api/support/tickets", self.ticket.pk),
+            ("api/staff/helpdesk/tickets", self.ticket.pk),
             ("api/invoices", self.invoice.pk),
             ("api/staff/invoices", self.invoice.pk),
             ("api/notifications", self.notification.pk),

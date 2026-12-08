@@ -31,6 +31,18 @@ export function describeNotification(notification, t) {
     };
   }
 
+  // Customer service answered a support ticket (backend helpdesk).
+  if (notification.kind === 'support_reply') {
+    return {
+      title: t('support.notification.title'),
+      text: fill(t('support.notification.text'), {
+        ticket: context.ticket_number ?? '',
+        subject: context.subject ?? '',
+      }),
+      link: '/profile#support',
+    };
+  }
+
   // News about one store order on a booking (backend notifications/services.py):
   //   item_received / order_received  an admin confirmed it arrived at the warehouse
   //   invoice_requested               the office is missing its invoice

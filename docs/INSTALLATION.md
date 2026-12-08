@@ -1,6 +1,6 @@
 # Installation Guide
 
-How to get PayLesShopMore running on your own computer, from an empty machine
+How to get PayLessShopMore running on your own computer, from an empty machine
 to a signed-in dashboard. Production deployment is in
 [DEPLOYMENT.md](DEPLOYMENT.md).
 

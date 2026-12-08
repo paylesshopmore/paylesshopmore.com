@@ -30,7 +30,7 @@ describe('prerendering a route', () => {
     expect(html).toContain(`<title>${fullTitle(curacao)}</title>`);
     // Exactly one, and not the site-wide one it replaced.
     expect(html.match(/<title>/g)).toHaveLength(1);
-    expect(html).not.toContain('<title>PayLesShopMore — Shop and ship');
+    expect(html).not.toContain('<title>PayLessShopMore — Shop and ship');
   });
 
   it('gives the link preview the page it points at', () => {

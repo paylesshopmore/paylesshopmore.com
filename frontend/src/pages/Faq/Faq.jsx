@@ -16,9 +16,11 @@
 //   Who can open: everybody
 //   Links to:     / (Home), /contact
 //   Linked from:  the Footer
-//   Backend:      -
+//   Backend:      api/support.js (extra questions added on the dashboard)
 
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { getManagedFaq } from '../../api/support';
 import { WAREHOUSE_ADDRESS } from '../../data/company';
 import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
@@ -69,6 +71,49 @@ function Category({ category, open }) {
   );
 }
 
+/**
+ * The questions an admin or manager added on the dashboard's AI Helpdesk page.
+ * Nothing is shown when there are none, or when they cannot be loaded.
+ */
+function ManagedQuestions() {
+  const { t, language } = useLanguage();
+  const [entries, setEntries] = useState([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getManagedFaq().then(
+      (rows) => !cancelled && Array.isArray(rows) && setEntries(rows),
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (entries.length === 0) return null;
+
+  // The visitor's language, else whichever one was filled in.
+  const text = (entry, kind) =>
+    [language, 'en', 'nl', 'pap'].map((code) => entry[`${kind}_${code}`]).find(Boolean);
+
+  return (
+    <details className={styles.category}>
+      <summary className={styles.summary}>
+        <span>{t('support.faqTitle')}</span>
+        <span className={styles.marker} aria-hidden="true" />
+      </summary>
+      <dl className={styles.questions}>
+        {entries.map((entry) => (
+          <div key={entry.id} className={styles.question}>
+            <dt className={styles.q}>{text(entry, 'question')}</dt>
+            <dd className={styles.a}>{text(entry, 'answer')}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 export default function Faq() {
   const { t } = useLanguage();
 
@@ -98,6 +143,7 @@ export default function Faq() {
           {FAQ_CATEGORIES.map((category, index) => (
             <Category key={category.id} category={category} open={index === 0} />
           ))}
+          <ManagedQuestions />
         </div>
 
         {/* The documents customs asks for: important enough to show to

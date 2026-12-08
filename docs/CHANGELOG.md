@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to PayLesShopMore, newest first. Format based on
+All notable changes to PayLessShopMore, newest first. Format based on
 [Keep a Changelog](https://keepachangelog.com/): sections **Added**,
 **Changed**, **Fixed**, **Removed**, **Security**, plus **Incidents**.
 

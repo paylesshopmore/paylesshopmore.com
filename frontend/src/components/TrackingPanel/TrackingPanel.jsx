@@ -6,6 +6,7 @@ import CourierTracking from '../CourierTracking/CourierTracking';
 import ShipmentTimeline from '../ShipmentTimeline/ShipmentTimeline';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './TrackingPanel.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /**
  * Which sentence a locked shipment gets.
@@ -84,7 +85,7 @@ export default function TrackingPanel({ variant = 'page', autoFocus = false, ren
 
   const formatDate = (value) =>
     value
-      ? new Intl.DateTimeFormat(language, {
+      ? new Intl.DateTimeFormat(intlLanguage(language), {
           day: 'numeric',
           month: 'long',
           year: 'numeric',

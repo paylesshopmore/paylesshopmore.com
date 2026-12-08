@@ -130,14 +130,14 @@ from the others through those menus.
 | `/booking` | `pages/Booking/Booking.jsx` | The booking form: tell us a parcel is coming | `booking.js`, `shops.js` |
 | `/calculator` | `pages/Calculator/Calculator.jsx` | Shipping cost calculator (prices in `calculator/rates.js`) | `quote.js` (the quote form under it) |
 | `/contact` | `components/Contact/Contact.jsx` | Contact details and form | `contact.js` |
-| `/faq` | `pages/Faq/Faq.jsx` | Questions and answers | - |
+| `/faq` | `pages/Faq/Faq.jsx` | Questions and answers, plus the ones added on the AI Helpdesk page | `support.js` |
 | `/blog`, `/blog/:slug` | `pages/Blog/Blog.jsx`, `BlogPost.jsx` | The blog and one post | `blog.js` |
 | `/privacy`, `/terms` | `pages/Privacy/Privacy.jsx`, `pages/Terms/Terms.jsx` | Legal pages | - |
 | `/login`, `/signup` | `pages/Login/Login.jsx`, `pages/Signup/Signup.jsx` | Sign in / create an account | `auth.js` |
 | `/forgot-password`, `/reset-password/:uid/:token` | `pages/PasswordReset/` | Password reset by e-mail | `auth.js` |
 | `/two-factor` | `pages/TwoFactor/TwoFactorPage.jsx` | The authenticator-app code after the password, and its one-time setup, when the admin's policy asks for it ([TWO-FACTOR.md](TWO-FACTOR.md)) | `twoFactor.js` |
 | `/tracking` | (redirect) | Goes to `/profile#tracking` | - |
-| `/profile` | `pages/Profile/Profile.jsx` | The customer's account: details, shipments, bookings, invoices | `profile.js`, `booking.js`, `invoices.js`, `auth.js` |
+| `/profile` | `pages/Profile/Profile.jsx` | The customer's account: details, shipments, bookings, invoices, support tickets | `support.js`, `profile.js`, `booking.js`, `invoices.js`, `auth.js` |
 | `/prealert` | `pages/PreAlert/PreAlertForm.jsx` | Pre-alert a package on its way to our warehouse ([PREALERTS.md](PREALERTS.md)) | `prealerts.js`, `tracking.js`, `shops.js`, `profile.js` |
 | anything else | `pages/NotFound/NotFound.jsx` | "Page not found" | - |
 
@@ -150,8 +150,10 @@ All pages use `api/staff.js` unless noted.
 | Address | File | What it is |
 |---|---|---|
 | `/dashboard` | `Overview.jsx` | The numbers, with links into the other pages and the warehouse |
+| `/dashboard/daily-report` | `Dashboard/DailyReport.jsx` | The saved morning report, also at the top of the Overview. Warehouse managers get its warehouse sections here. See [DAILY-REPORT.md](DAILY-REPORT.md) | `dailyReport.js` |
 | `/dashboard/quotes` | `Quotes.jsx` | Quote requests from the website |
 | `/dashboard/messages` | `Messages.jsx` | Contact form messages; answer them from here (e-mailed to the sender, `enquiries/replies.py`) |
+| `/dashboard/helpdesk` | `Helpdesk.jsx` + `Helpdesk*.jsx` | AI Helpdesk: support tickets and AI conversations (office), knowledge base / FAQ and contact details / opening hours (admins and warehouse managers change). `api/helpdesk.js`, backend `helpdesk/`. See [HELPDESK.md](HELPDESK.md) |
 | `/dashboard/document-review` | `DocumentReview.jsx`, `DocumentJobPanel.jsx` | Documents read by AI and matched to records; the review queue for uncertain ones. See [DOCUMENT_REVIEW.md](DOCUMENT_REVIEW.md) |
 | `/dashboard/photo-review` | `PhotoReview.jsx` | Package Photo Review: assign, approve, reject and send the warehouse's package photos. Admins and warehouse managers |
 | `/dashboard/reports` | `Reports.jsx` | Monthly report: one month vs. the month before, 12-month chart, print / CSV (`staff/reports.py`) |
@@ -181,15 +183,16 @@ sheets, Profile) and the "Guide" button for the warehouse tour.
 | Address | File | What it is | Backend |
 |---|---|---|---|
 | `/warehouse/login` | `Warehouse/WarehouseLogin.jsx` | The warehouse's own sign-in: e-mail + PIN, or "tap your name" on a registered device. Office staff are linked on to `/login` | `auth.js` |
-| `/warehouse` | `Warehouse/WarehouseHome.jsx` | Scan button, New intake sheet, the packages in the warehouse | `staff.js` |
+| `/warehouse` | `Warehouse/WarehouseHome.jsx` | Scan button, New intake sheet, the four "Needs checking" counts, the packages in the warehouse | `staff.js`, `warehouseChecks.js` |
 | `/warehouse/scan` | `Dashboard/Scan.jsx` | Camera scanner; opens the package or its intake sheet | `staff.js`, `warehouse.js` |
 | `/warehouse/packages/:id` | `Warehouse/PackagePage.jsx` | One package: verify, measure, pack, damage, photos, history | `staff.js`, `warehouse.js` |
 | `/warehouse/shipments/:id/label` | `Warehouse/ShipmentLabel.jsx` | The printable sticker (barcode + QR) | `staff.js` |
 | `/warehouse/intake` | `Dashboard/Intake.jsx` | Intake sheets: the form, label scanner, damage photos | `staff.js`, `profile.js` |
 | `/warehouse/profile` | `Warehouse/WarehouseProfile.jsx` | The worker's own page | `staff.js`, `profile.js` |
 | `/warehouse/pin` | `Warehouse/SetPinPage.jsx` | Choose a six-digit PIN after an e-mailed code, or (required) after signing in with a PIN a manager generated. A signed-in worker can also change it on `/profile`, and walks into `/warehouse` without a second login | `profile.js` |
+| `/warehouse/checks?list=` | `Warehouse/WarehouseChecks.jsx` | The warehouse assistant's lists: possible duplicates, unassigned, missing measurements, needs invoice. See [WAREHOUSE-ASSISTANT.md](WAREHOUSE-ASSISTANT.md) | `warehouseChecks.js` |
 | `/warehouse/unassigned` | `Warehouse/UnassignedQueue.jsx` | "Without a customer": intake sheets nobody has tied to a customer, shipment or booking yet, oldest first | `staff.js` (`listIntakeSheets({ unassigned })`) |
-| `/warehouse/assign/:sheetId` | `Warehouse/AssignCustomer.jsx` | Find the customer (number, e-mail, tracking/booking/consignment number, name), check, confirm. Existing customers only; changing one that is set: managers, with a reason | `staff.js` (`lookupCustomers`, `assignIntakeCustomer`) |
+| `/warehouse/assign/:sheetId` | `Warehouse/AssignCustomer.jsx` | Find the customer (number, e-mail, tracking/booking/consignment number, name), check, confirm. Suggests customers from pre-alerts and bookings, saying why. Existing customers only; changing one that is set: managers, with a reason | `staff.js` (`lookupCustomers`, `assignIntakeCustomer`), `warehouseChecks.js` (`suggestCustomers`) |
 | `/warehouse/manager` | `Warehouse/ManagerOverview.jsx` (in `ManagerLayout.jsx`) | Warehouse management, admins and warehouse managers only: live numbers, who is signed in, today per worker, packages that need attention | `warehouse.js` (`getManagerStats`) |
 | `/warehouse/manager/packages` | `Warehouse/ManagerReview.jsx` | Package review: every released intake sheet with its quality checks; approve, or send back to the floor with a note (reopens the sheet) | `warehouse.js` (`getReviewQueue`), `staff.js` (`reviewIntakeSheet`) |
 | `/warehouse/manager/intakes` | `Warehouse/ManagerIntakes.jsx` | Every intake with its intake number (001, 002 ...): filter by state, worker, customer, number, date; delete EMPTY intakes (the number is then reused), archive the rest. Backend `warehouse/intake_numbers.py` | `staff.js` (`listIntakeSheets`, `deleteIntakeSheet`, `archiveIntakeSheet`) |

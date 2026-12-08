@@ -523,7 +523,15 @@ class IntakeSheetSerializer(serializers.ModelSerializer):
             read_at = scan.get("read_at", "")
             if not isinstance(read_at, str) or len(read_at) > 40:
                 raise serializers.ValidationError("read_at must be a date and time.")
-            cleaned.append({"lines": lines, "source": source, "read_at": read_at})
+            entry = {"lines": lines, "source": source, "read_at": read_at}
+            # What the reader made of it, so a later correction shows (checks.py).
+            fields = scan.get("fields")
+            if isinstance(fields, dict):
+                entry["fields"] = {
+                    name: str(fields.get(name) or "")[:MAX_LINE_LENGTH]
+                    for name in ("courier", "tracking_number", "recipient", "reference")
+                }
+            cleaned.append(entry)
         return cleaned
 
     def validate(self, attrs):

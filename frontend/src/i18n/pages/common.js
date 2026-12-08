@@ -55,6 +55,10 @@ export const common = {
     },
     documentKind: { receipt: 'Till receipt', invoice: 'Shop invoice', customs: 'Customs form', other: 'Other' },
     freight: { sea: 'Sea freight', air: 'Air freight' },
+    bookingUnit: { boxes: 'Boxes', pallets: 'Pallets', colli: 'Colli' },
+    bookingPacking: { sender: 'By the sender', company: 'By Pay Less Shop More' },
+    bookingPayment: { cash: 'Cash', bank: 'Bank' },
+    bookingVehicle: { na: 'Not applicable', combustion: 'Petrol/Diesel', electric: 'Electric/Hybrid' },
     handover: { delivery: 'Delivered to customer', pickup: 'Customer picks it up' },
     warehouseStage: {
       awaiting_pickup: 'Package expected',
@@ -130,6 +134,10 @@ export const common = {
     },
     documentKind: { receipt: 'Kassabon', invoice: 'Factuur winkel', customs: 'Douaneformulier', other: 'Overig' },
     freight: { sea: 'Zeevracht', air: 'Luchtvracht' },
+    bookingUnit: { boxes: 'Dozen', pallets: 'Pallets', colli: 'Colli' },
+    bookingPacking: { sender: 'Door de afzender', company: 'Door Pay Less Shop More' },
+    bookingPayment: { cash: 'Contant', bank: 'Bank' },
+    bookingVehicle: { na: 'N.v.t.', combustion: 'Benzine/Diesel', electric: 'Elektrisch/Hybride' },
     handover: { delivery: 'Bezorgd bij klant', pickup: 'Klant haalt het op' },
     warehouseStage: {
       awaiting_pickup: 'Pakket verwacht',
@@ -205,6 +213,10 @@ export const common = {
     },
     documentKind: { receipt: 'Resibu di kaha', invoice: 'Faktura di tienda', customs: 'Formulario di aduana', other: 'Otro' },
     freight: { sea: 'Karga pa laman', air: 'Karga pa aire' },
+    bookingUnit: { boxes: 'Kaha', pallets: 'Pallet', colli: 'Colli' },
+    bookingPacking: { sender: 'Dor di e remitente', company: 'Dor di Pay Less Shop More' },
+    bookingPayment: { cash: 'Kèsh', bank: 'Banko' },
+    bookingVehicle: { na: 'No ta apliká', combustion: 'Gasolin/Diesel', electric: 'Elèktriko/Híbrido' },
     handover: { delivery: 'Entregá na kliente', pickup: 'Kliente ta bin buské' },
     warehouseStage: {
       awaiting_pickup: 'Pakete ta wòrdu warda',

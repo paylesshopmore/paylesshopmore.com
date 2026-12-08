@@ -225,7 +225,7 @@ export default function DriverPage() {
             P
           </span>
           <span className={styles.brandText}>
-            PayLesShopMore
+            PayLessShopMore
             <span className={styles.brandTag}>{t('dashboard.driver.tag')}</span>
           </span>
         </span>

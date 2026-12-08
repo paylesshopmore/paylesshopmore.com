@@ -189,7 +189,7 @@ export default function WarehouseLayout() {
         <Link to="/warehouse" className={styles.brand}>
           <span className={styles.brandText}>
             <span className={styles.brandName}>
-              PayLesShopMore<span className={styles.brandDot}>.com</span>
+              PayLessShopMore<span className={styles.brandDot}>.com</span>
             </span>
             <span className={styles.brandTag}>{t('dashboard.warehouse.tag')}</span>
           </span>

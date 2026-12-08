@@ -39,6 +39,7 @@
 //   Backend:      api/staff.js (listCarrierShipments ...), backend/tracking/
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import ConnectionError from '../../components/ConnectionError/ConnectionError';
 import CourierTracking from '../../components/CourierTracking/CourierTracking';
 import Loading from '../../components/Loading/Loading';
@@ -60,6 +61,7 @@ import { isManagerOnly } from './managerAccess';
 import { Banner, Empty, FilterSelect, Pagination, SearchInput, StatusBadge, Toolbar } from './ui';
 import styles from './Dashboard.module.css';
 import { usePageText } from './usePageText';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 // The statuses, in the order of the journey (backend/tracking/statuses.py).
 const STATUSES = [
@@ -97,7 +99,7 @@ function useDateTime() {
   const { language } = useLanguage();
   return (value) =>
     value
-      ? new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+      ? new Intl.DateTimeFormat(intlLanguage(language), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
       : '—';
 }
 
@@ -108,10 +110,12 @@ export default function CourierTrackingPage() {
   const { language } = useLanguage();
   // A date without a time ("2026-10-22"), or a dash.
   const day = (value) =>
-    value ? new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(new Date(`${value}T12:00:00`)) : '—';
+    value ? new Intl.DateTimeFormat(intlLanguage(language), { dateStyle: 'medium' }).format(new Date(`${value}T12:00:00`)) : '—';
   const statusLabel = (value) => t(`courier.status.${value}`);
 
-  const [search, setSearch] = useState('');
+  // ?search= opens the page on one number (the daily report links so).
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get('search') ?? '');
   const [status, setStatus] = useState('');
   const [problemsOnly, setProblemsOnly] = useState(false);
   const [stage, setStage] = useState('');

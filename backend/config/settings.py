@@ -102,6 +102,8 @@ INSTALLED_APPS = [
     'blog',
     'staff',
     'warehouse',
+    # The morning report on the dashboard's Overview page.
+    'dailyreport',
     # Other software talking to this site: API keys in, webhooks out.
     'integrations',
     # Following a webshop's courier (PostNL, DHL, ...) to our warehouse.
@@ -114,6 +116,8 @@ INSTALLED_APPS = [
     'docreview',
     # The chat assistant on the website (assistant/ai.py).
     'assistant',
+    # Support tickets, the AI's knowledge base and opening hours (helpdesk/models.py).
+    'helpdesk',
     # Feedback from visitors and delivery reviews from customers.
     'feedback',
     # Who signed in (or tried to) and from where: the office's login map.
@@ -532,6 +536,8 @@ REST_FRAMEWORK = {
         # call, and one question can take two (a tool, then the answer):
         # about 30 questions an hour, plenty for a real conversation.
         'assistant': '60/hour',
+        # Making a support ticket or writing on one, per account (helpdesk/views.py).
+        'support': '20/hour',
         # The warehouse API, per account. Working one package through scan,
         # measure, pack and ready is about a dozen requests, and a fast
         # worker does well over a hundred packages an hour.
@@ -616,6 +622,7 @@ SITE_WIDE_LIMITS = {
         "quote": 200,
         "booking": 200,
         "assistant": 2000,
+        "support": 200,
         "feedback": 300,
     }.items()
 }
@@ -1195,6 +1202,10 @@ ASSISTANT_AI_MODEL = os.environ.get("ASSISTANT_AI_MODEL", DOCUMENT_AI_MODEL)
 # quick. Set it empty for a model that does not reason.
 ASSISTANT_AI_REASONING = os.environ.get("ASSISTANT_AI_REASONING", "low")
 
+# How long chats with the assistant are kept for the office to review
+# (helpdesk/services.py deletes older ones).
+HELPDESK_CONVERSATION_DAYS = int(os.environ.get("HELPDESK_CONVERSATION_DAYS", "90"))
+
 
 # ---------------------------------------------------------------------------
 # Database backups (ops/backup.py, `python manage.py backup_database`)
@@ -1344,3 +1355,14 @@ LOGIN_ACTIVITY_RETENTION_DAYS = int(os.environ.get("LOGIN_ACTIVITY_RETENTION_DAY
 LOGIN_GEO_PROVIDER = "none" if TESTING else os.environ.get("LOGIN_GEO_PROVIDER", "ipwhois")
 LOGIN_GEO_MAXMIND_PATH = os.environ.get("LOGIN_GEO_MAXMIND_PATH", "")
 LOGIN_GEO_TIMEOUT_SECONDS = 3
+
+
+# ---------------------------------------------------------------------------
+# The daily report (dailyreport/, docs/DAILY-REPORT.md)
+# ---------------------------------------------------------------------------
+# When it is made, on the Netherlands clock (Europe/Amsterdam), "HH:MM".
+DAILY_REPORT_TIME = os.environ.get("DAILY_REPORT_TIME", "08:00")
+# A sent, unpaid invoice counts as overdue after this many days.
+DAILY_REPORT_PAYMENT_DAYS = int(os.environ.get("DAILY_REPORT_PAYMENT_DAYS", "14"))
+# Courier tracking older than this is "Tracking needs checking".
+DAILY_REPORT_TRACKING_STALE_HOURS = int(os.environ.get("DAILY_REPORT_TRACKING_STALE_HOURS", "72"))

@@ -35,7 +35,7 @@ from staff.permissions import IsWarehouseOrStaff, WarehouseRateThrottle
 from staff.views import StaffViewSet
 from tracking.matching import confirm_arrival, find_by_courier_number, scan_summary
 
-from . import customers, intake_log, intake_numbers, operations, receipts, review, scanning, shipments
+from . import checks, customers, intake_log, intake_numbers, operations, receipts, review, scanning, shipments
 from .access import SectionAllowed, section_allowed
 from .models import AlreadyReleased, IntakeSheet, IntakeSheetPhoto, NotReleased, PackagePhoto
 from .recipients import handover_recipients
@@ -242,6 +242,38 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
         operations.measure_from_intake(sheet, request.user)
         fresh = self.get_queryset().get(pk=sheet.pk)
         return Response(self.get_serializer(fresh).data)
+
+    @action(detail=True, methods=["post"], url_path="duplicate-decision")
+    def duplicate_decision(self, request, pk=None):
+        """POST {"decision": ..., "other"?: sheet id, "note"?: "..."}.
+
+        What the sheet's matching tracking number means: flag it for review,
+        one shipment in several pieces, not a duplicate, or a duplicate. Left
+        without `other`, it applies to every current match. Nothing is merged
+        or deleted. See warehouse/checks.py for who may decide what.
+        """
+        sheet = self.get_object()
+        checks.decide_duplicate(
+            sheet,
+            request.user,
+            decision=str(request.data.get("decision") or ""),
+            other_id=request.data.get("other"),
+            note=request.data.get("note", ""),
+        )
+        return Response({"matches": checks.duplicates_of(sheet)})
+
+    @action(detail=True, methods=["post"], url_path="suggest-customer")
+    def suggest_customer(self, request, pk=None):
+        """POST: who these goods may belong to, and why.
+
+        Links nothing - that is assign-customer, after a person confirms.
+        When no one customer clearly matches, a sheet without a customer is
+        flagged for review.
+        """
+        sheet = self.get_object()
+        result = checks.suggest_customers(sheet)
+        checks.flag_if_unclear(sheet, request.user, result)
+        return Response(result)
 
     @action(detail=False, methods=["post"], url_path="read-label")
     def read_label(self, request):
@@ -551,6 +583,7 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
             for field, value in serializer.validated_data.items()
             if field != "measurements" and getattr(serializer.instance, field) != value
         ]
+        label_before = checks.label_values(serializer.instance)
         sheet = serializer.save(**extra)
         customers.sync_from_links(sheet)
         # A sheet from before numbering, or one a manager emptied, gets one.
@@ -566,6 +599,7 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
             intake_log.Action.UPDATED,
             f"Changed: {', '.join(changed)}" if changed else "",
         )
+        checks.after_save(sheet, self.request.user, label_before)
 
     def _check_may_edit(self, sheet):
         """Refuse a change to an archived sheet, or to another worker's draft."""

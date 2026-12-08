@@ -159,7 +159,7 @@ class BookingValidationTests(ThrottleFreeAPITestCase):
 
     def test_a_named_destination_clears_any_stray_free_text(self):
         self.client.post(
-            URL, payload(destination="AW", destination_other="Saba"), format="json"
+            URL, payload(destination="AW", destination_other="Saba", recipient_city="Oranjestad"), format="json"
         )
         self.assertEqual(Booking.objects.get().destination_other, "")
 
@@ -794,8 +794,8 @@ class BookingStatusMovesShipmentTests(BookingBecomesShipmentTests):
 
         response = self.set_status(booking, "cancelled")
 
-        # The booking change is saved; the shipment, already at sea, stays.
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # Shipped is final (Booking.STATUS_MOVES): refused, and still at sea.
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self.my_shipments()[0]["status"], "in_transit")
 
     def test_a_shipment_further_along_is_never_sent_back(self):

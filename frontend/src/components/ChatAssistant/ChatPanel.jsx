@@ -4,11 +4,16 @@
 // robot guide's panel (PageGuide) when the visitor picks "Ask our
 // assistant". All the state and the sending live in ChatProvider; this is
 // only the screen.
+//
+// "Speak to an employee" appears when the assistant says a person should take
+// over (it cannot answer, was asked, an unhappy customer, something to look
+// into), when it fails, or after "This didn't help". It opens HumanSupport.
 
 import { useEffect, useRef, useState } from 'react';
 import { SendIcon } from '../Icons/icons';
 import { useLanguage } from '../../i18n/useLanguage';
 import { MAX_LENGTH } from './chatContext';
+import HumanSupport from './HumanSupport';
 import { useChat } from './useChat';
 import styles from './ChatPanel.module.css';
 
@@ -24,7 +29,8 @@ const SUGGESTIONS = [
 
 export default function ChatPanel() {
   const { t } = useLanguage();
-  const { history, busy, errorKey, send } = useChat();
+  const { history, busy, errorKey, send, offerHuman, conversationId, notHelpful } = useChat();
+  const [showSupport, setShowSupport] = useState(false);
   const [draft, setDraft] = useState('');
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -38,7 +44,7 @@ export default function ChatPanel() {
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [history, busy]);
+  }, [history, busy, offerHuman, errorKey, showSupport]);
 
   function submit(text) {
     if (!text.trim() || busy) return;
@@ -60,6 +66,16 @@ export default function ChatPanel() {
   }
 
   const shown = history.filter((item) => item.role);
+  const wantsPerson = offerHuman || Boolean(errorKey);
+
+  if (showSupport) {
+    const lastQuestion = shown.findLast((item) => item.role === 'user')?.content ?? '';
+    return (
+      <div className={styles.chat}>
+        <HumanSupport onBack={() => setShowSupport(false)} draft={lastQuestion} conversationId={conversationId} />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.chat}>
@@ -97,6 +113,16 @@ export default function ChatPanel() {
           <p className={styles.error} role="alert">
             {t(errorKey)}
           </p>
+        )}
+        {!busy && !wantsPerson && shown.at(-1)?.role === 'assistant' && (
+          <button type="button" className={styles.linkButton} onClick={notHelpful}>
+            {t('support.notHelpful')}
+          </button>
+        )}
+        {wantsPerson && (
+          <button type="button" className={styles.speak} onClick={() => setShowSupport(true)}>
+            {t('support.speak')}
+          </button>
         )}
       </div>
 

@@ -36,6 +36,21 @@ class Booking(models.Model):
         SHIPPED = "shipped", "Shipped"
         CANCELLED = "cancelled", "Cancelled"
 
+    # Where staff may move a booking from each status (StaffBookingSerializer).
+    # Shipped is the end: the goods have left. Booked in cannot go back to New:
+    # we have the goods.
+    STATUS_MOVES = {
+        Status.NEW: (Status.CONFIRMED, Status.BOOKED_IN, Status.SHIPPED, Status.CANCELLED),
+        Status.CONFIRMED: (Status.NEW, Status.BOOKED_IN, Status.SHIPPED, Status.CANCELLED),
+        Status.BOOKED_IN: (Status.CONFIRMED, Status.SHIPPED, Status.CANCELLED),
+        Status.SHIPPED: (),
+        # Reopening is for a mistake made before there was a shipment.
+        Status.CANCELLED: (Status.NEW,),
+    }
+
+    # From these statuses on, customs needs the value and the number of packages.
+    NEEDS_DETAILS = (Status.BOOKED_IN, Status.SHIPPED)
+
     class Freight(models.TextChoices):
         SEA = "sea", "Zeevracht"
         AIR = "air", "Luchtvracht"
@@ -258,6 +273,17 @@ class Booking(models.Model):
         frontend/src/utils/bookingReference.js: keep the two in step.
         """
         return self.shipping_number.strip() or f"PLSM-{self.pk:07d}"
+
+    @property
+    def missing_details(self):
+        """The field names still to be filled in before it can be booked in,
+        invoiced or shipped. Empty when complete."""
+        missing = []
+        if self.value_eur is None:
+            missing.append("value_eur")
+        if not self.quantity:
+            missing.append("quantity")
+        return missing
 
     @property
     def destination_label(self):

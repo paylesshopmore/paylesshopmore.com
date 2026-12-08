@@ -21,6 +21,8 @@ import MyBookings from './MyBookings';
 import MyInvoices from './MyInvoices';
 import MyOffers from './MyOffers';
 import MyRequests from './MyRequests';
+import MyTickets from './MyTickets';
+import { listMyTickets } from '../../api/support';
 import { listMyRequests } from '../../api/myRequests';
 import { useLiveList, useMyInvoices } from './useMyInvoices';
 import { listMyOffers } from '../../api/offers';
@@ -40,6 +42,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import TwoFactorCard from './TwoFactorCard';
 import styles from './Profile.module.css';
 import { sanitizePhone } from '../../utils/phone';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 // Destinations we ship to. Values are ISO codes so the server never has to
 // parse a display name.
@@ -162,6 +165,13 @@ function SectionIcon({ name }) {
         <path d="M8 9.500h8M8 12.800h5" />
       </>
     ),
+    support: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <circle cx="12" cy="12" r="3.5" />
+        <path d="m6 6 3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5" />
+      </>
+    ),
     offers: (
       <>
         <path d="M20 12.5 12.5 20 4 11.500V4h7.500Z" />
@@ -230,6 +240,8 @@ const SECTIONS = [
   { id: 'photos', labelKey: 'profile.sections.photos' },
   { id: 'bookings', labelKey: 'profile.sections.bookings' },
   { id: 'requests', labelKey: 'profile.sections.requests' },
+  // Questions to customer service, from the chat - see MyTickets.jsx.
+  { id: 'support', labelKey: 'support.tickets.title' },
   { id: 'offers', labelKey: 'profile.sections.offers' },
   { id: 'invoices', labelKey: 'profile.sections.invoices' },
   { id: 'warehouse-pin', labelKey: 'profile.sections.warehousePin' },
@@ -342,6 +354,16 @@ export default function Profile() {
   const requestsSettled = requestState !== 'loading';
   const requestsTargeted = hash === '#requests' && showRequests;
 
+  // Their support tickets. Like requests: no card until there is one.
+  const {
+    rows: tickets,
+    state: ticketState,
+    reload: reloadTickets,
+  } = useLiveList(listMyTickets, `${attempt}:${hash === '#support'}`);
+  const showTickets = ticketState === 'error' || (ticketState === 'ready' && tickets.length > 0);
+  const ticketsSettled = ticketState !== 'loading';
+  const ticketsTargeted = hash === '#support' && showTickets;
+
   // Arriving from another page with a section in the address - the header's
   // Track & Trace link, the old /tracking address - lands on that card. The
   // browser's own jump fires before the profile has loaded, when the cards
@@ -360,6 +382,8 @@ export default function Profile() {
     offersTargeted,
     requestsSettled,
     requestsTargeted,
+    ticketsSettled,
+    ticketsTargeted,
   ]);
 
   // Back to the spinner, then bump `attempt` to re-run the effect above.
@@ -529,7 +553,7 @@ export default function Profile() {
     );
   }
 
-  const memberSince = new Intl.DateTimeFormat(language, {
+  const memberSince = new Intl.DateTimeFormat(intlLanguage(language), {
     year: 'numeric',
     month: 'long',
   }).format(new Date(profile.memberSince));
@@ -589,7 +613,7 @@ export default function Profile() {
             <p className={styles.identityMeta}>
               {t('profile.memberSince')} {memberSince}
               {profile.isStaff && (
-                <span className={styles.staffBadge}>Staff</span>
+                <span className={styles.staffBadge}>{t(`dashboard.roles.${signedIn?.role ?? 'customer'}`)}</span>
               )}
             </p>
           </div>
@@ -638,6 +662,7 @@ export default function Profile() {
             if (section.id === 'invoices') return showInvoices;
             if (section.id === 'offers') return showOffers;
             if (section.id === 'requests') return showRequests;
+            if (section.id === 'support') return showTickets;
             // A worker has no "delete account" card to jump to.
             if (section.id === 'danger') return !identityLocked;
             if (section.id === 'warehouse-pin') return hasPinCard;
@@ -777,7 +802,7 @@ export default function Profile() {
                 className={styles.submit}
                 disabled={busy.details}
               >
-                {busy.details ? t('profile.saving') : t('profile.save')}
+                {busy.details ? t('profile.saving') : t('profile.saveDetails')}
               </button>
 
               {statusFor('details')}
@@ -848,6 +873,17 @@ export default function Profile() {
             </h2>
             <MyBookings />
           </section>
+
+          {/* Their support tickets with our answers - see MyTickets.jsx. */}
+          {showTickets && (
+            <MyTickets
+              tickets={Array.isArray(tickets) ? tickets : []}
+              failed={ticketState === 'error'}
+              onRetry={reloadTickets}
+              onChanged={reloadTickets}
+              icon={<SectionIcon name="support" />}
+            />
+          )}
 
           {/* Their quote requests with our answers - see MyRequests.jsx. */}
           {showRequests && (
@@ -960,7 +996,7 @@ export default function Profile() {
                 className={styles.submit}
                 disabled={busy.password}
               >
-                {busy.password ? t('profile.saving') : t('profile.save')}
+                {busy.password ? t('profile.saving') : t('profile.savePassword')}
               </button>
 
               {statusFor('password')}
@@ -1012,7 +1048,7 @@ export default function Profile() {
                 className={styles.submit}
                 disabled={busy.notifications}
               >
-                {busy.notifications ? t('profile.saving') : t('profile.save')}
+                {busy.notifications ? t('profile.saving') : t('profile.saveNotifications')}
               </button>
 
               {statusFor('notifications')}

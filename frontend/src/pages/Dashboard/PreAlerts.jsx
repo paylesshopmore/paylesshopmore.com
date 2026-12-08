@@ -37,6 +37,7 @@ import { isManagerOnly } from './managerAccess';
 import { Banner, Empty, FilterSelect, Pagination, SearchInput, StatusBadge, Toolbar } from './ui';
 import styles from './Dashboard.module.css';
 import { usePageText } from './usePageText';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 const STATUSES = ['submitted', 'arrived', 'in_shipment', 'cancelled'];
 const TONES = { waiting: 'attention', moving: 'progress', done: 'done', problem: 'attention', off: 'off' };
@@ -61,7 +62,7 @@ export default function PreAlertsPage() {
   const [state, setState] = useState('loading');
   const [openId, setOpenId] = useState(null);
 
-  const day = new Intl.DateTimeFormat(language, { dateStyle: 'medium' });
+  const day = new Intl.DateTimeFormat(intlLanguage(language), { dateStyle: 'medium' });
 
   const load = useCallback(async () => {
     try {
@@ -185,7 +186,7 @@ function PreAlertDetail({ prealert, onChanged }) {
 
   const money = new Intl.NumberFormat(language, { style: 'currency', currency: current.currency });
   const when = (value) =>
-    value ? new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
+    value ? new Intl.DateTimeFormat(intlLanguage(language), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—';
 
   async function run(action, done) {
     setBusy(true);

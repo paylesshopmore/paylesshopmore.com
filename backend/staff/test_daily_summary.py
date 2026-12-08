@@ -43,6 +43,8 @@ class DailySummaryTests(StaffApiTestCase):
         ContactMessage.objects.filter(pk=old.pk).update(created_at=yesterday)
         # A shipment stuck at "received" for three days: over its one-day limit.
         Package.objects.filter(pk=self.package.pk).update(
+            # Paid: an unpaid quote nobody sent to the floor is not its work.
+            status=Package.Status.PAID,
             warehouse_stage=Package.WarehouseStage.RECEIVED,
             warehouse_stage_at=timezone.now() - timedelta(days=3),
         )

@@ -20,6 +20,7 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 import { useLanguage } from '../../i18n/useLanguage';
 import BlogBody from './BlogBody';
 import styles from './Blog.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 export default function BlogPost() {
   const { slug } = useParams();
@@ -48,7 +49,7 @@ export default function BlogPost() {
     };
   }, [slug, language, attempt]);
 
-  const dateFormat = new Intl.DateTimeFormat(language, {
+  const dateFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

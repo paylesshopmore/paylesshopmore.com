@@ -3,7 +3,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { listBookings, sendBookingToWarehouse } from '../../api/staff';
+import { listBookings, sendBookingToWarehouse, updateBooking } from '../../api/staff';
 import { renderWithProviders } from '../../test/utils';
 import Bookings from './Bookings';
 
@@ -89,5 +89,40 @@ describe('Bookings', () => {
 
     expect(sendBookingToWarehouse).toHaveBeenCalledWith(3);
     expect(await within(screen.getByRole('dialog')).findByText(/Booking PLSM-00001 has been sent to the warehouse/)).toBeInTheDocument();
+  });
+
+  it.each(['shipped', 'cancelled'])('asks before saving "%s", and saves nothing on no', async (status) => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderWithProviders(<Bookings />);
+    const select = await screen.findByRole('combobox', { name: 'Status for booking 3' });
+
+    await user.selectOptions(select, status);
+
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('CI-00333'));
+    expect(updateBooking).not.toHaveBeenCalled();
+    expect(select).toHaveValue('new');
+
+    confirm.mockReturnValue(true);
+    updateBooking.mockResolvedValue({ ...BOOKING, status });
+    await user.selectOptions(select, status);
+    expect(updateBooking).toHaveBeenCalledWith(3, { status });
+    confirm.mockRestore();
+  });
+
+  it('does not book in a booking with no package count, and flags a Dutch address', async () => {
+    const user = userEvent.setup();
+    updateBooking.mockReset();
+    listBookings.mockResolvedValue({
+      results: [{ ...BOOKING, missing_details: ['quantity'], address_warning: 'netherlands' }],
+      count: 1, hasNext: false, hasPrevious: false,
+    });
+    renderWithProviders(<Bookings />);
+
+    expect(await screen.findByText('Check: this address is in the Netherlands')).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Status for booking 3' }), 'booked_in');
+
+    expect(updateBooking).not.toHaveBeenCalled();
+    expect(screen.getAllByText('Fill in first: Quantity.').length).toBeGreaterThan(0);
   });
 });

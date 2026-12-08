@@ -51,7 +51,7 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-INSTRUCTIONS = """You read a screenshot or PDF a customer of PayLesShopMore uploads: usually a Dutch webshop's \
+INSTRUCTIONS = """You read a screenshot or PDF a customer of PayLessShopMore uploads: usually a Dutch webshop's \
 order confirmation or "your parcel is on its way" e-mail. The customer wants to pre-alert the parcel so our \
 warehouse in the Netherlands recognises it.
 

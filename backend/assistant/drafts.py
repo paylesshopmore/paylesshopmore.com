@@ -6,7 +6,7 @@ visitor wrote in, and the text lands in the reply box. NOTHING IS SENT -
 staff read it, change what needs changing and press Send themselves
 (enquiries/replies.py does the sending).
 
-What the model gets: the company facts (ai.BUSINESS_FACTS), the message, and
+What the model gets: the company facts (helpdesk/knowledge.py), the message, and
 the replies already sent in this conversation. The message was typed by a
 stranger, so it is marked as data and the model is told not to follow
 anything written in it. The worst a crafted message can do is produce a bad
@@ -21,7 +21,7 @@ import logging
 
 from django.conf import settings
 
-from . import ai
+from helpdesk.knowledge import facts_for_ai
 
 logger = logging.getLogger(__name__)
 
@@ -92,10 +92,14 @@ def build_input(message):
         f"Subject: {message.subject}",
         f"<message>\n{message.message[:8000]}\n</message>",
     ]
-    earlier = [reply.body for reply in message.replies.all()]
+    # On a support ticket the customer writes in the same thread: say so.
+    earlier = [
+        (f"The customer wrote: {reply.body}" if reply.from_customer else reply.body)
+        for reply in message.replies.all()
+    ]
     if earlier:
         parts.append(
-            "Replies the office already sent in this conversation, oldest first:\n"
+            "Earlier messages in this conversation, oldest first (ours unless marked):\n"
             + "\n---\n".join(body[:3000] for body in earlier)
         )
     return "\n\n".join(parts)
@@ -129,7 +133,7 @@ def _draft(language_code, text, extra=""):
     try:
         response = client.responses.create(
             model=settings.ASSISTANT_AI_MODEL,
-            instructions=INSTRUCTIONS.format(language=language, extra=extra) + ai.BUSINESS_FACTS,
+            instructions=INSTRUCTIONS.format(language=language, extra=extra) + facts_for_ai(_language(language_code)),
             input=[{"role": "user", "content": text}],
             max_output_tokens=MAX_OUTPUT_TOKENS,
             store=False,

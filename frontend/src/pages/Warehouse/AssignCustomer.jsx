@@ -13,6 +13,9 @@
 //      changing a customer that was already set - why. Only "Yes, these are
 //      X's goods" links anything.
 //
+// Above the search, SUGGESTIONS from our own records (pre-alerts, bookings,
+// the name), each saying why. Choosing one still goes through step 3.
+//
 // The rules are the server's (backend warehouse/customers.py), so they hold
 // whatever this page does: only EXISTING customers, never a new account; a
 // shipment or booking must really be that customer's; changing a customer
@@ -25,12 +28,14 @@
 //                 managers and admins
 //   Links to:     /warehouse/unassigned, /warehouse/intake?sheet=:id
 //   Linked from:  the "Without a customer" queue, warehouse management
-//   Backend:      api/staff.js getIntakeSheet, lookupCustomers, assignIntakeCustomer
+//   Backend:      api/staff.js getIntakeSheet, lookupCustomers, assignIntakeCustomer;
+//                 api/warehouseChecks.js suggestCustomers
 
 import { useEffect, useState } from 'react';
 import { bookingReference } from '../../utils/bookingReference';
 import { Link, useParams } from 'react-router-dom';
 import { assignIntakeCustomer, getIntakeSheet, lookupCustomers } from '../../api/staff';
+import { suggestCustomers } from '../../api/warehouseChecks';
 import { useAuth } from '../../auth/useAuth';
 import Loading from '../../components/Loading/Loading';
 import { canManageWarehouse } from '../Dashboard/managerAccess';
@@ -69,6 +74,68 @@ function SheetFacts({ sheet }) {
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+/** Who our records point to, and why. Choosing only opens the check step. */
+function Suggestions({ sheetId, onChoose }) {
+  const sg = usePageText('warehouseChecks');
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    let live = true;
+    // Without suggestions the search below still works.
+    suggestCustomers(sheetId)
+      ?.then((data) => live && setResult(data))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [sheetId]);
+
+  if (!result?.suggestions) return null;
+  const why = (reason) => sg(`why.${reason.code}`, { value: reason.value });
+
+  return (
+    <section className={own.box} aria-labelledby="suggestions">
+      <h2 id="suggestions" className={own.boxTitle}>
+        {sg('suggestionsTitle')}
+      </h2>
+      {result.suggestions.length === 0 && <p className={own.muted}>{sg('suggestionsNone')}</p>}
+      {result.suggestions.length > 0 && !result.clear && <p className={own.muted}>{sg('suggestionsUnclear')}</p>}
+      <ul className={own.list}>
+        {result.suggestions.map((item) => (
+          <li key={item.customer.id} className={own.candidate}>
+            <span className={own.itemMain}>
+              <span className={own.itemTitle}>
+                {item.customer.name} · {item.customer.customer_code}
+              </span>
+              {item.reasons.map((reason) => (
+                <span key={`${reason.code}${reason.value}`} className={own.itemNote}>
+                  {why(reason)}
+                </span>
+              ))}
+            </span>
+            <StatusBadge tone={item.strong ? 'done' : 'progress'}>{sg(item.strong ? 'strong' : 'weak')}</StatusBadge>
+            <button
+              type="button"
+              className={own.button}
+              onClick={() => {
+                let link = 'none';
+                if (item.package) link = `package:${item.package}`;
+                else if (item.booking) link = `booking:${item.booking}`;
+                onChoose(
+                  { ...item.customer, exact: item.strong, matchedBy: item.reasons.map(why).join('; ') },
+                  link,
+                );
+              }}
+            >
+              {sg('choose')}
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -142,9 +209,9 @@ export default function AssignCustomer() {
     }
   }
 
-  function choose(customer) {
+  function choose(customer, preselect = 'none') {
     setChosen(customer);
-    setLink('none');
+    setLink(preselect);
     setError('');
   }
 
@@ -157,8 +224,9 @@ export default function AssignCustomer() {
         customer: chosen.id,
         ...(kind === 'package' ? { package: Number(id) } : {}),
         ...(kind === 'booking' ? { booking: Number(id) } : {}),
-        // How it was found, for the record: "tracking number: PLS-3001".
-        matched_by: `${how(chosen.matched_by)}: ${found.q}`.slice(0, 200),
+        // How it was found, for the record: "tracking number: PLS-3001", or
+        // the suggestion's own reasons.
+        matched_by: (chosen.matchedBy ?? `${how(chosen.matched_by)}: ${found.q}`).slice(0, 200),
         ...(current ? { reason: reason.trim() } : {}),
       });
       setDone(updated.customer?.name ?? chosen.name);
@@ -204,6 +272,8 @@ export default function AssignCustomer() {
       <SheetFacts sheet={sheet} />
 
       <Banner tone="error">{error}</Banner>
+
+      {!changing && !chosen && <Suggestions sheetId={sheet.id} onChoose={choose} />}
 
       {/* 1. Search */}
       <form className={own.searchRow} onSubmit={search} role="search">

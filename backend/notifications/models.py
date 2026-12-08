@@ -30,6 +30,8 @@ class Notification(models.Model):
     class Kind(models.TextChoices):
         INVOICE_SENT = "invoice_sent", "Invoice sent"
         SHIPMENT_STATUS = "shipment_status", "Shipment status changed"
+        # Customer service answered a support ticket (helpdesk/services.py).
+        SUPPORT_REPLY = "support_reply", "Support ticket answered"
 
     # CASCADE: a notification is about the customer and is meaningless without
     # them. The normal erasure path is User.anonymise(), which keeps the row —

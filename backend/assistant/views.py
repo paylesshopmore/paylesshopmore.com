@@ -6,9 +6,13 @@ a site-wide ceiling (config/abuse.py) on top. Here that ceiling is also the
 cap on the OpenAI bill: at most ASSISTANT site-limit calls an hour, whatever
 anybody does.
 
-Nothing is stored. The browser keeps the conversation and sends it whole
-with every message; the size limits below keep that, and the cost of each
-call, bounded.
+The browser keeps the conversation and sends it whole with every message; the
+size limits below keep that, and the cost of each call, bounded. The newest
+question and the answer are also stored (helpdesk/services.py), so the office
+can review chats and a support ticket can include one. The answer carries a
+`conversation_id` which the browser sends back with the next message.
+
+POST /api/assistant/feedback/ {"conversation_id": ...} is "This didn't help".
 """
 
 import logging
@@ -21,6 +25,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from config import abuse
+from helpdesk import services as helpdesk
 
 from . import ai
 
@@ -114,15 +119,52 @@ class AssistantView(APIView):
         # Only a path of this site, and short: it goes into the instructions.
         page = page[:100] if isinstance(page, str) and page.startswith("/") else "/"
 
+        # What the visitor just typed (not set when the browser is only
+        # sending a tool's result back).
+        question = messages[-1].get("content")
+        conversation_id = request.data.get("conversation_id")
         abuse.check("assistant")
+        user = request.user if request.user.is_authenticated else None
+
+        def remember(answer_text, needs_human):
+            return str(
+                helpdesk.record_turn(
+                    conversation_id=conversation_id,
+                    user=user,
+                    language=language,
+                    question=question,
+                    answer=answer_text,
+                    needs_human=needs_human,
+                ).pk
+            )
+
         try:
-            user = request.user if request.user.is_authenticated else None
             answer = ai.reply(messages, language=language, page=page, user=user)
         except ai.AssistantError:
             logger.exception("The chat assistant failed")
+            # Kept, so the office sees what went unanswered.
+            remember("", True)
             return Response(
                 {"code": "assistant_failed", "detail": "The assistant could not answer just now."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         abuse.record("assistant")
+        answer["conversation_id"] = remember(answer["reply"], bool(answer["offer_human"]))
         return Response(answer)
+
+
+class AssistantFeedbackView(APIView):
+    """ "This didn't help": mark the chat for the office to look at."""
+
+    permission_classes = [AllowAny]
+    throttle_scope = "assistant"
+    throttle_classes = [ScopedRateThrottle]
+
+    def post(self, request):
+        user = request.user if request.user.is_authenticated else None
+        conversation = helpdesk.conversation_for(request.data.get("conversation_id"), user)
+        # The same answer whether or not the id exists: nothing to probe.
+        if conversation is not None:
+            conversation.unhappy = True
+            conversation.save(update_fields=["unhappy", "updated_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -103,6 +103,13 @@ def detail_queryset():
     )
 
 
+def needing_attention(now=None):
+    """THE list of shipments that need somebody. The warehouse dashboard, the
+    daily summary and the morning e-mail all count this one, so their numbers
+    agree."""
+    return with_flags(board_queryset()).filter(attention_q(now))
+
+
 def attention_q(now=None):
     """Needs somebody: a problem flag, open damage, or waiting too long."""
     return ~Q(problem_note="") | Q(has_open_damage=True) | overdue_q(now)
@@ -114,7 +121,8 @@ def overdue_q(now=None):
     condition = Q(pk__in=[])
     for stage, limit in Package.WAREHOUSE_STAGE_LIMITS.items():
         condition |= Q(warehouse_stage=stage, warehouse_stage_at__lte=now - limit)
-    return condition
+    # A delivered or cancelled shipment is not waiting for anything.
+    return condition & ~Q(status__in=Package.TERMINAL_STATUSES)
 
 
 def find_shipment(code):
@@ -695,7 +703,7 @@ class ShipmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
                 ).count(),
                 "ready_for_shipment": active.filter(warehouse_stage=Stage.READY).count(),
                 "damaged": Package.objects.filter(open_damage_q()).count(),
-                "attention": active.filter(attention_q(now)).count(),
+                "attention": needing_attention(now).count(),
                 "activity_today": PackageActivity.objects.filter(
                     timestamp__date=today, user=request.user
                 ).count(),

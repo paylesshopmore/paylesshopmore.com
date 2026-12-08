@@ -31,7 +31,7 @@ export default function Maintenance() {
         {/* alt="": the name next to it already says who we are. */}
         <img src={logoMark} alt="" className={styles.logo} width="155" height="128" />
         <p className={styles.brand}>
-          PayLesShopMore<span className={styles.dot}>.com</span>
+          PayLessShopMore<span className={styles.dot}>.com</span>
         </p>
         <h1 className={styles.title}>{t('maintenance.headline')}</h1>
         <p className={styles.text}>{t('maintenance.text')}</p>

@@ -11,6 +11,7 @@ import {
   translations,
 } from './translations';
 import { LanguageContext } from './context';
+import { setDateLanguage } from './dateLocale';
 
 const STORAGE_KEY = 'plsm.language';
 
@@ -46,6 +47,9 @@ function lookup(dictionary, path) {
 
 export function LanguageProvider({ children }) {
   const [language, setLanguageState] = useState(detectLanguage);
+
+  // During render, so the first paint already has the right dates.
+  setDateLanguage(language);
 
   // Keep <html lang> honest: screen readers and translation tools rely on it.
   useEffect(() => {

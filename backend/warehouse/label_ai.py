@@ -9,6 +9,7 @@ sends the photo to OpenAI and gets back where each part of the label goes:
                 "recipient": "M. Martina, Pay less Shop More, Hertzstraat 10, ...",
                 "destination": ""},
      "tracking_number": "3SABC1234567",                    <- only if really on the label
+     "courier": "PostNL", "recipient_name": "M. Martina", "booking_reference": "",
      "lines": ["bol.com", "Papendorpseweg 100", ...],      <- every line, as read
      "match": {"kind": "prealert", "customer": "Maria Martina", ...} or None}
 
@@ -51,12 +52,18 @@ SCHEMA = {
         "destination": {"type": "string"},
         "tracking_number": {"type": "string"},
         "customer_code": {"type": "string"},
+        "courier": {"type": "string"},
+        "recipient_name": {"type": "string"},
+        "booking_reference": {"type": "string"},
     },
-    "required": ["lines", "supplier", "sender", "recipient", "destination", "tracking_number", "customer_code"],
+    "required": [
+        "lines", "supplier", "sender", "recipient", "destination", "tracking_number", "customer_code",
+        "courier", "recipient_name", "booking_reference",
+    ],
     "additionalProperties": False,
 }
 
-INSTRUCTIONS = """You read the shipping label on a parcel that has arrived at the warehouse of PayLesShopMore in \
+INSTRUCTIONS = """You read the shipping label on a parcel that has arrived at the warehouse of PayLessShopMore in \
 the Netherlands (Hertzstraat 10, Berkel en Rodenrijs). Customers order from webshops; the parcel is addressed to \
 the customer at our warehouse, and we ship it on to Aruba, Bonaire or Curaçao.
 
@@ -76,6 +83,10 @@ warehouse; otherwise "".
 - tracking_number: the courier's tracking number (PostNL, DHL, DPD, UPS, GLS, ...), exactly as printed, or our \
 own shipment number (looks like PLSM-00012). "" if none.
 - customer_code: our customer number if written on the label (looks like PLSM-C00012), else "".
+- courier: the delivery company whose name or logo is on the label (PostNL, DHL, DPD, UPS, GLS, ...). "" if not shown.
+- recipient_name: only the recipient person's name, without our company name or address. "" if not readable.
+- booking_reference: a booking, order or reference number written for us (e.g. PLSM-00012 or PA-2026-000123), \
+other than the tracking number. "" if none.
 Never guess, complete or correct a name, address or number: leave it empty when it is not clearly readable."""
 
 CUSTOMER_CODE = re.compile(r"PLSM-?C0*(\d+)", re.IGNORECASE)
@@ -116,7 +127,7 @@ def find_match(tracking_number, customer_code):
 
 
 def read_label(data, content_type):
-    """Read one label photo. Returns {"fields", "tracking_number", "lines", "match"}. Raises ExtractionError."""
+    """Read one label photo. Returns {"fields", "tracking_number", ..., "match"}. Raises ExtractionError."""
     try:
         import openai
     except ImportError:
@@ -159,6 +170,11 @@ def read_label(data, content_type):
     def field(name, limit=255):
         return (read.get(name) or "").strip()[:limit]
 
+    def printed(name, limit):
+        """Kept only when it really is in the text on the label: never a guess."""
+        value = field(name, limit)
+        return value if value and _squash(value) and _squash(value) in text else ""
+
     return {
         "fields": {
             "supplier": field("supplier"),
@@ -167,6 +183,11 @@ def read_label(data, content_type):
             "destination": field("destination"),
         },
         "tracking_number": number[:255],
+        # For the worker to check before saving. "" means: type it in.
+        # (A courier is often only a logo, so it need not be in the text.)
+        "courier": field("courier", 100),
+        "recipient_name": printed("recipient_name", 150),
+        "booking_reference": printed("booking_reference", 100),
         "lines": lines,
         "match": find_match(number, code),
     }

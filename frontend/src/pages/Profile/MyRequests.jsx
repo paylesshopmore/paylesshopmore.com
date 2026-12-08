@@ -14,6 +14,7 @@ import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Profile.module.css';
 import thread from './MyRequests.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /** '2026-12-31' as a local date (new Date() would read it as UTC midnight). */
 function localDay(iso) {
@@ -50,8 +51,8 @@ export default function MyRequests({ requests, failed, onRetry, icon }) {
   const [chosen, setChosen] = useState(undefined);
   const openId = chosen === undefined ? requests[0]?.id : chosen;
 
-  const day = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric' });
-  const moment = new Intl.DateTimeFormat(language, {
+  const day = new Intl.DateTimeFormat(intlLanguage(language), { day: 'numeric', month: 'short', year: 'numeric' });
+  const moment = new Intl.DateTimeFormat(intlLanguage(language), {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',

@@ -37,6 +37,7 @@ import AddOrderDocument from './OrderDocuments';
 import { BOOKING_DOCUMENTS_TOUR_KEY, bookingDocumentsSteps } from './bookingDocumentsTour';
 import { bookingReference } from '../../utils/bookingReference';
 import styles from './Profile.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 // One colour per status, in the same --group-* variables the shipments use
 // (see .shipment and .shipmentStatus in Profile.module.css).
@@ -87,7 +88,7 @@ function BookingDetails({ booking, onOrderUpdated }) {
   const b = (key) => t(`booking.${key}`);
   const p = (key) => t(`profile.bookings.${key}`);
   const money = new Intl.NumberFormat(language, { style: 'currency', currency: 'EUR' });
-  const when = new Intl.DateTimeFormat(language, { dateStyle: 'long', timeStyle: 'short' });
+  const when = new Intl.DateTimeFormat(intlLanguage(language), { dateStyle: 'long', timeStyle: 'short' });
 
   // Documents per store (order confirmation, invoice, track-and-trace) can be
   // added and removed until the booking is shipped or cancelled.
@@ -340,7 +341,7 @@ export default function MyBookings() {
     };
   }, [attempt]);
 
-  const day = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric' });
+  const day = new Intl.DateTimeFormat(intlLanguage(language), { day: 'numeric', month: 'short', year: 'numeric' });
   const selected = bookings.find((booking) => booking.id === openId);
 
   // A whole booking (the shipping form), or a pre-alert for one parcel that

@@ -200,6 +200,18 @@ services:
 #     dockerfile_path: backend/Dockerfile
 #     run_command: sh -c 'python manage.py send_warehouse_report --yesterday; python manage.py send_office_summary'
 #     instance_size_slug: apps-s-1vcpu-0.5gb
+#   # The daily report (docs/DAILY-REPORT.md). Runs often; it only does
+#   # something from DAILY_REPORT_TIME (08:00 Europe/Amsterdam), once a day.
+#   - name: daily-report
+#     kind: SCHEDULED
+#     schedule:
+#       cron: "*/15 * * * *"
+#       time_zone: UTC
+#     github: { repo: paylesshopmore/paylesshopmore.com, branch: main }
+#     source_dir: backend
+#     dockerfile_path: backend/Dockerfile
+#     run_command: python manage.py generate_daily_report --if-due
+#     instance_size_slug: apps-s-1vcpu-0.5gb
 #   - name: carrier-tracking
 #     kind: SCHEDULED
 #     schedule:

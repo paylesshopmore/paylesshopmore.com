@@ -136,7 +136,7 @@ The browser keeps its own copy of the idle clock (`lastHeardFromServer()` in
 
 ## 5. Two-factor authentication
 
-- TOTP (RFC 6238): 6 digits, 30-second steps, previous/current/next step accepted, replay blocked (`last_used_step`). Issuer `PayLesShopMore`.
+- TOTP (RFC 6238): 6 digits, 30-second steps, previous/current/next step accepted, replay blocked (`last_used_step`). Issuer `PayLessShopMore`.
 - Policy (`TwoFactorPolicy.mode`, Dashboard → Security): `disabled`, `optional`, `required_admins` (admins, superusers, warehouse managers), `required_all`. `DJANGO_TWO_FACTOR_MINIMUM_MODE` sets a floor the dashboard cannot go below.
 - Floor sessions (code/PIN) are not asked for 2FA.
 - 10 single-use recovery codes, hashed.

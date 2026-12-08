@@ -15,6 +15,7 @@ from rest_framework import serializers
 
 from accounts.models import Address, InvalidShipmentTransition, Package
 from accounts.serializers import PackageDocumentSerializer
+from config.phones import clean_phone
 from enquiries.models import ContactMessage, ContactReply, QuoteReply, QuoteRequest
 
 User = get_user_model()
@@ -217,6 +218,13 @@ class StaffCustomerSerializer(serializers.ModelSerializer):
             "phone_number": {"required": True, "allow_blank": False},
         }
 
+    def validate_phone_number(self, value):
+        """Stored as +31... (config/phones.py). An unchanged old number is left
+        alone, so it never blocks saving the rest of the form."""
+        if not value or (self.instance is not None and value == self.instance.phone_number):
+            return value
+        return clean_phone(value, ("NL", "CW", "AW", "BQ", "SX", "SR"))
+
     def to_internal_value(self, data):
         """Lowercase the e-mail before anything else looks at it.
 
@@ -352,6 +360,13 @@ class StaffCustomerCreateSerializer(serializers.ModelSerializer):
             # it: an agent at the destination arranges a handover by phone.
             "phone_number": {"required": True, "allow_blank": False},
         }
+
+    def validate_phone_number(self, value):
+        """Stored as +31... (config/phones.py). An unchanged old number is left
+        alone, so it never blocks saving the rest of the form."""
+        if not value or (self.instance is not None and value == self.instance.phone_number):
+            return value
+        return clean_phone(value, ("NL", "CW", "AW", "BQ", "SX", "SR"))
 
     def validate_email(self, value):
         """Lowercased, and checked for a clash in the same breath.
@@ -642,14 +657,29 @@ class StaffQuoteReplySerializer(StaffContactReplySerializer):
         model = QuoteReply
 
 
+class StaffContactMessageReplySerializer(StaffContactReplySerializer):
+    """A contact reply may also be the customer writing on their ticket."""
+
+    class Meta(StaffContactReplySerializer.Meta):
+        fields = [*StaffContactReplySerializer.Meta.fields, "from_customer"]
+        read_only_fields = fields
+
+
 class StaffContactMessageSerializer(serializers.ModelSerializer):
     # Oldest first. The views prefetch "replies__author", so listing messages
     # does not cost one extra query per row.
-    replies = StaffContactReplySerializer(many=True, read_only=True)
+    replies = StaffContactMessageReplySerializer(many=True, read_only=True)
+    # Set when this message is a support ticket (helpdesk/), else null.
+    ticket = serializers.SerializerMethodField()
+
+    def get_ticket(self, obj):
+        ticket = getattr(obj, "ticket", None)
+        return {"id": ticket.pk, "number": ticket.number, "status": ticket.status} if ticket else None
 
     class Meta:
         model = ContactMessage
         fields = [
+            "ticket",
             "id",
             "name",
             "email",

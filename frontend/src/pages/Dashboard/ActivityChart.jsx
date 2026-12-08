@@ -12,6 +12,7 @@
 
 import { useId, useState } from 'react';
 import styles from './Dashboard.module.css';
+import { dateLocale } from '../../i18n/dateLocale';
 
 const WIDTH = 1000;
 const HEIGHT = 280;
@@ -43,7 +44,7 @@ function formatDay(iso) {
   // Parsed as UTC, which is what the server counted in — reading it as local
   // time would shift a day either side of midnight.
   const date = new Date(`${iso}T00:00:00Z`);
-  return new Intl.DateTimeFormat('nl-NL', {
+  return new Intl.DateTimeFormat(dateLocale(), {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',

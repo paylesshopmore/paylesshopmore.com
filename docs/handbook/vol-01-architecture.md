@@ -1,6 +1,6 @@
 # Volume 1 — Project Overview & Architecture
 
-**PayLesShopMore Software Developer Handbook**
+**PayLessShopMore Software Developer Handbook**
 Checked against branch `main` of `paylesshopmore/paylesshopmore.com` on
 **2026-11-05**. Files cited were read on that date; if they have changed since,
 re-check the sections that cite them (list at the end of this volume).
@@ -32,7 +32,7 @@ re-check the sections that cite them (list at the end of this volume).
 
 ## 1. What the application does
 
-PayLesShopMore is a **shop-and-ship logistics service** between the
+PayLessShopMore is a **shop-and-ship logistics service** between the
 Netherlands and the Dutch Caribbean. Customers on Aruba, Bonaire and Curaçao
 buy from Dutch/European webshops (Bol.com, Coolblue, IKEA, Zalando, …), have
 the parcels delivered to the company's warehouse in the Netherlands, and the

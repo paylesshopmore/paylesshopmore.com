@@ -6,4 +6,5 @@ from . import views
 
 urlpatterns = [
     path("assistant/", views.AssistantView.as_view(), name="assistant"),
+    path("assistant/feedback/", views.AssistantFeedbackView.as_view(), name="assistant-feedback"),
 ]

@@ -72,7 +72,7 @@ def _ipwhois(ip):
     """ipwho.is: https://ipwho.is/<ip> - JSON, no key, HTTPS."""
     timeout = getattr(settings, "LOGIN_GEO_TIMEOUT_SECONDS", 3)
     url = f"https://ipwho.is/{ip}?fields=success,country,country_code,region,city,latitude,longitude"
-    request = urllib.request.Request(url, headers={"User-Agent": "PayLesShopMore-login-monitor"})
+    request = urllib.request.Request(url, headers={"User-Agent": "PayLessShopMore-login-monitor"})
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - fixed https URL
         data = json.loads(response.read(20_000).decode("utf-8"))
     if not data.get("success"):

@@ -11,6 +11,8 @@ go through the package they belong to (warehouse/shipments.py), which is
 where the rules are checked, via warehouse/operations.py.
 """
 
+import logging
+
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -68,6 +70,9 @@ def local_date(moment):
 
 def local_time(moment):
     return timezone.localtime(moment).strftime("%H:%M") if moment else None
+
+
+logger = logging.getLogger(__name__)
 
 
 class _PackageBrief(serializers.Serializer):
@@ -387,6 +392,8 @@ class WarehouseReportView(APIView):
 
         data = report.build(day)
         if request.query_params.get("export") == "csv":
+            # The file names our workers: record who took a copy (GDPR).
+            logger.info("CSV export: warehouse report for %s by account %s.", data["date"], request.user.pk)
             response = HttpResponse(report.to_csv(data), content_type="text/csv; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="warehouse-report-{data["date"]}.csv"'
             return response

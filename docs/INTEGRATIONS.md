@@ -1,4 +1,4 @@
-# Connecting other software to PayLesShopMore
+# Connecting other software to PayLessShopMore
 
 For whoever connects an outside program (accounting, a carrier, a payment
 provider) to this website. The code is in `backend/integrations/`.
@@ -7,12 +7,12 @@ Two directions:
 
 | Direction | How | You need |
 |---|---|---|
-| Your program → us | Call our API with an **API key** | A key from a PayLesShopMore admin |
+| Your program → us | Call our API with an **API key** | A key from a PayLessShopMore admin |
 | Us → your program | We POST **webhooks** to your URL | Give us an https URL; we give you a signing secret |
 
 ---
 
-## 1. Getting access (done by a PayLesShopMore admin)
+## 1. Getting access (done by a PayLessShopMore admin)
 
 Everything below is done on the dashboard page **Integrations**
 (`/dashboard/integrations`, in the sidebar under Website, admins only). The

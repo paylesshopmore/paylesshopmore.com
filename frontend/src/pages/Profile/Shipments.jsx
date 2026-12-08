@@ -34,6 +34,7 @@ import { fill } from '../../i18n/fill';
 import ShipmentDetails from './ShipmentDetails';
 import { lockText } from './shipmentLock';
 import styles from './Profile.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 
 // The three headings the list is split under, in the order they are shown,
@@ -200,7 +201,7 @@ export default function Shipments({ invoices = [] }) {
 
   // Date and time, e.g. "12 sep 2026, 16:30" - when a shipment left or
   // arrived is something customers plan around, so the time is shown too.
-  const dateFormat = new Intl.DateTimeFormat(language, {
+  const dateFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -208,17 +209,17 @@ export default function Shipments({ invoices = [] }) {
     minute: '2-digit',
   });
   // A month, for the month headings: "oktober 2026".
-  const monthFormat = new Intl.DateTimeFormat(language, {
+  const monthFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     month: 'long',
     year: 'numeric',
   });
   // A full date, for "comes first": "8 oktober".
-  const longDay = new Intl.DateTimeFormat(language, {
+  const longDay = new Intl.DateTimeFormat(intlLanguage(language), {
     day: 'numeric',
     month: 'long',
   });
   // Just the day, for the one date on a closed bar: "15 okt".
-  const shortDay = new Intl.DateTimeFormat(language, {
+  const shortDay = new Intl.DateTimeFormat(intlLanguage(language), {
     month: 'short',
     day: 'numeric',
   });

@@ -5807,3 +5807,63 @@ button.bkAction:disabled {
   white-space: nowrap;
 }
 
+
+/* ---- AI Helpdesk (pages/Dashboard/Helpdesk*.jsx) ---- */
+
+.helpdeskTabs {
+  margin-bottom: 1.2rem;
+}
+
+.helpdeskForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  max-width: 40rem;
+}
+
+.helpdeskFieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.helpdeskCheck {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 8rem;
+}
+
+.helpdeskDay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.helpdeskDay .officeInput {
+  width: auto;
+}
+
+/* The daily report (DailyReport.jsx): the queue cards, as buttons. */
+.reportCard {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reportCard:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.reportNote {
+  display: block;
+  font-size: 0.85em;
+  opacity: 0.75;
+}

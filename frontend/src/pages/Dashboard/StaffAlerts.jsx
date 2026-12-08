@@ -27,7 +27,7 @@
 //     allow sound after the person has clicked somewhere on the page, so it
 //     may stay silent right after opening the tab - that is fine).
 //   - While the tab is in the background, its title gets a counter, e.g.
-//     "(2) PayLesShopMore", so a new message is noticed from another tab.
+//     "(2) PayLessShopMore", so a new message is noticed from another tab.
 //     The counter goes away as soon as the tab is looked at again.
 //   - `onNew` is called whenever something new arrives, so the dashboard can
 //     refresh the sidebar's count pills straight away.

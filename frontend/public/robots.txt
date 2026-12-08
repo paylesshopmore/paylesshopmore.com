@@ -1,4 +1,4 @@
-# PayLesShopMore
+# PayLessShopMore
 
 # The marketing site is meant to be found. The application behind it is not:
 # these paths either need a login or are meaningless without one, and a search

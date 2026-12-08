@@ -22,6 +22,7 @@ export const PAGES = {
   home: '/',
   calculator: '/calculator',
   booking: '/booking',
+  prealert: '/prealert',
   contact: '/contact',
   faq: '/faq',
   services: '/services',

@@ -41,6 +41,7 @@ import { slugify } from '../Blog/slugify';
 import { Banner, Empty, StatusBadge } from './ui';
 import styles from './Dashboard.module.css';
 import { usePageText } from './usePageText';
+import { dateLocale } from '../../i18n/dateLocale';
 
 const COVER_TYPES = 'image/png,image/jpeg,image/webp';
 
@@ -340,7 +341,7 @@ export default function Blog() {
     }
   }
 
-  const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  const dateFormat = new Intl.DateTimeFormat(dateLocale(), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',

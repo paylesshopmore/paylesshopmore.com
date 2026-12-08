@@ -98,7 +98,7 @@ VERIFIED_KEY = "two_factor_verified_user"
 
 STEP_SECONDS = 30
 DIGITS = 6
-ISSUER = "PayLesShopMore"
+ISSUER = "PayLessShopMore"
 
 RECOVERY_CODE_COUNT = 10
 # No 0/o or 1/l/i: a recovery code is read off paper and typed by hand.
@@ -241,7 +241,7 @@ def current_step(now=None):
 
 def otpauth_uri(user, secret):
     """What the QR code holds, e.g.
-    otpauth://totp/PayLesShopMore:boss%40example.com?secret=JBSW...&issuer=PayLesShopMore
+    otpauth://totp/PayLesShopMore:boss%40example.com?secret=JBSW...&issuer=PayLessShopMore
     """
     label = quote(f"{ISSUER}:{user.email or user.username}")
     return (

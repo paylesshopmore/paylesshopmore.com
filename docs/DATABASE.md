@@ -1,6 +1,6 @@
 # Database Documentation
 
-The data model of PayLesShopMore: every table, its columns and keys, how the
+The data model of PayLessShopMore: every table, its columns and keys, how the
 tables relate, and how to change the schema safely.
 
 **Contents**

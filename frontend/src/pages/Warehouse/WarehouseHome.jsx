@@ -23,7 +23,7 @@
 //   Address:      /warehouse (the old /warehouse/packages, /measurements, /packaging, /damage and
 //                 /activity redirect here)
 //   Who can open: warehouse workers and office staff
-//   Links to:     /warehouse/scan, /warehouse/intake (New intake sheet), /warehouse/packages/:id
+//   Links to:     /warehouse/checks (the "Needs checking" numbers), /warehouse/scan, /warehouse/intake (New intake sheet), /warehouse/packages/:id
 //                 (each package)
 //   Linked from:  the warehouse menu "Home", Package page ("Back"), Set PIN, Log in, the office
 //                 Overview
@@ -38,11 +38,13 @@ import Loading from '../../components/Loading/Loading';
 import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
 import { useWarehouseAccess } from './accessContext';
+import CheckCounts from './CheckCounts';
 import { AlertIcon, ClockIcon, PackageIcon, ScanIcon, SheetIcon } from './icons';
 import { Message } from './opsUi';
 import StagePill from './StagePill';
 import { waitedFor } from './waited';
 import styles from './Home.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 const REFRESH_MS = 60_000;
 const PAGE_SIZE = 50;
@@ -120,7 +122,7 @@ function PackageRow({ row, t }) {
 
 /** "Updated 11:42", in the page's language. */
 function clock(date, language) {
-  return new Intl.DateTimeFormat(language === 'pap' ? 'nl' : language, {
+  return new Intl.DateTimeFormat(intlLanguage(language), {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
@@ -237,7 +239,7 @@ export default function WarehouseHome() {
   const current = answer.key === listKey;
   const page = current ? answer.data : null;
   const status = current ? answer.status : 'loading';
-  const today = new Intl.DateTimeFormat(language === 'pap' ? 'nl' : language, {
+  const today = new Intl.DateTimeFormat(intlLanguage(language), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -328,6 +330,9 @@ export default function WarehouseHome() {
           );
         })}
       </div>
+
+      {/* Duplicates, no customer, no measurements, no invoice. */}
+      <CheckCounts attempt={attempt} />
 
       <section className={styles.card} data-tour="wh-list" aria-labelledby="wh-list-title">
         <div className={styles.cardHead}>

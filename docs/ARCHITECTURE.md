@@ -1,6 +1,6 @@
 # Project Architecture
 
-How the pieces of PayLesShopMore fit together. For a much longer, line-by-line
+How the pieces of PayLessShopMore fit together. For a much longer, line-by-line
 walkthrough see [handbook/vol-01-architecture.md](handbook/vol-01-architecture.md);
 this document is the working summary.
 

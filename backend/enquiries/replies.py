@@ -127,6 +127,13 @@ def send_reply(message, author, body):
     if not message.handled:
         message.handled = True
         message.save(update_fields=["handled"])
+
+    # A support ticket (helpdesk/) also moves on and rings the customer's bell.
+    ticket = getattr(message, "ticket", None)
+    if ticket is not None:
+        from helpdesk.services import on_staff_reply
+
+        on_staff_reply(ticket, reply)
     return reply
 
 

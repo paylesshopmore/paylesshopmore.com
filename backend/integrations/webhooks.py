@@ -54,7 +54,7 @@ from .models import EventType, WebhookDelivery, WebhookEndpoint
 logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 10
-USER_AGENT = "PayLesShopMore-Webhooks/1"
+USER_AGENT = "PayLessShopMore-Webhooks/1"
 
 
 class UnsafeUrl(Exception):
@@ -244,7 +244,7 @@ def send_test_event(endpoint):
     delivery = WebhookDelivery.objects.create(
         endpoint=endpoint,
         event_type=EventType.PING,
-        payload={"message": "Test event from PayLesShopMore.", "sent_at": timezone.now().isoformat()},
+        payload={"message": "Test event from PayLessShopMore.", "sent_at": timezone.now().isoformat()},
     )
     from .tasks import deliver_webhook
 

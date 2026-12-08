@@ -145,3 +145,127 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---- "Speak to an employee" -------------------------------------------- */
+
+.speak {
+  align-self: flex-start;
+  /* Never squashed by a long conversation. */
+  flex-shrink: 0;
+  padding: 0.55rem 0.9rem;
+  border: none;
+  border-radius: 10px;
+  background: var(--brand-yellow);
+  color: var(--brand-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.speak:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.linkButton {
+  align-self: flex-start;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #475569;
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.support {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+  padding: 1rem;
+  overflow-y: auto;
+  background: #f5f8fb;
+  font-size: 0.9rem;
+}
+
+.supportTitle {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--brand-ink);
+}
+
+.hours {
+  margin: 0;
+  color: #475569;
+}
+
+.open {
+  color: #15803d;
+  font-weight: 600;
+}
+
+/* Call, e-mail, message: big enough to tap. */
+.option {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0.1rem;
+  min-height: 44px;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--brand-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.option:hover {
+  border-color: var(--brand-yellow-deep);
+}
+
+.ticketForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ticketForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+  color: var(--brand-ink);
+}
+
+.ticketForm input,
+.ticketForm textarea,
+.ticketForm select {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  font: inherit;
+  font-weight: 400;
+}
+
+.formNote {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.speak:focus-visible,
+.linkButton:focus-visible,
+.option:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}

@@ -61,6 +61,7 @@ import {
 import { centsToDecimal } from './invoiceMath';
 import { BootstrapScope, ConfirmDialog } from './ui';
 import { useInvoiceText } from './useInvoiceText';
+import { dateLocale } from '../../../i18n/dateLocale';
 
 // The width of an A4 sheet on screen at 100%: 210 mm at 96 dots per inch.
 const SHEET_WIDTH_PX = (210 / 25.4) * 96;
@@ -549,7 +550,7 @@ export default function InvoiceEditor() {
                   <ul className="list-unstyled small mt-2 mb-0">
                     {history.map((row) => (
                       <li key={`${row.at}-${row.action}`}>
-                        {new Date(row.at).toLocaleString('nl-NL')} — {row.action_display}
+                        {new Date(row.at).toLocaleString(dateLocale())} — {row.action_display}
                         {row.actor ? tr('editor.historyBy', { actor: row.actor }) : ''}
                         {row.totals?.total ? tr('editor.historyTotal', { total: row.totals.total.replace('.', ',') }) : ''}
                       </li>

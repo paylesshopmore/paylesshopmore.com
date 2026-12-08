@@ -72,6 +72,7 @@ from bookings.views import attachment_response
 from docreview.models import DocumentJob
 from enquiries.models import ContactMessage, QuoteRequest
 from enquiries.replies import send_quote_reply, send_reply
+from helpdesk.services import follow_message_handled
 from invoicing.errors import InvoiceAlreadyExists
 from invoicing.models import InvalidInvoiceTransition, Invoice
 from invoicing.pdf import invoice_number, render_invoice_pdf
@@ -359,7 +360,7 @@ class ContactMessageViewSet(StaffViewSet):
     serializer_class = StaffContactMessageSerializer
     # The replies (and who wrote them) are loaded in one extra query for the
     # whole page, rather than one query per message.
-    queryset = ContactMessage.objects.prefetch_related("replies__author")
+    queryset = ContactMessage.objects.select_related("ticket").prefetch_related("replies__author")
 
     # ai_topic / ai_urgency: what the AI sorted the message as (enquiries/sorting.py).
     search_fields = ("name", "email", "subject", "message", "ai_summary")
@@ -374,6 +375,13 @@ class ContactMessageViewSet(StaffViewSet):
         default=Value(1),
         output_field=IntegerField(),
     )
+
+    def perform_update(self, serializer):
+        message = serializer.save()
+        # "Mark handled" on a support ticket also moves the ticket's status.
+        ticket = getattr(message, "ticket", None)
+        if ticket is not None and "handled" in serializer.validated_data:
+            follow_message_handled(ticket, message.handled)
 
     @action(detail=False, methods=["post"])
     def sort(self, request):
@@ -756,7 +764,13 @@ class BookingViewSet(StaffViewSet):
         And giving it a shipping number sends it to the warehouse floor, to be
         received and measured before the invoice is made (send_to_warehouse).
         """
+        before = serializer.instance.status
         booking = serializer.save()
+        # Who moved it, and when (the log line carries the time).
+        if booking.status != before:
+            logger.info(
+                "Booking %s status %s -> %s by account %s.", booking.pk, before, booking.status, self.request.user.pk
+            )
         follow_booking_status(booking, actor=self.request.user)
         send_to_warehouse(booking, actor=self.request.user)
 

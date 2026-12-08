@@ -2,6 +2,7 @@
 //
 // The office's home page, top to bottom in the order it gets read:
 //
+//   0. The saved daily report (DailyReport.jsx) and the live summary.
 //   1. What needs a person now - the work queues, each one tap from its list.
 //   2. Where the business stands - headline numbers and how they moved.
 //   3. The shape of the period - the activity chart - beside a live look at
@@ -26,9 +27,11 @@ import { useLanguage } from '../../i18n/useLanguage';
 import Loading from '../../components/Loading/Loading';
 import ConnectionError from '../../components/ConnectionError/ConnectionError';
 import ActivityChart from './ActivityChart';
+import DailyReport from './DailyReport';
 import { Donut } from './gauges';
 import { StatusBadge } from './ui';
 import { PACKAGE_TONES, QUOTE_TONES } from './statuses';
+import { change } from './trend';
 import { formatDate, formatMoney, formatWeight } from './format';
 import styles from './Dashboard.module.css';
 
@@ -39,22 +42,6 @@ function greetingKey(hour) {
   if (hour < 12) return 'morning';
   if (hour < 18) return 'afternoon';
   return 'evening';
-}
-
-/**
- * The change from the previous period, or null when there is nothing honest
- * to say. A rise from zero is worded rather than given an infinite percentage.
- */
-function change(trend, t) {
-  if (!trend) return null;
-  const { current, previous } = trend;
-  if (current === previous) return { direction: 'flat', text: t('dashboard.office.overview.stats.noChange') };
-  if (previous === 0) return { direction: 'up', text: fill(t('dashboard.office.overview.stats.fromNone'), { count: current }) };
-  const percent = Math.round(((current - previous) / previous) * 100);
-  return {
-    direction: current > previous ? 'up' : 'down',
-    text: `${percent > 0 ? '+' : ''}${percent}%`,
-  };
 }
 
 const ARROWS = { up: '▲', down: '▼', flat: '–' };
@@ -81,15 +68,21 @@ function Queue({ name, count, to }) {
 
 function Stat({ label, value, to, trend, note }) {
   const { t } = useLanguage();
-  const moved = change(trend, t);
+  const moved = change(trend);
+  const words = (key) => t(`dashboard.office.overview.stats.${key}`);
   return (
     <Link to={to} className={styles.stat}>
       <span className={styles.statLabel}>{label}</span>
       <span className={styles.statValue}>{value}</span>
       {moved ? (
         <span className={`${styles.statDelta} ${styles[`kpiDelta_${moved.direction}`]}`}>
-          <span aria-hidden="true">{ARROWS[moved.direction]}</span> {moved.text}
-          <span className={styles.statDeltaNote}> {t('dashboard.office.overview.stats.vsPrevious')}</span>
+          <span aria-hidden="true">{ARROWS[moved.direction]}</span>{' '}
+          {moved.percent === null
+            ? words('fromNone')
+            : moved.direction === 'flat'
+              ? words('noChange')
+              : `${moved.percent > 0 ? '+' : ''}${moved.percent}%`}
+          {moved.percent !== null && <span className={styles.statDeltaNote}> {words('vsPrevious')}</span>}
         </span>
       ) : (
         <span className={styles.statNote}>{note}</span>
@@ -370,6 +363,9 @@ export default function Overview() {
         </div>
       </div>
 
+      {/* The saved morning report (DailyReport.jsx). */}
+      <DailyReport />
+
       {/* 0. The daily summary: what to start with, and yesterday */}
       <DailySummary />
 
@@ -402,7 +398,7 @@ export default function Overview() {
             note={fill(t('dashboard.office.overview.stats.awaitingPayment'), { count: awaitingPayment })}
           />
           <Stat label={t('dashboard.office.overview.stats.invoices')} value={invoices.recent ?? 0} to="/dashboard/invoices" trend={invoices.trend} />
-          <Stat label={t('dashboard.office.overview.stats.customers')} value={customers.total ?? 0} to="/dashboard/customers" trend={customers.trend} />
+          <Stat label={t('dashboard.office.overview.stats.customers')} value={customers.recent ?? 0} to="/dashboard/customers" trend={customers.trend} />
         </div>
       </section>
 

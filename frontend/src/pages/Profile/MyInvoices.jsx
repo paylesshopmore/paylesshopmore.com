@@ -11,6 +11,7 @@
 
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Profile.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /**
  * The invoice's date as a Date. `datedOn` is a calendar day ('2026-10-15');
@@ -35,7 +36,7 @@ function invoiceDay({ datedOn, sentAt }) {
 export default function MyInvoices({ invoices, failed, onRetry, icon }) {
   const { t, language } = useLanguage();
 
-  const dateFormat = new Intl.DateTimeFormat(language, {
+  const dateFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

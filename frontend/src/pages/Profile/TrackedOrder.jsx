@@ -29,6 +29,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import ShipmentDetails from './ShipmentDetails';
 import styles from './Profile.module.css';
 import { lockText } from './shipmentLock';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /**
  * @param {object} props
@@ -40,7 +41,7 @@ import { lockText } from './shipmentLock';
 export default function TrackedOrder({ result, invoices = [] }) {
   const { t, language } = useLanguage();
   const d = (key, values) => fill(t(`tracking.details.${key}`), values);
-  const dateFormat = new Intl.DateTimeFormat(language, {
+  const dateFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

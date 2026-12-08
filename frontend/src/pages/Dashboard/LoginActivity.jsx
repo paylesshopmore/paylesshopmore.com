@@ -52,6 +52,7 @@ import { Banner, Empty, Pagination, SearchInput, Toolbar } from './ui';
 import styles from './Dashboard.module.css';
 import { useCollection } from './useCollection';
 import { usePageText } from './usePageText';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 // How often the cards and the map reload by themselves.
 const REFRESH_MS = 30_000;
@@ -188,7 +189,7 @@ export default function LoginActivity() {
 
   // ---- words for the map's popups ------------------------------------------
   const text = useMemo(() => {
-    const when = new Intl.DateTimeFormat(language, {
+    const when = new Intl.DateTimeFormat(intlLanguage(language), {
       day: 'numeric',
       month: 'long',
       year: 'numeric',

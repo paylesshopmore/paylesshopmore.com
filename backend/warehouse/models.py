@@ -59,6 +59,9 @@ class NotReleased(Exception):
     """
 
 
+from .matching_keys import courier_key, tracking_key  # noqa: E402
+
+
 class IntakeSheet(models.Model):
     """One intake sheet - one delivery of goods, received at the warehouse."""
 
@@ -218,6 +221,12 @@ class IntakeSheet(models.Model):
     # when nobody tapped it into a box, and so a wrong box can be checked
     # against what was really printed.
     label_scans = models.JSONField(default=list, blank=True)
+
+    # The courier and tracking number from shipment_details, tidied up so two
+    # sheets can be compared ("3s abc 123" and "3SABC123" are one number).
+    # Filled in by save(); only used to find possible duplicates (checks.py).
+    tracking_key = models.CharField(max_length=64, blank=True, editable=False, db_index=True)
+    courier_key = models.CharField(max_length=40, blank=True, editable=False)
 
     # Naam werknemer - the person who signs the sheet off.
     #
@@ -379,6 +388,16 @@ class IntakeSheet(models.Model):
             # The dashboard's default view: one status, newest first.
             models.Index(fields=["status", "-created_at"]),
         ]
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or "shipment_details" in update_fields:
+            details = self.shipment_details or {}
+            self.tracking_key = tracking_key(details.get("tracking_number", ""))
+            self.courier_key = courier_key(details.get("carrier", ""))
+            if update_fields is not None:
+                kwargs["update_fields"] = [*update_fields, "tracking_key", "courier_key"]
+        return super().save(*args, **kwargs)
 
     def clean(self):
         """Checks for the Django admin's form."""
@@ -1385,6 +1404,50 @@ class IntakeReview(KeepsNames, AppendOnlyModel):
 
     def __str__(self):
         return f"Sheet {self.sheet_id}: {self.get_decision_display()}"
+
+
+class IntakeCheck(KeepsNames, AppendOnlyModel):
+    """What an employee confirmed, flagged or corrected about a sheet's checks
+    (warehouse/checks.py). Immutable: a later decision is a new row, and the
+    newest row about a pair of sheets is the one that counts.
+
+    Linking a customer is recorded in IntakeAssignment above.
+    """
+
+    class Kind(models.TextChoices):
+        # A possible duplicate (`other` is the sheet it matched).
+        DUPLICATE_FLAGGED = "duplicate_flagged", "Possible duplicate flagged for review"
+        MULTI_PIECE = "multi_piece", "Confirmed: one shipment in several pieces"
+        NOT_DUPLICATE = "not_duplicate", "Confirmed: not a duplicate"
+        DUPLICATE = "duplicate", "Confirmed: a duplicate"
+        # Nobody clearly owns it: left unassigned for a person to look at.
+        CUSTOMER_UNCLEAR = "customer_unclear", "Customer unclear, flagged for review"
+        # The courier, tracking number, recipient or reference was filled in
+        # or changed (`detail`: {field: {"from", "to", "read"}}).
+        LABEL_FIELDS = "label_fields", "Label details saved"
+
+    # CASCADE: only an empty sheet can be deleted, and it has no checks.
+    sheet = models.ForeignKey(IntakeSheet, on_delete=models.CASCADE, related_name="checks")
+    other = models.ForeignKey(
+        IntakeSheet, on_delete=models.CASCADE, null=True, blank=True, related_name="+"
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    note = models.CharField(max_length=500, blank=True)
+    detail = models.JSONField(default=dict, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="intake_checks"
+    )
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    # The name as it was when this happened (accounts/identity.py).
+    NAMES = {"user": "user_name"}
+    user_name = models.CharField(max_length=300, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Sheet {self.sheet_id}: {self.get_kind_display()}"
 
 
 class WarehouseAccess(models.Model):

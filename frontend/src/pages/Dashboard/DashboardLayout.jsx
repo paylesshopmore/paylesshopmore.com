@@ -57,6 +57,8 @@ const GROUPS = [
     tour: 'overview',
     links: [
       { to: '/dashboard', labelKey: 'dashboard.office.nav.overview', icon: HouseIcon, end: true },
+      // Also on the Overview; this entry is how a warehouse manager gets it.
+      { to: '/dashboard/daily-report', labelKey: 'dashboard.office.nav.dailyReport', icon: ChartIcon, floorManagers: true },
       // How one month went, compared with the month before - see Reports.jsx.
       { to: '/dashboard/reports', labelKey: 'dashboard.office.nav.reports', icon: ChartIcon },
     ],
@@ -70,6 +72,8 @@ const GROUPS = [
       { to: '/dashboard/offers', labelKey: 'dashboard.office.nav.offers', icon: ReceiptIcon },
       { to: '/dashboard/bookings', labelKey: 'dashboard.office.nav.bookings', icon: BookmarkIcon, pill: (o) => o?.bookings?.new },
       { to: '/dashboard/messages', labelKey: 'dashboard.office.nav.messages', icon: MailIcon, pill: (o) => o?.messages.unhandled },
+      // Support tickets, AI chats and what the AI knows - see Helpdesk.jsx.
+      { to: '/dashboard/helpdesk', labelKey: 'dashboard.office.nav.helpdesk', icon: HelpIcon },
       // Website feedback and delivery reviews (Feedback.jsx).
       { to: '/dashboard/feedback', labelKey: 'dashboard.office.nav.feedback', icon: MailIcon },
     ],
@@ -372,7 +376,7 @@ export default function DashboardLayout() {
       >
         <Link to={managerOnly ? MANAGER_HOME : '/dashboard'} className={styles.brand} onClick={closeNav}>
           <span className={styles.brandText}>
-            PayLesShopMore<span className={styles.brandDot}>.com</span>
+            PayLessShopMore<span className={styles.brandDot}>.com</span>
             <span className={styles.brandSub}>{t('dashboard.office.brandSub')}</span>
           </span>
         </Link>
@@ -460,7 +464,7 @@ export default function DashboardLayout() {
           </button>
 
           <Link to="/dashboard" className={styles.topBrand}>
-            PayLesShopMore
+            PayLessShopMore
           </Link>
 
           <form

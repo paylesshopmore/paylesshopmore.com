@@ -555,7 +555,7 @@ class WriteContractTests(DashboardContractTestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json()["phone_number"], "+599 9 111 2222")
+        self.assertEqual(response.json()["phone_number"], "+59991112222")
 
     def test_a_customer_address_is_added_and_then_corrected(self):
         url = reverse("staff-customer-address", args=[self.customer.pk])

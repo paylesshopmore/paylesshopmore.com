@@ -14,6 +14,7 @@ from django.contrib import admin
 from .models import (
     FreedReference,
     IntakeActivity,
+    IntakeCheck,
     IntakeDeletion,
     IntakeNumber,
     IntakeSheet,
@@ -189,3 +190,10 @@ class IntakeActivityAdmin(ReadOnlyAdmin):
     list_display = ("timestamp", "reference", "action", "user_name", "user")
     list_filter = ("action",)
     search_fields = ("reference", "user_name", "user__email")
+
+
+# Duplicate flags, confirmations and corrections (warehouse/checks.py).
+@admin.register(IntakeCheck)
+class IntakeCheckAdmin(ReadOnlyAdmin):
+    list_display = ("created_at", "sheet", "kind", "other", "user_name")
+    list_filter = ("kind",)

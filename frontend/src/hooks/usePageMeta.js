@@ -20,7 +20,7 @@
 
 import { useEffect } from 'react';
 
-const SITE_NAME = 'PayLesShopMore';
+const SITE_NAME = 'PayLessShopMore';
 const SITE_URL = 'https://paylesshopmore.com';
 
 // What index.html says. Restored on unmount so a page that sets a title cannot
@@ -58,7 +58,7 @@ function setCanonical(href) {
 
 /**
  * @param title       The page's own name. The site name is appended, so pass
- *                    "Tracking", not "Tracking — PayLesShopMore".
+ *                    "Tracking", not "Tracking — PayLessShopMore".
  * @param description One or two sentences. Falls back to the site default.
  * @param path        Canonical path, e.g. "/destinations/aruba". Defaults to
  *                    the URL actually being viewed, which is right for every

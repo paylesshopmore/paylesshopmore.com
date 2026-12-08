@@ -15,6 +15,8 @@ from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
+from config.phones import clean_phone
+
 from .identity import identity_is_locked, record_identity_change
 from .models import Address, Package, PackageDocument
 from .public import public_stage_index, public_stages
@@ -99,6 +101,13 @@ class UserSerializer(serializers.ModelSerializer):
         write_only=True, required=False, allow_blank=True, style={"input_type": "password"}
     )
 
+    def validate_phone_number(self, value):
+        """Stored as +31... (config/phones.py). An unchanged old number is left
+        alone, so it never blocks saving the rest of the form."""
+        if not value or (self.instance is not None and value == self.instance.phone_number):
+            return value
+        return clean_phone(value, ("NL", "CW", "AW", "BQ", "SX", "SR"))
+
     def to_internal_value(self, data):
         return super().to_internal_value(lowercase_email(data))
 
@@ -177,6 +186,13 @@ class SignupSerializer(serializers.ModelSerializer):
             "email": {"required": True},
             "phone_number": {"required": True, "allow_blank": False},
         }
+
+    def validate_phone_number(self, value):
+        """Stored as +31... (config/phones.py). An unchanged old number is left
+        alone, so it never blocks saving the rest of the form."""
+        if not value or (self.instance is not None and value == self.instance.phone_number):
+            return value
+        return clean_phone(value, ("NL", "CW", "AW", "BQ", "SX", "SR"))
 
     def to_internal_value(self, data):
         # Addresses differ only by case in practice; store and compare lower.

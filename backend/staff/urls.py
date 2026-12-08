@@ -4,6 +4,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from blog.views import StaffBlogPostViewSet
+from dailyreport.views import DailyReportView
 from docreview.views import DocumentJobViewSet
 from warehouse.photo_views import PhotoReviewViewSet
 from feedback.views import StaffFeedbackViewSet
@@ -11,6 +12,7 @@ from offers.views import OfferViewSet
 from ops import views as ops_views
 from shops.views import ShopViewSet
 from warehouse import access as warehouse_access
+from warehouse import checks as warehouse_checks
 from warehouse import manager as warehouse_manager
 from warehouse import records as warehouse_records
 from warehouse import review as warehouse_review
@@ -82,6 +84,8 @@ router.register(
 
 urlpatterns = [
     path("overview/", views.OverviewView.as_view(), name="staff-overview"),
+    # The saved morning report (dailyreport/).
+    path("daily-report/", DailyReportView.as_view(), name="staff-daily-report"),
     # The daily summary on the Overview page (staff/daily_summary.py).
     path("summary/", views.DailySummaryView.as_view(), name="staff-daily-summary"),
     # The monthly report: one month's figures, the month before, and a year
@@ -130,6 +134,23 @@ urlpatterns = [
     ),
     # The warehouse manager's dashboard (/warehouse/manager): the overview
     # numbers and the activity log. Admins and warehouse managers.
+    # Possible duplicates, unassigned, missing measurements, needs invoice:
+    # the counts and the lists behind them (warehouse/checks.py).
+    path(
+        "warehouse/checks/",
+        warehouse_checks.CheckCountsView.as_view(),
+        name="staff-warehouse-checks",
+    ),
+    path(
+        "warehouse/checks/<str:name>/",
+        warehouse_checks.CheckListView.as_view(),
+        name="staff-warehouse-check-list",
+    ),
+    path(
+        "warehouse/duplicates/",
+        warehouse_checks.DuplicateLookupView.as_view(),
+        name="staff-warehouse-duplicates",
+    ),
     # Which existing customer goods belong to (warehouse/customers.py).
     path(
         "warehouse/customers/",

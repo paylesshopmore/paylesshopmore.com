@@ -26,3 +26,6 @@ openai==3.37.0
 # (docreview/pipeline.py, pdf_text). Pure Python.
 pypdf==6.21.2
 stripe==17.1.0
+# Phone numbers checked and stored as +31... (config/phones.py): the Python port
+# of Google's libphonenumber. Pure Python.
+phonenumbers==9.0.45

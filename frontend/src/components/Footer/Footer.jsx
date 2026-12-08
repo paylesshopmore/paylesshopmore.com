@@ -56,7 +56,7 @@ export default function Footer() {
           {/* Brand block */}
           <div className={styles.brand}>
             <NavLink to="/" className={styles.logo}>
-              PayLesShopMore<span className={styles.dot}>.com</span>
+              PayLessShopMore<span className={styles.dot}>.com</span>
             </NavLink>
             <p className={styles.tagline}>{t('footer.tagline')}</p>
 

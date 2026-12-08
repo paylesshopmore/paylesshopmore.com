@@ -838,7 +838,7 @@ class CustomerEditTests(StaffApiTestCase):
 
         profile = self.customer_profile()
         self.assertEqual(profile["first_name"], "Voorbeeldje")
-        self.assertEqual(profile["phone_number"], "+599 9 000 1111")
+        self.assertEqual(profile["phone_number"], "+59990001111")
 
     def test_a_customers_own_edit_is_what_the_dashboard_then_shows(self):
         """The same link, read the other way round."""

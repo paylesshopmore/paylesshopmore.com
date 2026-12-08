@@ -2,8 +2,10 @@
 import Slideshow from '../Slideshow/Slideshow';
 import { containerShip } from '../../images/optimized/photos';
 import styles from './Hero.module.css';
+import { useLanguage } from '../../i18n/useLanguage';
 
 export default function Hero() {
+  const { t } = useLanguage();
   return (
     <div className={styles.hero}>
       <div className={styles.picture}>
@@ -16,7 +18,7 @@ export default function Hero() {
           sizes="(max-width: 900px) 100vw, 50vw"
           width={containerShip.width}
           height={containerShip.height}
-          alt="Container ship loaded with freight in port"
+          alt={t('pictures.ship')}
           className={styles.pictureImage}
           // The one image on the site that must not be lazy: it is the first
           // thing above the fold, and deferring it is deferring the page.

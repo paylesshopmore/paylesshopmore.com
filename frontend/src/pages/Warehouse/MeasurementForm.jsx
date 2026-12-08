@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MEASUREMENT_LIMITS, errorMessage, fieldError, saveMeasurement } from '../../api/warehouse';
 import { fill } from '../../i18n/fill';
 import { useLanguage } from '../../i18n/useLanguage';
+import { weightWarning } from '../../utils/weightCheck';
 import { MEASUREMENT_FIELDS, derived, toPayload, validateMeasurement } from './measurement';
 import { Message } from './opsUi';
 import styles from './Ops.module.css';
@@ -57,6 +58,8 @@ export default function MeasurementForm({
 
   const errors = validateMeasurement(values, t);
   const figures = derived(values);
+  // A hint only: the save button works as always.
+  const heavy = weightWarning(shipment.description, values.weight_kg);
   const current = shipment.measurement;
 
   function set(field, value) {
@@ -153,6 +156,12 @@ export default function MeasurementForm({
           );
         })}
       </div>
+
+      {heavy && (
+        <Message tone="info">
+          {fill(t('dashboard.flow.measure.weightUnusual'), { item: heavy.item, low: heavy.low, high: heavy.high })}
+        </Message>
+      )}
 
       <dl className={styles.results} aria-live="polite">
         <div className={styles.result}>

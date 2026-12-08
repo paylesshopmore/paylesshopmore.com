@@ -17,6 +17,7 @@ import {
   listIntakeSheets,
   lookupCustomers,
 } from '../../api/staff';
+import { suggestCustomers } from '../../api/warehouseChecks';
 import { renderWithProviders } from '../../test/utils';
 import AssignCustomer from './AssignCustomer';
 import UnassignedQueue from './UnassignedQueue';
@@ -27,6 +28,9 @@ vi.mock('../../api/staff', () => ({
   listIntakeSheets: vi.fn(),
   lookupCustomers: vi.fn(),
 }));
+
+// Answers nothing unless a test says so, so the search tests see no suggestions.
+vi.mock('../../api/warehouseChecks', () => ({ suggestCustomers: vi.fn() }));
 
 const auth = { user: null };
 vi.mock('../../auth/useAuth', () => ({ useAuth: () => auth }));
@@ -90,6 +94,7 @@ beforeEach(() => {
   lookupCustomers.mockReset().mockResolvedValue({ results: [KLAAS], too_many: false });
   assignIntakeCustomer.mockReset().mockResolvedValue({ ...SHEET, customer: { id: 12, name: 'Klaas Klant' } });
   listIntakeSheets.mockReset();
+  suggestCustomers.mockReset();
 });
 
 describe('finding the customer', () => {
@@ -192,6 +197,41 @@ describe('confirming', () => {
     await user.click(screen.getByRole('button', { name: /Yes, these are/ }));
 
     expect(await screen.findByText('This sheet has gone to the office. Reopen it first.')).toBeInTheDocument();
+  });
+});
+
+describe('suggestions from our records', () => {
+  it('says why, and links only after "Yes" - recording the reason', async () => {
+    const user = userEvent.setup();
+    suggestCustomers.mockResolvedValue({
+      clear: true,
+      suggestions: [
+        { customer: KLAAS, strong: true, reasons: [{ code: 'prealert_tracking', value: 'PA-7' }], package: 5, booking: null },
+      ],
+    });
+    renderAssign();
+
+    expect(await screen.findByText('Pre-alert PA-7 has this tracking number')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Check and choose' }));
+    expect(assignIntakeCustomer).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Yes, these are Klaas Klant’s goods' }));
+
+    expect(assignIntakeCustomer).toHaveBeenCalledWith(41, {
+      customer: 12,
+      package: 5,
+      matched_by: 'Pre-alert PA-7 has this tracking number',
+    });
+  });
+
+  it('warns when only the name matches', async () => {
+    suggestCustomers.mockResolvedValue({
+      clear: false,
+      suggestions: [{ customer: KARIN, strong: false, reasons: [{ code: 'name', value: 'Karin Klant' }] }],
+    });
+    renderAssign();
+
+    expect(await screen.findByText(/No clear match/)).toBeInTheDocument();
+    expect(screen.getByText('Name only - check carefully')).toBeInTheDocument();
   });
 });
 

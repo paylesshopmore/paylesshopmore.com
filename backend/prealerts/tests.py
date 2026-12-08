@@ -389,7 +389,7 @@ class PreAlertReadTests(PreAlertTestCase):
 
 
 class CompanyAddressTests(PreAlertTestCase):
-    """Delivering to the PayLesShopMore address instead of a home address."""
+    """Delivering to the PayLessShopMore address instead of a home address."""
 
     def test_the_company_address_is_written_on_the_pre_alert(self):
         response = self.send(consignee_address=None, deliver_to_company="true")

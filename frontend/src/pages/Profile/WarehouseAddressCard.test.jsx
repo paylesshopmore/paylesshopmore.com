@@ -16,13 +16,11 @@ beforeEach(() => {
 });
 
 describe('WarehouseAddressCard', () => {
-  it('shows their first name and our name as the last name', () => {
+  it('shows their full name as the first name and our name as the last name', () => {
     renderWithProviders(<WarehouseAddressCard {...KLAAS} />);
 
-    expect(screen.getByRole('button', { name: /^Copy: First name.* Klaas$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Copy: First name.* Klaas Klant$/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Copy: Last name.* Pay less Shop More$/ })).toBeInTheDocument();
-    // Their own last name is not used here.
-    expect(screen.queryByText('Klant')).toBeNull();
     expect(screen.queryByText(/PLSM-C/)).toBeNull();
     expect(screen.getByText('Hertzstraat 10')).toBeInTheDocument();
     expect(screen.getByText('2652 XX')).toBeInTheDocument();
@@ -38,8 +36,8 @@ describe('WarehouseAddressCard', () => {
     const user = userEvent.setup();
     renderWithProviders(<WarehouseAddressCard {...KLAAS} />);
 
-    await user.click(screen.getByRole('button', { name: /^Copy: First name.* Klaas$/ }));
-    expect(await navigator.clipboard.readText()).toBe('Klaas');
+    await user.click(screen.getByRole('button', { name: /^Copy: First name.* Klaas Klant$/ }));
+    expect(await navigator.clipboard.readText()).toBe('Klaas Klant');
   });
 
   it('copies the whole address as on an envelope', async () => {
@@ -48,7 +46,7 @@ describe('WarehouseAddressCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Copy the whole address' }));
     expect(await navigator.clipboard.readText()).toBe(
-      ['Klaas Pay less Shop More', 'Hertzstraat 10', '2652 XX Berkel en Rodenrijs', 'Netherlands'].join(
+      ['Klaas Klant Pay less Shop More', 'Hertzstraat 10', '2652 XX Berkel en Rodenrijs', 'Netherlands'].join(
         '\n',
       ),
     );

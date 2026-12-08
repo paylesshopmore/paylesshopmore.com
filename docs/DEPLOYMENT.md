@@ -1,6 +1,6 @@
 # Deployment
 
-How PayLesShopMore runs in production, how to configure it, how to update it
+How PayLessShopMore runs in production, how to configure it, how to update it
 and how to protect its data. The original step-by-step notes are kept at the
 repository root: [`../DEPLOYMENT.md`](../DEPLOYMENT.md) and
 [`../DIGITALOCEAN_DEPLOYMENT.md`](../DIGITALOCEAN_DEPLOYMENT.md). When a

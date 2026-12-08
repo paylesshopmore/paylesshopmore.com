@@ -21,6 +21,7 @@ import Loading from '../../components/Loading/Loading';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Blog.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 export default function Blog() {
   const { t, language } = useLanguage();
@@ -48,7 +49,7 @@ export default function Blog() {
     };
   }, [language, attempt]);
 
-  const dateFormat = new Intl.DateTimeFormat(language, {
+  const dateFormat = new Intl.DateTimeFormat(intlLanguage(language), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

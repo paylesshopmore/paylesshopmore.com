@@ -12,7 +12,7 @@
 // out, matching robots.txt.
 
 export const SITE = {
-  name: 'PayLesShopMore',
+  name: 'PayLessShopMore',
   url: 'https://paylesshopmore.com',
   // The card image used when a route does not name its own.
   image: 'https://paylesshopmore.com/og-image.jpg',
@@ -126,7 +126,7 @@ export const PUBLIC_ROUTES = [
     path: '/about-us',
     title: 'About us',
     description:
-      'PayLesShopMore has been in business for 14 years: shopping from Dutch ' +
+      'PayLessShopMore has been in business for 14 years: shopping from Dutch ' +
       'webshops and shipping to Aruba, Bonaire and Curaçao, without VAT.',
   },
   {

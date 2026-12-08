@@ -23,13 +23,21 @@
 // Only the first kind is shown. It lives in memory only - not in storage,
 // because it may hold names and addresses.
 //
+// A PERSON: `offerHuman` turns on when the server says one should take over,
+// or the customer presses "This didn't help". `conversationId` is the chat as
+// the server stored it, so a support ticket can include it.
+//
+// Signing out (or switching account) wipes the conversation, so the next
+// person at this screen never reads the last one's shipments.
+//
 // `enabled` is false until the server says a key is set; the robot shows no
 // chat until then.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { askAssistant, assistantEnabled } from '../../api/assistant';
+import { askAssistant, assistantEnabled, sendNotHelpful } from '../../api/assistant';
 import { API_ERRORS } from '../../api/client';
+import { useAuth } from '../../auth/useAuth';
 import { useLanguage } from '../../i18n/useLanguage';
 import { ChatContext, MAX_LENGTH } from './chatContext';
 import { runTool } from './tools';
@@ -54,6 +62,8 @@ export default function ChatProvider({ children }) {
   const { language } = useLanguage();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
 
   const [enabled, setEnabled] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -61,6 +71,12 @@ export default function ChatProvider({ children }) {
   const [busy, setBusy] = useState(false);
   // Translation key of the last failure, shown under the messages.
   const [errorKey, setErrorKey] = useState(null);
+  const [offerHuman, setOfferHuman] = useState(false);
+  const [conversationId, setConversationId] = useState(null);
+  const conversationRef = useRef(null);
+  // Goes up when the conversation is wiped, so an answer still on its way for
+  // the old one is thrown away.
+  const generation = useRef(0);
 
   // The page as it is now, for tools that run after an `await`.
   const pathnameRef = useRef(pathname);
@@ -70,6 +86,24 @@ export default function ChatProvider({ children }) {
   // The conversation as it is now, so send() always builds on the latest.
   const historyRef = useRef(history);
   const busyRef = useRef(false);
+
+  // Signed out or switched account: start with an empty chat. (Signing IN
+  // keeps it - it is the same person.)
+  const previousUser = useRef(userId);
+  useEffect(() => {
+    const before = previousUser.current;
+    previousUser.current = userId;
+    if (before === null || before === userId) return;
+    generation.current += 1;
+    historyRef.current = [];
+    conversationRef.current = null;
+    busyRef.current = false;
+    setHistory([]);
+    setConversationId(null);
+    setOfferHuman(false);
+    setErrorKey(null);
+    setBusy(false);
+  }, [userId]);
 
   // Ask once whether the chat is on. Any failure just leaves it off.
   useEffect(() => {
@@ -88,6 +122,7 @@ export default function ChatProvider({ children }) {
       const content = text.trim().slice(0, MAX_LENGTH);
       if (!content || busyRef.current) return;
 
+      const mine = generation.current;
       let conversation = [...historyRef.current, { role: 'user', content }];
       const update = (next) => {
         historyRef.current = next;
@@ -104,7 +139,14 @@ export default function ChatProvider({ children }) {
             messages: recent(conversation),
             language,
             page: pathnameRef.current,
+            conversationId: conversationRef.current ?? undefined,
           });
+          if (mine !== generation.current) return;
+          if (answer.conversation_id) {
+            conversationRef.current = answer.conversation_id;
+            setConversationId(answer.conversation_id);
+          }
+          if (answer.offer_human) setOfferHuman(true);
           const additions = [];
           if (answer.reply) additions.push({ role: 'assistant', content: answer.reply });
           for (const call of answer.tool_calls ?? []) {
@@ -121,18 +163,38 @@ export default function ChatProvider({ children }) {
           if (!answer.tool_calls?.length) break;
         }
       } catch (error) {
+        if (mine !== generation.current) return;
         setErrorKey(error?.code === API_ERRORS.RATE_LIMITED ? 'chat.errors.tooMany' : 'chat.errors.unavailable');
       } finally {
-        busyRef.current = false;
-        setBusy(false);
+        if (mine === generation.current) {
+          busyRef.current = false;
+          setBusy(false);
+        }
       }
     },
     [language, navigate],
   );
 
+  const notHelpful = useCallback(() => {
+    setOfferHuman(true);
+    // Losing this note to a bad connection is fine: the button still shows.
+    if (conversationRef.current) sendNotHelpful(conversationRef.current)?.catch(() => {});
+  }, []);
+
   const value = useMemo(
-    () => ({ enabled, history, busy, errorKey, chatOpen, setChatOpen, send }),
-    [enabled, history, busy, errorKey, chatOpen, send],
+    () => ({
+      enabled,
+      history,
+      busy,
+      errorKey,
+      chatOpen,
+      setChatOpen,
+      send,
+      offerHuman,
+      conversationId,
+      notHelpful,
+    }),
+    [enabled, history, busy, errorKey, chatOpen, send, offerHuman, conversationId, notHelpful],
   );
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;

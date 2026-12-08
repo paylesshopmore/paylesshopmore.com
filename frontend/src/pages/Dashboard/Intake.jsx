@@ -55,6 +55,7 @@ import IntakeProducts from './IntakeProducts';
 import { SHIPMENT_DETAILS } from '../../ocr/labelFields';
 import LabelMeasurement from './LabelMeasurement';
 import LabelReader from './LabelReader';
+import DuplicateWarning from '../Warehouse/DuplicateWarning';
 import Measurements from './Measurements';
 import { EMPTY_LINE, isComplete, toLine, toLinePayload, totalsFor } from './measure';
 import { useCollection } from './useCollection';
@@ -391,19 +392,23 @@ const REVIEW_TONES = {
   completed: 'neutral',
 };
 
-export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChange }) {
+export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChange, initialStep }) {
   const d = usePageText('intake');
   const r = usePageText('warehouseReview');
   const n = usePageText('warehouseIntakes');
   const c = usePageText('common');
-  // The label reader's words, for the tracking-number line in Notes.
+  // The label reader's words.
   const dc = usePageText('intakeCamera');
+  const w = usePageText('warehouseChecks');
+  // A label was scanned while this form was open: ask to check what it read.
+  const [checkLabel, setCheckLabel] = useState(false);
   const [draft, setDraft] = useState(() => toDraft(sheet));
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   // Which wizard step is open (an index into STEPS).
-  const [step, setStep] = useState(0);
+  // `initialStep`: a link can open straight at one part ("measure").
+  const [step, setStep] = useState(() => Math.max(STEPS.findIndex((item) => item.key === initialStep), 0));
   // Step by step, or the whole form at once (the switch above the form).
   const [mode, setMode] = useState(readMode);
 
@@ -623,8 +628,10 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
   }
 
   // Every label read is kept with the sheet exactly as read.
-  function keepScan({ lines, source }) {
+  function keepScan({ lines, source, fields }) {
+    setCheckLabel(true);
     const scan = {
+      ...(fields && { fields }),
       lines: lines.slice(0, 120).map((line) => line.slice(0, 300)),
       source,
       read_at: new Date().toISOString(),
@@ -741,12 +748,12 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
 
   // "Scan label" read by AI (LabelReader, backend warehouse/label_ai.py):
   // the boxes the AI could fill, but only the ones still empty - nothing the
-  // worker typed is replaced. The tracking number goes in Notes, because the
-  // sheet's own reference is given by the server. Returns which boxes were
-  // filled, for the "Filled in by AI: ..." line.
-  function fillFromLabel({ fields = {}, tracking_number: trackingNumber }) {
+  // worker typed is replaced. The sheet's own reference is given by the
+  // server, so a number from the label goes in Shipment details. Returns
+  // which boxes were filled, for the "Filled in by AI: ..." line.
+  function fillFromLabel({ fields = {}, tracking_number: trackingNumber, courier, booking_reference: reference }) {
     const filled = [];
-    const next = { ...draft };
+    const next = { ...draft, shipment_details: { ...draft.shipment_details } };
     for (const field of ['supplier', 'sender', 'recipient', 'destination']) {
       const value = (fields[field] ?? '').trim();
       if (value && !String(draft[field] ?? '').trim()) {
@@ -754,10 +761,16 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
         filled.push(field);
       }
     }
-    if (trackingNumber && !draft.notes.includes(trackingNumber)) {
-      const line = dc('aiTracking', { number: trackingNumber });
-      next.notes = draft.notes.trim() ? `${draft.notes}\n${line}` : line;
-      filled.push('notes');
+    for (const [key, name, value] of [
+      ['carrier', 'courier', courier],
+      ['tracking_number', 'trackingNumber', trackingNumber],
+      ['reference', 'reference', reference],
+    ]) {
+      const text = (value ?? '').trim();
+      if (text && !String(draft.shipment_details[key] ?? '').trim()) {
+        next.shipment_details[key] = text;
+        filled.push(name);
+      }
     }
     if (filled.length) {
       setDraft(next);
@@ -765,6 +778,26 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
     }
     return filled;
   }
+
+  /** Saves what is on screen, if anything changed. False when that failed. */
+  async function ensureSaved() {
+    if (!dirty) return true;
+    try {
+      onSaved(await updateIntakeSheet(sheet.id, toPayload(draft)));
+      return true;
+    } catch {
+      setError(d('saveFailed'));
+      return false;
+    }
+  }
+
+  // The four details the spec asks to be checked: where each lives in the form.
+  const labelBoxes = [
+    ['courier', draft.shipment_details.carrier, (value) => setDetail('carrier', value)],
+    ['tracking_number', draft.shipment_details.tracking_number, (value) => setDetail('tracking_number', value)],
+    ['recipient', draft.recipient, (value) => set('recipient', value)],
+    ['reference', draft.shipment_details.reference, (value) => setDetail('reference', value)],
+  ];
 
   return (
     <div>
@@ -1012,6 +1045,31 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
             onDetail={detailFromLabel}
             onUnassign={unassignFromLabel}
             onScanned={keepScan}
+          />
+          {checkLabel && !locked && (
+            <fieldset className={styles.intakeSection}>
+              <legend className={styles.intakeSubHead}>{w('labelTitle')}</legend>
+              <p className={styles.intakeHint}>{w('labelHint')}</p>
+              <div className={styles.intakeGrid}>
+                {labelBoxes.map(([key, value, change]) => (
+                  <Field key={key} label={w(`labelFields.${key}`)}>
+                    <input
+                      className={styles.intakeInput}
+                      value={value ?? ''}
+                      placeholder={value ? undefined : w('typeIt')}
+                      onChange={(event) => change(event.target.value)}
+                    />
+                  </Field>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <DuplicateWarning
+            sheetId={sheet.id}
+            trackingNumber={draft.shipment_details.tracking_number}
+            courier={draft.shipment_details.carrier}
+            locked={locked}
+            ensureSaved={ensureSaved}
           />
           <div className={styles.intakeGrid}>
             <Field label={d('supplier')}>
@@ -1366,6 +1424,8 @@ export default function Intake() {
     (id) => {
       const next = new URLSearchParams(params);
 
+      // "Open at this part" was about the sheet in the link, not the next one.
+      next.delete('step');
       if (id === null) next.delete('sheet');
       else next.set('sheet', String(id));
 
@@ -1389,7 +1449,29 @@ export default function Intake() {
     }
   }
 
-  const sheet = list.rows.find((row) => row.id === openId) ?? null;
+  // A link (?sheet=) can point at a sheet that is not on this page of the
+  // list, e.g. an older possible duplicate: that one is fetched on its own.
+  const listed = list.rows.find((row) => row.id === openId) ?? null;
+  const [linked, setLinked] = useState(null);
+  const wanted = list.state === 'ready' && openId && !listed ? openId : null;
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let cancelled = false;
+    getIntakeSheet(wanted)
+      ?.then((row) => !cancelled && setLinked(row))
+      // Gone or not allowed: the list simply stays, with nothing opened.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [wanted]);
+  const sheet = listed ?? (linked && linked.id === openId ? linked : null);
+
+  /** The server's newer copy, into whichever of the two holds the sheet. */
+  const keepSheet = (row) => {
+    list.replaceRow(row);
+    setLinked((current) => (current?.id === row.id ? row : current));
+  };
 
   // Delete an EMPTY intake (admins and warehouse managers only: the button
   // shows only when the server says `permissions.delete`). Its number is
@@ -1615,9 +1697,10 @@ export default function Intake() {
           <SheetForm
             sheet={sheet}
             recipients={recipients}
-            onSaved={list.replaceRow}
-            onReleased={list.replaceRow}
+            onSaved={keepSheet}
+            onReleased={keepSheet}
             onDirtyChange={setSheetDirty}
+            initialStep={params.get('step')}
           />
           {/* Photos for the customer, under this intake number. A manager
               reviews them before anybody outside sees them. */}

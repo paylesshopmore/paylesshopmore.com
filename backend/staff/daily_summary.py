@@ -25,6 +25,7 @@ Used in two places:
 
 import json
 import logging
+import re
 from datetime import datetime, time, timedelta
 
 from django.conf import settings
@@ -36,7 +37,7 @@ from docreview.models import DocumentJob
 from enquiries.models import ContactMessage, QuoteRequest
 from invoicing.models import Invoice
 from prealerts.models import PreAlert
-from warehouse.shipments import attention_q, with_flags
+from warehouse.shipments import needing_attention
 
 from . import customs_check
 
@@ -67,16 +68,10 @@ def _bounds(day):
     return start, start + timedelta(days=1)
 
 
-def _needing_attention(now):
-    """Shipments still on their way that need somebody (warehouse/shipments.py's rule)."""
-    # with_flags adds has_open_damage, which attention_q filters on.
-    return with_flags(Package.objects.all()).filter(attention_q(now)).exclude(status__in=Package.TERMINAL_STATUSES)
-
-
 def _attention(now):
     """The shipments that need somebody, most overdue first, with the reason."""
     rows = []
-    packages = _needing_attention(now).order_by("warehouse_stage_at")[:ATTENTION_LIMIT]
+    packages = needing_attention(now).order_by("warehouse_stage_at")[:ATTENTION_LIMIT]
     for package in packages:
         if package.problem_note:
             reason = "problem noted"
@@ -126,7 +121,7 @@ def build(day, now=None):
             ).count(),
             "invoices_to_approve": Invoice.objects.filter(status=Invoice.Status.PENDING_REVIEW).count(),
             "prealerts_on_the_way": PreAlert.objects.filter(status=PreAlert.Status.SUBMITTED).count(),
-            "shipments_need_attention": _needing_attention(now).count(),
+            "shipments_need_attention": needing_attention(now).count(),
             "arrived_not_delivered": Package.objects.filter(status=Package.Status.ARRIVED).count(),
             "paperwork_missing": customs["count"],
         },
@@ -167,8 +162,30 @@ You help the office of Pay Less Shop More, a shipping company, start the day.
 You get yesterday's activity and what is waiting now, as JSON. Write 2 to 4
 short lines in English: what to do first and why, using the numbers. Mention
 specific tracking numbers only from the "attention" list. Plain text, each
-line starting with "- ". Do not invent anything that is not in the data. If
+line starting with "- ". Do not invent anything that is not in the data. Write
+figures as digits, never add or subtract them, and do not mention dates. If
 nothing is waiting, say so in one line."""
+
+
+def _figures(value):
+    """Every whole number anywhere in the data."""
+    if isinstance(value, bool):
+        return set()
+    if isinstance(value, int):
+        return {value}
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return set().union(set(), *map(_figures, value))
+    return set()
+
+
+def invented_figures(text, data):
+    """Numbers in the AI's text that were not given to it."""
+    # Tracking numbers it was given may be named; their digits are not counts.
+    for row in [*data.get("attention", []), *data.get("customs", [])]:
+        text = text.replace(row["tracking_number"], "")
+    return {int(n) for n in re.findall(r"\d+", text)} - _figures(data)
 
 
 def write_highlights(data):
@@ -190,7 +207,12 @@ def write_highlights(data):
             store=False,
             **options,
         )
-        return (response.output_text or "").strip()
+        text = (response.output_text or "").strip()
+        invented = invented_figures(text, data)
+        if invented:
+            logger.warning("Daily summary lines dropped: figures not in the data %s", sorted(invented))
+            return ""
+        return text
     except Exception:  # noqa: BLE001 - the summary must arrive without them
         logger.exception("Writing the daily summary's highlights failed")
         return ""

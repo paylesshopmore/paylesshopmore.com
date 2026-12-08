@@ -419,13 +419,13 @@ EMAIL_CHANGED_MESSAGE = {
     "subject": "Uw e-mailadres is gewijzigd / Your e-mail address was changed",
     "body": (
         "Hallo {name},\n\n"
-        "Het e-mailadres van uw PayLesShopMore-account is door ons kantoor "
+        "Het e-mailadres van uw PayLessShopMore-account is door ons kantoor "
         "gewijzigd naar {new_email}. Wachtwoordherstel en berichten gaan vanaf "
         "nu naar dat adres.\n\n"
         "Heeft u hier niet om gevraagd? Neem dan direct contact met ons op.\n\n"
         "---\n\n"
         "Hello {name},\n\n"
-        "The e-mail address on your PayLesShopMore account was changed by our "
+        "The e-mail address on your PayLessShopMore account was changed by our "
         "office to {new_email}. Password resets and messages now go to that "
         "address.\n\n"
         "If you did not ask for this, contact us straight away.\n"

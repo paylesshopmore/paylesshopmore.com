@@ -26,6 +26,7 @@ import { useState } from 'react';
 import ShipmentTimeline from '../ShipmentTimeline/ShipmentTimeline';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './CourierTracking.module.css';
+import { intlLanguage } from '../../i18n/dateLocale';
 
 /**
  * @param {object} props
@@ -62,7 +63,7 @@ export default function CourierTracking({ tracking, compact = false, maxEvents }
 
   const date = (value, withTime = false) =>
     value
-      ? new Intl.DateTimeFormat(language, {
+      ? new Intl.DateTimeFormat(intlLanguage(language), {
           day: 'numeric',
           month: 'short',
           year: 'numeric',

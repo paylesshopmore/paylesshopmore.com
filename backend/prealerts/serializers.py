@@ -134,7 +134,7 @@ class PreAlertInputSerializer(serializers.Serializer):
     consignee_name = serializers.CharField(max_length=150)
     # One of the customer's own addresses (checked in validate), optional.
     consignee_address = serializers.IntegerField(required=False, allow_null=True)
-    # Or: deliver to the PayLesShopMore address itself (the company address in
+    # Or: deliver to the PayLessShopMore address itself (the company address in
     # Site settings), instead of one of the customer's own addresses.
     deliver_to_company = serializers.BooleanField(required=False, default=False)
     # Optional: the form no longer asks for it. Left out means "not given".
@@ -189,7 +189,7 @@ class PreAlertInputSerializer(serializers.Serializer):
         # The written-down address kept with the pre-alert (views.py).
         attrs["consignee_address_text"] = ""
         if attrs.pop("deliver_to_company", False):
-            # The PayLesShopMore address: no customer address is linked.
+            # The PayLessShopMore address: no customer address is linked.
             attrs["consignee_address_text"] = company_address_text()
             return attrs
         if address_id:
@@ -220,7 +220,7 @@ def validate_documents(files):
 
 
 def company_address_text():
-    """The PayLesShopMore address (Django admin -> Site settings), as lines."""
+    """The PayLessShopMore address (Django admin -> Site settings), as lines."""
     from accounts.models import SiteSettings
 
     settings_row = SiteSettings.load()

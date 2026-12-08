@@ -11,6 +11,7 @@ import { invoiceTranslations } from './invoiceTranslations';
 import { warehouseFlowTranslations } from './warehouseFlowTranslations';
 import { dashboardPageTranslations } from './dashboardPageTranslations';
 import { orderOverviewTranslations } from './orderOverviewTranslations';
+import { supportTranslations } from './supportTranslations';
 
 // The languages a visitor can choose (the flags on the site and in the
 // dashboard). Papiamentu is switched off for now: its translations below are
@@ -25,6 +26,7 @@ export const DEFAULT_LANGUAGE = 'nl';
 
 export const translations = {
   nl: {
+    pictures: { ship: 'Containerschip vol vracht in de haven', flags: 'Vlaggen van de eilanden', previous: 'Vorige vlag', next: 'Volgende vlag', flagOf: 'Vlag van {name}', position: '{number} van {total}' },
     // The "Feedback" button on every page (components/Feedback).
     feedback: {
       button: 'Feedback',
@@ -46,6 +48,8 @@ export const translations = {
     // "Factuur bekijken" on a shipment: the invoice and which products
     // reached the warehouse; see orderOverviewTranslations.js.
     orderOverview: orderOverviewTranslations.nl,
+    // The customer's helpdesk screens; see supportTranslations.js.
+    support: supportTranslations.nl,
     // The office and warehouse dashboards; see dashboardTranslations.js.
     dashboard: {
       ...dashboardTranslations.nl,
@@ -99,7 +103,7 @@ export const translations = {
     about: {
       title: 'Over ons',
       summary:
-        'PayLesShopMore is al {years} jaar in bedrijf: bestellen bij Nederlandse webshops en verzenden naar Aruba, Bonaire en Curaçao, zonder btw.',
+        'PayLessShopMore is al {years} jaar in bedrijf: bestellen bij Nederlandse webshops en verzenden naar Aruba, Bonaire en Curaçao, zonder btw.',
       label: 'Over ons',
       headline: 'Al {years} jaar uw betrouwbare partner',
       intro:
@@ -108,7 +112,7 @@ export const translations = {
       story: {
         title: 'Ons verhaal',
         text:
-          'PayLesShopMore bestaat al {years} jaar. In die tijd hebben wij ontelbare pakketten voor particulieren en ondernemingen verzonden. Wij weten wat er bij een zending komt kijken en nemen u het werk uit handen, van bestelling tot aflevering.',
+          'PayLessShopMore bestaat al {years} jaar. In die tijd hebben wij ontelbare pakketten voor particulieren en ondernemingen verzonden. Wij weten wat er bij een zending komt kijken en nemen u het werk uit handen, van bestelling tot aflevering.',
       },
       highlights: {
         experience: {
@@ -143,11 +147,11 @@ export const translations = {
     pay: {
       title: 'Factuur online betalen',
       summary:
-        'Betaal uw PayLesShopMore-factuur veilig online met iDEAL, creditcard of Apple Pay.',
+        'Betaal uw PayLessShopMore-factuur veilig online met iDEAL, creditcard of Apple Pay.',
       label: 'Online betalen',
       headline: 'Betaal uw factuur veilig',
       intro:
-        'Vul het factuurnummer in dat op uw factuur van PayLesShopMore staat. U rondt de betaling af op de beveiligde betaalpagina van Stripe.',
+        'Vul het factuurnummer in dat op uw factuur van PayLessShopMore staat. U rondt de betaling af op de beveiligde betaalpagina van Stripe.',
       badges: {
         secure: 'Veilig betalen',
         fast: 'Snel verwerkt',
@@ -185,7 +189,7 @@ export const translations = {
         title: 'Wat kunt u online betalen?',
         items: {
           shipping: 'Verzendkosten van uw zending naar het Caribisch gebied',
-          other: 'Overige kosten die op uw PayLesShopMore-factuur staan',
+          other: 'Overige kosten die op uw PayLessShopMore-factuur staan',
         },
       },
       fraud: {
@@ -301,7 +305,7 @@ export const translations = {
     // The authenticator-app step of signing in (pages/TwoFactor/TwoFactorPage.jsx).
     twoFactor: {
       codeTitle: 'Code uit uw app',
-      codeIntro: 'Open uw authenticator-app (bijv. Google of Microsoft Authenticator) en typ de code van zes cijfers voor PayLesShopMore.',
+      codeIntro: 'Open uw authenticator-app (bijv. Google of Microsoft Authenticator) en typ de code van zes cijfers voor PayLessShopMore.',
       codeLabel: 'Code',
       backupHint: 'Telefoon kwijt? Typ een van uw herstelcodes.',
       verify: 'Bevestigen',
@@ -317,7 +321,7 @@ export const translations = {
       codesTitle: 'Bewaar uw herstelcodes',
       codesIntro: 'Telefoon kwijt? Met elk van deze codes kunt u één keer inloggen. Ze worden maar één keer getoond: download ze of schrijf ze op en bewaar ze veilig.',
       download: 'Codes downloaden',
-      codesFileTitle: 'PayLesShopMore herstelcodes (elk werkt één keer)',
+      codesFileTitle: 'PayLessShopMore herstelcodes (elk werkt één keer)',
       savedThem: 'Ik heb deze codes veilig bewaard.',
       continue: 'Doorgaan',
       wrongCode: 'Die code klopt niet. Controleer de tijd op uw telefoon en probeer de nieuwste code.',
@@ -861,6 +865,7 @@ export const translations = {
         value: 'Vul de waarde van de zending in.',
         contents: 'Beschrijf de inhoud, of geef aan dat u de paklijst apart meestuurt.',
         insuredValue: 'Vul de te verzekeren waarde in.',
+        recipientAddress: 'Het adres van de ontvanger moet op de bestemming liggen.',
         signature: 'Typ uw volledige naam om te ondertekenen.',
         terms: 'U moet akkoord gaan met de voorwaarden.',
         invalid: 'Controleer de ingevulde gegevens.',
@@ -946,7 +951,8 @@ export const translations = {
       // The profile's "Two-factor sign-in" card (pages/Profile/TwoFactorCard.jsx).
       twoFactor: {
         preparingAdmin: "Tweestapsverificatie staat nu uit op de site. Stel het hier eerst in op uw eigen account; daarna kunt u het aanzetten op de pagina Beveiliging.",
-        preparedAdmin: "Uw account is klaar. U kunt tweestapsverificatie nu aanzetten op de pagina Beveiliging.",
+        preparedAdmin: "Uw app is ingesteld, maar tweestapsverificatie staat nog uit voor de site: u wordt nog niet om een code gevraagd. Zet het aan op de pagina Beveiliging.",
+        notActive: 'Ingesteld, nog niet actief',
         intro: 'Na uw wachtwoord vraagt de site om een code uit een app op uw telefoon (bijv. Google of Microsoft Authenticator). Zo komt niemand binnen met alleen uw wachtwoord.',
         on: 'Aan',
         off: 'Uit',
@@ -982,7 +988,7 @@ export const translations = {
         country: "Land",
         firstNameFallback: "Uw voornaam",
         lastNameFallback: "Uw achternaam",
-        nameHint: "Vul het precies zo in: uw eigen voornaam bij \"voornaam\" en \"Pay less Shop More\" bij \"achternaam\". Aan uw voornaam herkennen wij uw pakket in het magazijn.",
+        nameHint: "Vul het precies zo in: uw eigen voor- en achternaam bij \"voornaam\" en \"Pay less Shop More\" bij \"achternaam\". Aan uw naam herkennen wij uw pakket in het magazijn.",
         copy: "Kopiëren",
         copyAll: "Hele adres kopiëren",
         copiedAll: "Adres gekopieerd!",
@@ -1320,6 +1326,9 @@ export const translations = {
       save: 'Opslaan',
       saving: 'Bezig met opslaan…',
       saved: 'Uw wijzigingen zijn opgeslagen.',
+      saveDetails: 'Gegevens opslaan',
+      savePassword: 'Wachtwoord wijzigen',
+      saveNotifications: 'Meldingen opslaan',
       errors: {
         nameRequired: 'Vul uw naam in.',
         firstNameRequired: 'Vul uw voornaam in.',
@@ -1870,7 +1879,7 @@ export const translations = {
       placeholder: 'Typ uw vraag…',
       send: 'Versturen',
       thinking: 'De assistent schrijft een antwoord',
-      disclaimer: 'Antwoorden worden door AI gemaakt en kunnen fouten bevatten. Prijzen zijn een indicatie.',
+      disclaimer: 'Antwoorden worden door AI gemaakt en kunnen fouten bevatten. Prijzen zijn een indicatie. Gesprekken worden bewaard zodat ons team u kan helpen.',
       errors: {
         tooMany: 'U heeft veel vragen gesteld. Probeer het over een tijdje opnieuw, of neem contact met ons op.',
         unavailable: 'De assistent kan nu niet antwoorden. Probeer het later opnieuw, of neem contact met ons op.',
@@ -2227,7 +2236,7 @@ export const translations = {
             'Hier leest u welke persoonsgegevens wij verzamelen, waarom, met wie wij ze delen en wat uw rechten zijn.',
         },
         home: {
-          title: 'Welkom bij PayLesShopMore',
+          title: 'Welkom bij PayLessShopMore',
           body:
             'Hier begint alles. Wij ontvangen uw bestellingen in Nederland en sturen ze door naar het eiland.',
           bullets: [
@@ -3233,6 +3242,7 @@ export const translations = {
   },
 
   en: {
+    pictures: { ship: 'Container ship loaded with freight in port', flags: 'Island flags', previous: 'Previous flag', next: 'Next flag', flagOf: 'Flag of {name}', position: '{number} of {total}' },
     // The "Feedback" button on every page (components/Feedback).
     feedback: {
       button: 'Feedback',
@@ -3254,6 +3264,8 @@ export const translations = {
     // "Factuur bekijken" on a shipment: the invoice and which products
     // reached the warehouse; see orderOverviewTranslations.js.
     orderOverview: orderOverviewTranslations.en,
+    // The customer's helpdesk screens; see supportTranslations.js.
+    support: supportTranslations.en,
     // The office and warehouse dashboards; see dashboardTranslations.js.
     dashboard: {
       ...dashboardTranslations.en,
@@ -3315,7 +3327,7 @@ export const translations = {
     about: {
       title: 'About us',
       summary:
-        'PayLesShopMore has been in business for {years} years: ordering from Dutch webshops and shipping to Aruba, Bonaire and Curaçao, without VAT.',
+        'PayLessShopMore has been in business for {years} years: ordering from Dutch webshops and shipping to Aruba, Bonaire and Curaçao, without VAT.',
       label: 'About us',
       headline: 'Your reliable partner for {years} years',
       intro:
@@ -3324,7 +3336,7 @@ export const translations = {
       story: {
         title: 'Our story',
         text:
-          'PayLesShopMore has been around for {years} years. In that time we have shipped countless parcels for private customers and businesses. We know what a shipment involves and take the work off your hands, from order to delivery.',
+          'PayLessShopMore has been around for {years} years. In that time we have shipped countless parcels for private customers and businesses. We know what a shipment involves and take the work off your hands, from order to delivery.',
       },
       highlights: {
         experience: {
@@ -3349,11 +3361,11 @@ export const translations = {
     pay: {
       title: 'Pay an invoice online',
       summary:
-        'Pay your PayLesShopMore invoice securely online with iDEAL, credit card or Apple Pay.',
+        'Pay your PayLessShopMore invoice securely online with iDEAL, credit card or Apple Pay.',
       label: 'Pay online',
       headline: 'Pay your invoice securely',
       intro:
-        'Enter the invoice number printed on your PayLesShopMore invoice. You complete the payment on the secure payment page of Stripe.',
+        'Enter the invoice number printed on your PayLessShopMore invoice. You complete the payment on the secure payment page of Stripe.',
       badges: {
         secure: 'Secure payment',
         fast: 'Fast processing',
@@ -3391,7 +3403,7 @@ export const translations = {
         title: 'What can you pay online?',
         items: {
           shipping: 'Shipping costs for your shipment to the Caribbean',
-          other: 'Other costs listed on your PayLesShopMore invoice',
+          other: 'Other costs listed on your PayLessShopMore invoice',
         },
       },
       fraud: {
@@ -3507,7 +3519,7 @@ export const translations = {
     // The authenticator-app step of signing in (pages/TwoFactor/TwoFactorPage.jsx).
     twoFactor: {
       codeTitle: 'Code from your app',
-      codeIntro: 'Open your authenticator app (e.g. Google or Microsoft Authenticator) and type the six-digit code for PayLesShopMore.',
+      codeIntro: 'Open your authenticator app (e.g. Google or Microsoft Authenticator) and type the six-digit code for PayLessShopMore.',
       codeLabel: 'Code',
       backupHint: 'Lost your phone? Type one of your recovery codes.',
       verify: 'Confirm',
@@ -3523,7 +3535,7 @@ export const translations = {
       codesTitle: 'Save your recovery codes',
       codesIntro: 'Lost your phone? Each of these codes signs you in once. They are shown only this once: download them or write them down and keep them somewhere safe.',
       download: 'Download codes',
-      codesFileTitle: 'PayLesShopMore recovery codes (each works once)',
+      codesFileTitle: 'PayLessShopMore recovery codes (each works once)',
       savedThem: 'I have saved these codes somewhere safe.',
       continue: 'Continue',
       wrongCode: 'That code is not right. Check the time on your phone and try the newest code.',
@@ -4065,6 +4077,7 @@ export const translations = {
         value: 'Please enter the value of the shipment.',
         contents: 'Describe the contents, or tick that the packing list follows separately.',
         insuredValue: 'Please enter the value to insure.',
+        recipientAddress: 'The recipient’s address must be on the destination island.',
         signature: 'Type your full name to sign.',
         terms: 'You need to accept the terms to continue.',
         invalid: 'Please check the details you entered.',
@@ -4149,8 +4162,9 @@ export const translations = {
       },
       // The profile's "Two-factor sign-in" card (pages/Profile/TwoFactorCard.jsx).
       twoFactor: {
-        preparingAdmin: "Two-factor sign-in is switched off on the site. Set it up on your own account here first; then you can switch it on on the Security page.",
-        preparedAdmin: "Your account is ready. You can now switch two-factor sign-in on on the Security page.",
+        preparingAdmin: "Two-factor sign-in is switched off on the site. Set it up on your own account here first; then you can enable it on the Security page.",
+        preparedAdmin: "Your app is set up, but two-factor sign-in is still off for the site, so you are not asked for a code yet. Enable it on the Security page.",
+        notActive: 'Set up, not active yet',
         intro: 'After your password, the site asks for a code from an app on your phone (e.g. Google or Microsoft Authenticator), so nobody gets in with your password alone.',
         on: 'On',
         off: 'Off',
@@ -4186,7 +4200,7 @@ export const translations = {
         country: "Country",
         firstNameFallback: "Your first name",
         lastNameFallback: "Your last name",
-        nameHint: "Fill it in exactly like this: your own first name under \"first name\" and \"Pay less Shop More\" under \"last name\". Your first name is how we recognise your parcel at the warehouse.",
+        nameHint: "Fill it in exactly like this: your own first and last name under \"first name\" and \"Pay less Shop More\" under \"last name\". Your name is how we recognise your parcel at the warehouse.",
         copy: "Copy",
         copyAll: "Copy the whole address",
         copiedAll: "Address copied!",
@@ -4524,6 +4538,9 @@ export const translations = {
       save: 'Save',
       saving: 'Saving…',
       saved: 'Your changes have been saved.',
+      saveDetails: 'Save details',
+      savePassword: 'Change password',
+      saveNotifications: 'Save notifications',
       errors: {
         nameRequired: 'Please enter your name.',
         firstNameRequired: 'Please enter your first name.',
@@ -5066,7 +5083,7 @@ export const translations = {
       placeholder: 'Type your question…',
       send: 'Send',
       thinking: 'The assistant is writing an answer',
-      disclaimer: 'Answers are written by AI and may contain mistakes. Prices are an indication.',
+      disclaimer: 'Answers are written by AI and may contain mistakes. Prices are an indication. Chats are saved so our team can help you.',
       errors: {
         tooMany: 'You have asked a lot of questions. Please try again in a while, or contact us.',
         unavailable: 'The assistant cannot answer right now. Please try again later, or contact us.',
@@ -5422,7 +5439,7 @@ export const translations = {
             'What personal data we collect, why, who we share it with and what your rights are.',
         },
         home: {
-          title: 'Welcome to PayLesShopMore',
+          title: 'Welcome to PayLessShopMore',
           body:
             'This is where it starts. We receive your orders in the Netherlands and forward them to the island.',
           bullets: [
@@ -6430,6 +6447,7 @@ export const translations = {
   // NOTE: the Papiamentu below needs review by a native speaker before launch.
   // See the spelling note at the bottom of this file.
   pap: {
+    pictures: { ship: 'Barku di kontèiner yen di karga den haf', flags: 'Bandera di e islanan', previous: 'Bandera anterior', next: 'Siguiente bandera', flagOf: 'Bandera di {name}', position: '{number} di {total}' },
     // The "Feedback" button on every page (components/Feedback).
     feedback: {
       button: 'Feedback',
@@ -6451,6 +6469,8 @@ export const translations = {
     // "Factuur bekijken" on a shipment: the invoice and which products
     // reached the warehouse; see orderOverviewTranslations.js.
     orderOverview: orderOverviewTranslations.pap,
+    // The customer's helpdesk screens; see supportTranslations.js.
+    support: supportTranslations.pap,
     // The office and warehouse dashboards; see dashboardTranslations.js.
     dashboard: {
       ...dashboardTranslations.pap,
@@ -6593,7 +6613,7 @@ export const translations = {
     // The authenticator-app step of signing in (pages/TwoFactor/TwoFactorPage.jsx).
     twoFactor: {
       codeTitle: 'Kódigo for di bo app',
-      codeIntro: 'Habri bo app di autentikashon (p.e. Google òf Microsoft Authenticator) i tek e kódigo di seis sifra pa PayLesShopMore.',
+      codeIntro: 'Habri bo app di autentikashon (p.e. Google òf Microsoft Authenticator) i tek e kódigo di seis sifra pa PayLessShopMore.',
       codeLabel: 'Kódigo',
       backupHint: 'Bo telefòn a perde? Tek un di bo kódigonan di rekuperashon.',
       verify: 'Konfirmá',
@@ -6609,7 +6629,7 @@ export const translations = {
       codesTitle: 'Warda bo kódigonan di rekuperashon',
       codesIntro: 'Bo telefòn a perde? Ku kada un di e kódigonan aki bo por drenta un biaha. Nan ta wòrdu mustrá un biaha so: download nan òf skirbi nan i warda nan na un lugá sigur.',
       download: 'Download kódigonan',
-      codesFileTitle: 'PayLesShopMore kódigonan di rekuperashon (kada un ta traha un biaha)',
+      codesFileTitle: 'PayLessShopMore kódigonan di rekuperashon (kada un ta traha un biaha)',
       savedThem: 'Mi a warda e kódigonan aki na un lugá sigur.',
       continue: 'Sigui',
       wrongCode: 'E kódigo ei no ta kòrekt. Kontrolá e ora riba bo telefòn i purba e kódigo di mas nobo.',
@@ -7149,6 +7169,7 @@ export const translations = {
         value: 'Pone e balor di e enbio.',
         contents: 'Deskribí e kontenido, of marka ku e lista ta bin separá.',
         insuredValue: 'Pone e balor pa sigurá.',
+        recipientAddress: 'E adres di e persona ku ta risibí mester ta na e destino.',
         signature: 'Skirbi bo nòmber kompleto pa firma.',
         terms: 'Bo mester aseptá e kondishonnan pa sigui.',
         invalid: 'Chèk e datonan ku bo a yena.',
@@ -7234,7 +7255,8 @@ export const translations = {
       // The profile's "Two-factor sign-in" card (pages/Profile/TwoFactorCard.jsx).
       twoFactor: {
         preparingAdmin: "Verifikashon den dos paso ta pagá riba e sitio. Prepará esaki promé riba bo mes kuenta akí; despues bo por send'é riba e página di Seguridat.",
-        preparedAdmin: "Bo kuenta ta kla. Awor bo por send verifikashon den dos paso riba e página di Seguridat.",
+        preparedAdmin: "Bo app ta prepará, pero verifikashon den dos paso ta pagá ainda pa e sitio: no ta puntra bo pa un kódigo. Send'é riba e página di Seguridat.",
+        notActive: 'Prepará, no ta aktivo ainda',
         intro: 'Despues di bo kontraseña, e sitio ta pidi un kódigo for di un app riba bo telefòn (p.e. Google òf Microsoft Authenticator), asina ningun hende no por drenta ku djis bo kontraseña.',
         on: 'Na',
         off: 'Pagá',
@@ -7270,7 +7292,7 @@ export const translations = {
         country: "Pais",
         firstNameFallback: "Bo nòmber",
         lastNameFallback: "Bo fam",
-        nameHint: "Yen'é eksaktamente asina: bo mes nòmber na \"nòmber\" i \"Pay less Shop More\" na \"fam\". Na bo nòmber nos ta rekonosé bo pakete na pakus.",
+        nameHint: "Yen'é eksaktamente asina: bo mes nòmber i fam na \"nòmber\" i \"Pay less Shop More\" na \"fam\". Na bo nòmber nos ta rekonosé bo pakete na pakus.",
         copy: "Kopia",
         copyAll: "Kopia henter e adrès",
         copiedAll: "Adrès kopiá!",
@@ -7609,6 +7631,9 @@ export const translations = {
       save: 'Warda',
       saving: 'Ta warda…',
       saved: 'Bo kambionan a wòrdu wardá.',
+      saveDetails: 'Warda detayenan',
+      savePassword: 'Kambia password',
+      saveNotifications: 'Warda notifikashonnan',
       errors: {
         nameRequired: 'Yena bo nòmber.',
         firstNameRequired: 'Yena bo nòmber.',
@@ -8152,7 +8177,7 @@ export const translations = {
       placeholder: 'Skirbi bo pregunta…',
       send: 'Manda',
       thinking: 'E asistente ta skirbiendo un kontesta',
-      disclaimer: 'AI ta skirbi e kontestanan i nan por kontené fout. Preisnan ta un indikashon.',
+      disclaimer: 'AI ta skirbi e kontestanan i nan por kontené fout. Preisnan ta un indikashon. Nos ta warda e kombersashonnan pa nos tim por yuda bo.',
       errors: {
         tooMany: 'Bo a hasi hopi pregunta. Purba atrobe despues di un ratu, òf tuma kontakto ku nos.',
         unavailable: 'E asistente no por kontestá awor. Purba atrobe mas lat, òf tuma kontakto ku nos.',
@@ -8510,7 +8535,7 @@ export const translations = {
             'Kiko datonan personal nos ta kolektá, pakiko, ku ken nos ta kompartí nan i kiko ta bo derechonan.',
         },
         home: {
-          title: 'Bonbiní na PayLesShopMore',
+          title: 'Bonbiní na PayLessShopMore',
           body:
             'Aki tur kos ta kuminsá. Nos ta risibí bo òrdunan na Hulanda i manda nan pa e isla.',
           bullets: [
