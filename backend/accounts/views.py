@@ -246,8 +246,10 @@ def finish_password_sign_in(request, response, user):
 
     Their password is the proof of who they are, so this: ends any PIN lock;
     trusts this browser (cookie on `response`) so the next sign-in can be a PIN;
-    and either opens the warehouse or, when they have no PIN yet, makes them
-    choose one first (PIN_SETUP_KEY, spent by PinView).
+    and then either makes them choose a PIN first (PIN_SETUP_KEY, spent by
+    PinView, when they have none) or leaves the warehouse LOCKED: the password
+    proves who they are, but the warehouse itself opens only with their PIN on
+    /warehouse/login (TrustedPinLoginView / TrustedUnlockView).
     """
     floor.unlock_pin(user)
     device, cookie, created = trusted_devices.trust(
@@ -267,7 +269,7 @@ def finish_password_sign_in(request, response, user):
         request.session[floor.MAY_SET_PIN_KEY] = True
         request.session[trusted_devices.PIN_SETUP_KEY] = True
     else:
-        open_warehouse(request, lockable=True)
+        leave_warehouse_locked(request)
 
 
 class WarehouseCodeLoginView(APIView):
@@ -341,6 +343,20 @@ def start_floor_session(request, user):
     # inactivity", and with SESSION_SAVE_EVERY_REQUEST it slides, so working is
     # never interrupted. idle_seconds() keeps it to at least a minute.
     open_warehouse(request)
+
+
+def leave_warehouse_locked(request):
+    """A signed-in worker whose warehouse is still shut: the PIN opens it.
+
+    Same short idle timeout as an open warehouse, and the lock marker that lets
+    the PIN open this session (profile `can_unlock_with_pin`).
+    """
+    seconds = idle_seconds()
+    request.session.set_expiry(seconds)
+    request.session[IDLE_SESSION_KEY] = seconds
+    request.session[LAST_ACTIVE_KEY] = time.time()
+    request.session.pop(floor.WAREHOUSE_UNLOCKED_KEY, None)
+    request.session[trusted_devices.LOCK_AFTER_KEY] = settings.WAREHOUSE_LOCK_MINUTES * 60
 
 
 def open_warehouse(request, lockable=False):

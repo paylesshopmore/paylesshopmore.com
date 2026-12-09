@@ -32,6 +32,7 @@ import MyPackagePhotos from './MyPackagePhotos';
 import Shipments from './Shipments';
 import { AUTH_ERRORS } from '../../api/auth';
 import { useAuth } from '../../auth/useAuth';
+import { homeFor, isFloorWorker } from '../../auth/home';
 import Loading from '../../components/Loading/Loading';
 import ConnectionError from '../../components/ConnectionError/ConnectionError';
 import TrackingPanel from '../../components/TrackingPanel/TrackingPanel';
@@ -299,6 +300,12 @@ export default function Profile() {
     getProfile()
       .then((loaded) => {
         if (cancelled) return;
+        // The role as the server has it right now. A customer an admin has
+        // just made a warehouse worker leaves this page for the warehouse.
+        if (isFloorWorker(loaded)) {
+          navigate(homeFor(loaded), { replace: true });
+          return;
+        }
         setProfile(loaded);
         setDetails(loaded);
         setNotifications(loaded.notifications);
@@ -314,7 +321,7 @@ export default function Profile() {
       // navigated away, or after a retry has already superseded it.
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, navigate]);
 
   // The invoices load on their own, separately from the profile above: a slow
   // or failing invoice list must not keep the visitor from changing their

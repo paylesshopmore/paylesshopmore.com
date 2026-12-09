@@ -35,6 +35,7 @@ import TutorialProvider from './components/Tutorial/TutorialProvider';
 import ReauthDialog from './components/ReauthDialog/ReauthDialog';
 import Footer from './components/Footer/Footer';
 import { useAuth } from './auth/useAuth';
+import { homeFor, isFloorWorker } from './auth/home';
 
 // Loaded on demand: each becomes its own chunk, so someone who only reads the
 // home page never downloads the profile forms. On a slow connection the
@@ -175,6 +176,13 @@ function CustomerProfile() {
   // "Customer page" link in their account menu).
   if (user?.isStaff && !user?.isAdmin && !user?.warehouseBlocked) {
     return <Navigate to="/warehouse/profile" replace />;
+  }
+
+  // A worker an admin has just given the Warehouse Worker role goes to the
+  // warehouse, not to this page. The server decides what they may open there
+  // (PIN, trusted device) and the warehouse login stays open to them.
+  if (isFloorWorker(user)) {
+    return <Navigate to={homeFor(user)} replace />;
   }
 
   return <Profile />;

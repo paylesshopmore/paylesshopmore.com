@@ -23,7 +23,7 @@ vi.mock('../../api/auth', async (importOriginal) => ({
 const auth = { signIn: vi.fn(), signInWithCode: vi.fn(), signInWithPin: vi.fn() };
 vi.mock('../../auth/useAuth', () => ({ useAuth: () => auth }));
 
-const FLOOR = { role: 'warehouse', isWarehouse: true, isStaff: false };
+const FLOOR = { role: 'warehouse', isWarehouse: true, isStaff: false, warehouseUnlocked: true };
 
 const ROSTER = {
   device: { name: 'Scanner 1' },

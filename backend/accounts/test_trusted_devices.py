@@ -91,12 +91,33 @@ class PasswordSignInTests(TrustedTestCase):
 
         self.assertEqual(TrustedDevice.objects.filter(user=self.worker).count(), 1)
 
-    def test_a_worker_with_a_pin_is_let_into_the_warehouse(self):
+    def test_a_worker_with_a_pin_still_needs_the_pin_for_the_warehouse(self):
         floor.set_pin(self.worker, PIN)
         self.password_login()
 
+        # Signed in, but the warehouse is shut until the PIN is typed.
+        profile = self.client.get(PROFILE_URL).data
+        self.assertFalse(profile["warehouse_unlocked"])
+        self.assertTrue(profile["can_unlock_with_pin"])
+        self.assertEqual(self.client.get(BOARD_URL).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.assertEqual(self.client.post(UNLOCK_URL, {"pin": PIN}, format="json").status_code, 204)
+
         self.assertTrue(self.client.get(PROFILE_URL).data["warehouse_unlocked"])
         self.assertEqual(self.client.get(BOARD_URL).status_code, 200)
+
+    def test_a_customer_made_a_worker_is_seen_as_one_on_the_next_profile_read(self):
+        customer = make_account("kim@example.com", User.Role.CUSTOMER, "Kim", "Klant")
+        self.assertEqual(self.password_login(customer).status_code, 200)
+        self.assertFalse(self.client.get(PROFILE_URL).data["is_warehouse"])
+
+        # The admin saves the new role; the worker's open session is not replaced.
+        customer.role = User.Role.WAREHOUSE
+        customer.save()
+
+        profile = self.client.get(PROFILE_URL).data
+        self.assertTrue(profile["is_warehouse"])
+        self.assertFalse(profile["warehouse_unlocked"])
 
     def test_without_a_pin_the_warehouse_stays_shut_until_one_is_set(self):
         self.password_login()

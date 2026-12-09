@@ -120,6 +120,11 @@ export default function WarehouseLogin() {
 
   // Already in (a refresh, or the back button): straight on - unless they
   // came from the header link, then they choose below.
+  // A password sign-in that still owes a PIN: choose it first (twice).
+  if (isAuthenticated && user?.pinSetupRequired && !user?.isStaff) {
+    return <Navigate to="/warehouse/pin" replace state={{ from }} />;
+  }
+
   if (canGoIn && !choose) {
     return <Navigate to={destination(user, from)} replace />;
   }

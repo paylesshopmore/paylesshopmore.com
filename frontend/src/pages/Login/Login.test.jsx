@@ -20,13 +20,17 @@ vi.mock('../../api/site', () => ({ getSiteSwitches: vi.fn() }));
 const auth = { signIn: vi.fn(), signInWithCode: vi.fn() };
 vi.mock('../../auth/useAuth', () => ({ useAuth: () => auth }));
 
-const FLOOR = { role: 'warehouse', isWarehouse: true, isStaff: false };
+// A worker signed in with a PIN or a code: the warehouse is already open.
+const FLOOR = { role: 'warehouse', isWarehouse: true, isStaff: false, warehouseUnlocked: true };
+// A worker who has typed only their password: the PIN opens the warehouse.
+const PASSWORD_ONLY = { ...FLOOR, warehouseUnlocked: false };
 
 function renderLogin(route = '/login') {
   return renderWithProviders(
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/warehouse" element={<p>Warehouse home</p>} />
+      <Route path="/warehouse/login" element={<p>Warehouse login</p>} />
       <Route path="/profile" element={<p>Customer profile</p>} />
     </Routes>,
     { route },
@@ -90,16 +94,16 @@ describe('Login with a warehouse code', () => {
     expect(screen.queryByLabelText('Code')).toBeNull();
   });
 
-  it('sends a warehouse worker who signs in with a password straight to the warehouse', async () => {
+  it('sends a warehouse worker who signs in with a password to the warehouse login, for the PIN', async () => {
     const user = userEvent.setup();
-    auth.signIn.mockResolvedValue(FLOOR);
+    auth.signIn.mockResolvedValue(PASSWORD_ONLY);
     renderLogin();
 
     await user.type(screen.getByLabelText('E-mail address'), 'wim@example.com');
     await user.type(screen.getByLabelText('Password'), 'a-long-enough-password');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    expect(await screen.findByText('Warehouse home')).toBeInTheDocument();
+    expect(await screen.findByText('Warehouse login')).toBeInTheDocument();
   });
 
   it('sends an admin to the same profile page, where the Dashboard button is', async () => {
