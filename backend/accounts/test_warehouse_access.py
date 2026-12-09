@@ -207,8 +207,16 @@ class PinTests(Base):
         )
         self.assertEqual(response.status_code, 200)
 
-    def test_generated_pins_are_six_digits(self):
+    def test_generated_pins_are_four_digits_unless_six_is_asked(self):
         self.assertRegex(floor.generate_pin(), r"^\d{4}$")
+        self.assertRegex(floor.generate_pin(6), r"^\d{6}$")
+
+    def test_only_four_or_six_digits_can_be_asked_for(self):
+        self.assertEqual(floor.issued_length(None), 4)
+        self.assertEqual(floor.issued_length("6"), 6)
+        for bad in (5, "abc", 0, 12):
+            with self.assertRaises(floor.PinRefused):
+                floor.issued_length(bad)
 
 
 @override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser

@@ -343,7 +343,7 @@ class WorkerPinIssueView(APIView):
     def post(self, request, pk):
         worker = get_object_or_404(User, pk=pk)
         try:
-            pin = floor.issue_pin(worker, request.user)
+            pin = floor.issue_pin(worker, request.user, length=floor.issued_length(request.data.get("length")))
         except floor.PinRefused as refusal:
             return Response({"detail": str(refusal)}, status=http_status.HTTP_400_BAD_REQUEST)
 
@@ -381,7 +381,12 @@ class WorkerPinEmailView(APIView):
         try:
             # One transaction: a failed mail undoes the new PIN.
             with transaction.atomic():
-                pin = floor.issue_pin(worker, request.user, details={"sent_by": "email"})
+                pin = floor.issue_pin(
+                    worker,
+                    request.user,
+                    details={"sent_by": "email"},
+                    length=floor.issued_length(request.data.get("length")),
+                )
                 send_warehouse_pin(worker, pin)
         except floor.PinRefused as refusal:
             return refuse(str(refusal))

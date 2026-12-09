@@ -507,8 +507,8 @@ export async function resetWorkerPin(id) {
  * working at once, and the worker must choose their own after signing in.
  * Admins and warehouse managers.
  */
-export async function issueWorkerPin(id) {
-  return request(`/staff/workers/${id}/issue-pin/`, { method: 'POST' });
+export async function issueWorkerPin(id, length = 4) {
+  return request(`/staff/workers/${id}/issue-pin/`, { method: 'POST', body: { length } });
 }
 
 /**
@@ -1355,8 +1355,8 @@ export async function grantWarehouseAccess(email) {
 }
 
 /** E-mails the worker a temporary PIN. The PIN is never sent back here. */
-export async function emailWorkerPin(id) {
-  return request(`/staff/workers/${id}/email-pin/`, { method: 'POST' });
+export async function emailWorkerPin(id, length = 4) {
+  return request(`/staff/workers/${id}/email-pin/`, { method: 'POST', body: { length } });
 }
 
 /**

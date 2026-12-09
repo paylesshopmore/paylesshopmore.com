@@ -353,6 +353,8 @@ export default function Workers() {
   const [shownCode, setShownCode] = useState(null);
   // A PIN just generated: { name, pin }, until Done. See ShownPin.
   const [shownPin, setShownPin] = useState(null);
+  // How many digits a PIN made here has: 4 or 6. The worker still chooses their own.
+  const [pinLength, setPinLength] = useState(4);
 
   async function addWorker(draft, clear) {
     setCreatingBusy(true);
@@ -456,7 +458,7 @@ export default function Workers() {
     setCreated('');
     setShownCode(null);
     try {
-      const result = await issueWorkerPin(worker.id);
+      const result = await issueWorkerPin(worker.id, pinLength);
       setShownPin({ name: worker.name, pin: result.pin });
       list.reload();
     } catch (caught) {
@@ -478,7 +480,7 @@ export default function Workers() {
     setCreated('');
     setShownPin(null);
     try {
-      const result = await emailWorkerPin(worker.id);
+      const result = await emailWorkerPin(worker.id, pinLength);
       setCodeSent(d('pinEmailed', { email: result.sent_to }));
       list.reload();
     } catch (caught) {
@@ -672,6 +674,17 @@ export default function Workers() {
         )}
       </header>
 
+      {canUseCodes && (
+        <div className={styles.toolbar}>
+          <label>
+            {d('pinLengthLabel')}{' '}
+            <select value={pinLength} onChange={(event) => setPinLength(Number(event.target.value))}>
+              <option value={4}>{d('pinLength4')}</option>
+              <option value={6}>{d('pinLength6')}</option>
+            </select>
+          </label>
+        </div>
+      )}
       <Toolbar tour="db-workers-filters">
         <SearchInput
           value={list.searchInput}

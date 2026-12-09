@@ -55,6 +55,21 @@ MIN_PIN_LENGTH = 4
 # The PIN a manager issues is four digits, easy to type on a shared phone. The
 # worker then chooses their own (4-6 digits) straight away.
 ISSUED_PIN_LENGTH = 4
+# The manager may choose a longer one (6 digits) when issuing.
+ISSUED_PIN_LENGTHS = (4, 6)
+
+
+def issued_length(value):
+    """The length asked for when issuing a PIN: 4 or 6, 4 when not given."""
+    if value in (None, ""):
+        return ISSUED_PIN_LENGTH
+    try:
+        length = int(value)
+    except (TypeError, ValueError):
+        raise PinRefused("A PIN has 4 or 6 digits.") from None
+    if length not in ISSUED_PIN_LENGTHS:
+        raise PinRefused("A PIN has 4 or 6 digits.")
+    return length
 
 
 def looks_like_pin(pin):
@@ -342,7 +357,7 @@ def set_pin(user, pin):
     FloorEvent.objects.create(kind=FloorEvent.Kind.PIN_SET, user=user)
 
 
-def generate_pin():
+def generate_pin(length=ISSUED_PIN_LENGTH):
     """A random PIN that passes weak_pin_reason.
 
     secrets, not random: random is predictable from its earlier output, and
@@ -351,12 +366,12 @@ def generate_pin():
     most.
     """
     while True:
-        pin = f"{secrets.randbelow(10 ** ISSUED_PIN_LENGTH):0{ISSUED_PIN_LENGTH}d}"
+        pin = f"{secrets.randbelow(10**length):0{length}d}"
         if weak_pin_reason(pin) is None:
             return pin
 
 
-def issue_pin(user, issued_by, details=None):
+def issue_pin(user, issued_by, details=None, length=ISSUED_PIN_LENGTH):
     """Give `user` a new random PIN and return it, in plain text, ONCE.
 
     For a manager handing a worker their first PIN, or a replacement for one
@@ -373,7 +388,7 @@ def issue_pin(user, issued_by, details=None):
     if reason:
         raise PinRefused(reason)
 
-    pin = generate_pin()
+    pin = generate_pin(length)
     with transaction.atomic():
         WarehousePin.objects.update_or_create(
             user=user,

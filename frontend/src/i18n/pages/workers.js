@@ -99,6 +99,9 @@ export const workers = {
     // Generating a PIN (shown once) and switching accounts off/on.
     pinIssued: 'PIN to be changed',
     generatePin: 'Generate PIN',
+    pinLengthLabel: 'Length of a new PIN:',
+    pinLength4: '4 digits',
+    pinLength6: '6 digits',
     generateNewPin: 'Generate new PIN',
     generating: 'Generating…',
     generateLabel: 'Generate a PIN for {name}',
@@ -234,6 +237,9 @@ export const workers = {
     // Een pincode aanmaken (eenmalig getoond) en accounts uit-/aanzetten.
     pinIssued: 'Pincode nog wijzigen',
     generatePin: 'Pincode aanmaken',
+    pinLengthLabel: 'Lengte van een nieuwe pincode:',
+    pinLength4: '4 cijfers',
+    pinLength6: '6 cijfers',
     generateNewPin: 'Nieuwe pincode aanmaken',
     generating: 'Aanmaken…',
     generateLabel: 'Een pincode aanmaken voor {name}',
@@ -369,6 +375,9 @@ export const workers = {
     // Traha un PIN (mustrá un biaha so) i paga/sende kuentanan.
     pinIssued: 'PIN mester kambia',
     generatePin: 'Traha PIN',
+    pinLengthLabel: 'Largura di un PIN nobo:',
+    pinLength4: '4 sifra',
+    pinLength6: '6 sifra',
     generateNewPin: 'Traha PIN nobo',
     generating: 'Trahando…',
     generateLabel: 'Traha un PIN pa {name}',
