@@ -43,6 +43,7 @@ export const dashboardTranslations = {
       nav: {
         overview: 'Overzicht',
         dailyReport: 'Dagrapport',
+        mailbox: 'Postvak magazijn',
         reports: 'Maandrapport',
         documentReview: 'Documentcontrole',
         photoReview: 'Pakketfoto\'s controleren',
@@ -323,6 +324,7 @@ export const dashboardTranslations = {
       nav: {
         overview: 'Overview',
         dailyReport: 'Daily report',
+        mailbox: 'Warehouse mailbox',
         reports: 'Monthly report',
         documentReview: 'Document review',
         photoReview: 'Package Photo Review',
@@ -603,6 +605,7 @@ export const dashboardTranslations = {
       nav: {
         overview: 'Resumen',
         dailyReport: 'Rapòrt diario',
+        mailbox: 'Buzón di magasin',
         reports: 'Raport mensual',
         documentReview: 'Revishon di dokumento',
         photoReview: 'Revishon di potrèt di pakete',

@@ -34,16 +34,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AUTH_ERRORS, getFloorRoster } from '../../api/auth';
+import { AUTH_ERRORS, getFloorRoster, getTrustedWorkers } from '../../api/auth';
 import { useAuth } from '../../auth/useAuth';
 import { useLanguage } from '../../i18n/useLanguage';
 import { fill } from '../../i18n/fill';
 import FloorSignIn from '../Login/FloorSignIn';
+import TrustedSignIn from './TrustedSignIn';
 import Loading from '../../components/Loading/Loading';
 import styles from '../Login/Login.module.css';
 
 // Six digits; PINs chosen before that change are four and still work.
-const PIN_PATTERN = /^(\d{4}|\d{6})$/;
+const PIN_PATTERN = /^\d{4,6}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // What the visitor reads for each way signing in can fail. One sentence for
@@ -77,6 +78,9 @@ export default function WarehouseLogin() {
   // 'checking' while we ask whether this is a registered device; then the
   // list (a registered device) or null (anywhere else).
   const [roster, setRoster] = useState('checking');
+  // The workers who signed in on THIS browser with their password in the last
+  // 30 days: [{ id, name }]. Empty on a browser nobody has trusted.
+  const [trustedWorkers, setTrustedWorkers] = useState([]);
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [errorKey, setErrorKey] = useState(null);
@@ -86,11 +90,14 @@ export default function WarehouseLogin() {
 
   useEffect(() => {
     let cancelled = false;
-    getFloorRoster().then(
-      (list) => !cancelled && setRoster(list),
-      // 403 "not a registered device", or offline: the e-mail form.
-      () => !cancelled && setRoster(null),
-    );
+    // Both asked at once; the page waits for both so it never flashes the
+    // wrong form. Either failing (a 403 "not a registered device", or offline)
+    // just means "none of those".
+    Promise.allSettled([getFloorRoster(), getTrustedWorkers()]).then(([floorList, trusted]) => {
+      if (cancelled) return;
+      setTrustedWorkers(trusted.status === 'fulfilled' ? (trusted.value?.workers ?? []) : []);
+      setRoster(floorList.status === 'fulfilled' ? floorList.value : null);
+    });
     return () => {
       cancelled = true;
     };
@@ -195,10 +202,22 @@ export default function WarehouseLogin() {
       <div className={styles.card}>
         <h1 className={styles.title}>{t('warehouseLogin.title')}</h1>
         <p className={styles.subtitle}>
-          {roster ? t('login.floor.subtitle') : t('warehouseLogin.subtitle')}
+          {roster
+            ? t('login.floor.subtitle')
+            : trustedWorkers.length > 0
+              ? t('trustedLogin.pickSubtitle')
+              : t('warehouseLogin.subtitle')}
         </p>
 
-        {roster ? (
+        {!roster && trustedWorkers.length > 0 ? (
+          // A browser a worker signed in on with their password: tap a name,
+          // type the PIN. Never e-mail addresses, and only this browser's workers.
+          <TrustedSignIn
+            workers={trustedWorkers}
+            onSignedIn={signedIn}
+            onUsePassword={() => navigate('/login?method=password', { state: { from } })}
+          />
+        ) : roster ? (
           // A registered device: "Who is working?" (the same component the
           // ordinary login page uses on these devices).
           <FloorSignIn
@@ -269,6 +288,16 @@ export default function WarehouseLogin() {
 
             <button type="submit" className={styles.submit} disabled={busy}>
               {busy ? t('login.submitting') : t('warehouseLogin.submit')}
+            </button>
+            {/* A PIN only works on a device that knows the worker. On a new one
+                the way in is the password, once; the device then remembers them. */}
+            <p className={styles.hint}>{t('trustedLogin.useYourPassword')}</p>
+            <button
+              type="button"
+              className={styles.secondary}
+              onClick={() => navigate('/login?method=password', { state: { from } })}
+            >
+              {t('trustedLogin.passwordInstead')}
             </button>
           </form>
         )}

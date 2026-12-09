@@ -1662,6 +1662,50 @@ class FloorDeviceAccess(models.Model):
         return f"{self.device} in {self.location}"
 
 
+class TrustedDevice(models.Model):
+    """A browser a warehouse worker has signed in on with their password.
+
+    After a password sign-in the browser is handed a long random token in an
+    HttpOnly cookie, and this row keeps only its SHA-256 digest. From then on
+    that browser may show the worker's name and take their PIN - and nothing
+    else may: a PIN is refused unless the request carries a token that maps to
+    a live row here, belonging to the worker whose PIN is being tried. That is
+    what keeps a short PIN from being a password anybody on the internet can
+    guess at. See accounts/trusted_devices.py.
+
+    It lasts 30 days from the last password sign-in, then the worker types
+    their password again. A manager can revoke it sooner. Revoked rows are kept,
+    so the audit trail still points at something.
+
+    Not the same as FloorDevice: that is a shared phone an admin registers, and
+    belongs to nobody. This one belongs to one worker, and registers itself.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="trusted_devices",
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    name = models.CharField(max_length=80)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_used_at", "-created_at"]
+
+    def __str__(self):
+        return f"{self.name} ({self.user_id})"
+
+    @property
+    def is_live(self):
+        from django.utils import timezone
+
+        return self.revoked_at is None and self.expires_at > timezone.now()
+
+
 class WarehousePin(models.Model):
     """A warehouse worker's four-digit PIN, for signing in on a floor device.
 
@@ -1690,6 +1734,11 @@ class WarehousePin(models.Model):
     # Set by the try that used up the last attempt. Cleared only by setting a
     # new PIN, after an e-mailed code, or by an admin resetting it.
     locked_at = models.DateTimeField(null=True, blank=True)
+    # When the lock above ends by itself (15 minutes after it was set). A
+    # password sign-in, a new PIN or an admin's reset end it earlier. A lock
+    # with no end date (made before this column existed) stays until one of
+    # those happens.
+    locked_until = models.DateTimeField(null=True, blank=True)
     # True for a PIN a manager generated (floor.issue_pin): somebody else has
     # seen it, so the worker must choose their own straight after signing in
     # with it, and the warehouse stays closed until they do
@@ -1767,6 +1816,15 @@ class FloorEvent(KeepsNames, models.Model):
         WAREHOUSE_DISABLED = "warehouse_disabled", "Warehouse access switched off"
         # A worker already signed in to the website walked into the warehouse.
         SESSION_ENTRY = "session_entry", "Opened the warehouse while signed in"
+        # Trusted devices (accounts/trusted_devices.py). kind is 20 characters
+        # at most, hence the short names.
+        PASSWORD_SIGN_IN = "password_sign_in", "Signed in with password"
+        TRUSTED_PIN_SIGN_IN = "trusted_pin_in", "Signed in with PIN on a trusted device"
+        TRUSTED_PIN_UNLOCK = "trusted_unlock", "Unlocked the warehouse with PIN"
+        SIGN_IN_FAILED = "sign_in_failed", "Sign-in refused"
+        WAREHOUSE_LOCKED = "wh_locked", "Warehouse locked after being idle"
+        DEVICE_TRUSTED = "device_trusted", "Device trusted"
+        DEVICE_REVOKED = "device_revoked", "Trusted device revoked"
 
     objects = FloorEventQuerySet.as_manager()
 
@@ -1782,6 +1840,14 @@ class FloorEvent(KeepsNames, models.Model):
     # worker's own phone, a reset from the office.
     device = models.ForeignKey(
         FloorDevice,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
+    # The trusted device (TrustedDevice) a sign-in came from, when it was one.
+    trusted_device = models.ForeignKey(
+        "TrustedDevice",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

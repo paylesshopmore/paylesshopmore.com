@@ -14,7 +14,7 @@ import { useAuth } from '../../auth/useAuth';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Profile.module.css';
 
-const SIX_DIGITS = /^\d{6}$/;
+const SIX_DIGITS = /^\d{4,6}$/;
 const digits = (value) => value.replace(/\D/g, '').slice(0, 6);
 const EMPTY = { password: '', pin: '', repeat: '' };
 const T = 'profile.warehousePin.';

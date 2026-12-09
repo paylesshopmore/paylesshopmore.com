@@ -4,6 +4,23 @@
 
 export const floorDevices = {
   en: {
+    trustedTitle: 'Trusted devices',
+    trustedNote:
+      'A worker\u2019s own phone or computer becomes trusted when they sign in on it with their password. A PIN only works on a trusted device, for 30 days after that password sign-in. Revoke a device to make the worker use their password on it again; reset a PIN and they choose a new one at their next password sign-in.',
+    trustedNone: 'No worker has a trusted device right now.',
+    trustedColWorker: 'Worker',
+    trustedColDevice: 'Device',
+    trustedColLastUsed: 'Last used',
+    trustedColExpires: 'Expires',
+    trustedRevokeLabel: 'Revoke {name} for {worker}',
+    trustedRevokeConfirm: 'Revoke \u201c{name}\u201d for {worker}? They will need their password on it.',
+    trustedRevoked: '\u201c{name}\u201d is no longer trusted for {worker}.',
+    trustedRevokeFailed: 'That device could not be revoked. Try again.',
+    resetPin: 'Reset PIN',
+    resetPinLabel: 'Reset the PIN of {worker}',
+    resetPinConfirm: 'Reset the PIN of {worker}? They choose a new one the next time they sign in with their password.',
+    resetPinDone: 'The PIN of {worker} is reset.',
+    resetPinFailed: 'That PIN could not be reset. Try again.',
     title: 'Floor devices',
     adminOnly: 'Only an admin or a warehouse manager can manage floor devices and see who signed in on them.',
     subtitle:
@@ -89,6 +106,23 @@ export const floorDevices = {
     colWorker: 'Worker',
   },
   nl: {
+    trustedTitle: 'Vertrouwde apparaten',
+    trustedNote:
+      'De eigen telefoon of computer van een medewerker wordt vertrouwd zodra die erop inlogt met een wachtwoord. Een pincode werkt alleen op een vertrouwd apparaat, tot 30 dagen na die wachtwoord-login. Trek een apparaat in om de medewerker daar weer met een wachtwoord te laten inloggen; reset een pincode en de medewerker kiest bij de volgende wachtwoord-login een nieuwe.',
+    trustedNone: 'Er heeft nu geen enkele medewerker een vertrouwd apparaat.',
+    trustedColWorker: 'Medewerker',
+    trustedColDevice: 'Apparaat',
+    trustedColLastUsed: 'Laatst gebruikt',
+    trustedColExpires: 'Verloopt',
+    trustedRevokeLabel: '{name} intrekken voor {worker}',
+    trustedRevokeConfirm: '\u201c{name}\u201d intrekken voor {worker}? Er is dan weer een wachtwoord nodig.',
+    trustedRevoked: '\u201c{name}\u201d wordt niet meer vertrouwd voor {worker}.',
+    trustedRevokeFailed: 'Dat apparaat kon niet worden ingetrokken. Probeer het opnieuw.',
+    resetPin: 'Pincode resetten',
+    resetPinLabel: 'Pincode van {worker} resetten',
+    resetPinConfirm: 'Pincode van {worker} resetten? De medewerker kiest een nieuwe bij de volgende login met wachtwoord.',
+    resetPinDone: 'De pincode van {worker} is gereset.',
+    resetPinFailed: 'Die pincode kon niet worden gereset. Probeer het opnieuw.',
     title: 'Vloerapparaten',
     adminOnly: 'Alleen een beheerder of magazijnmanager kan vloerapparaten beheren en zien wie erop heeft ingelogd.',
     subtitle:
@@ -174,6 +208,23 @@ export const floorDevices = {
     colWorker: 'Medewerker',
   },
   pap: {
+    trustedTitle: 'Aparatonan di konfiansa',
+    trustedNote:
+      'E telefòn òf komputadó di un trahadó ta bira di konfiansa ora e drenta riba dje ku su wachtwoord. Un pin ta funshoná so riba un aparato di konfiansa, te 30 dia despues di e wachtwoord ei. Revoká un aparato pa e trahadó usa su wachtwoord ei di nobo; reset un pin i e skohe un nobo ora e drenta ku wachtwoord.',
+    trustedNone: 'Ningun trahadó tin un aparato di konfiansa awor.',
+    trustedColWorker: 'Trahadó',
+    trustedColDevice: 'Aparato',
+    trustedColLastUsed: 'Último uso',
+    trustedColExpires: 'Ta bensé',
+    trustedRevokeLabel: 'Revoká {name} pa {worker}',
+    trustedRevokeConfirm: 'Revoká \u201c{name}\u201d pa {worker}? E ta mester su wachtwoord ei.',
+    trustedRevoked: '\u201c{name}\u201d no ta di konfiansa mas pa {worker}.',
+    trustedRevokeFailed: 'No a logra revoká e aparato. Purba di nobo.',
+    resetPin: 'Reset pin',
+    resetPinLabel: 'Reset e pin di {worker}',
+    resetPinConfirm: 'Reset e pin di {worker}? E ta skohe un nobo ora e drenta ku wachtwoord.',
+    resetPinDone: 'E pin di {worker} a reset.',
+    resetPinFailed: 'No a logra reset e pin. Purba di nobo.',
     title: 'Aparatonan di pakus',
     adminOnly: 'Ta solamente un atministradó òf un gerente di pakus por maneha aparatonan di pakus i mira ken a drenta riba nan.',
     subtitle:

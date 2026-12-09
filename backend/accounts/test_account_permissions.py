@@ -98,7 +98,7 @@ class ManagerCreatesWorkersTests(AccountPermissionTestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response["Cache-Control"], "no-store")
         pin = response.data["initial_pin"]
-        self.assertRegex(pin, r"^\d{6}$")
+        self.assertRegex(pin, r"^\d{4}$")
 
         worker = User.objects.get(email="nieuw@example.com")
         self.assertEqual(worker.role, User.Role.WAREHOUSE)

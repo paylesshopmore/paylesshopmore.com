@@ -13,6 +13,7 @@ from .models import (
     Package,
     PackageEvent,
     SiteSettings,
+    TrustedDevice,
     User,
     WarehousePin,
     WarehouseSignInCode,
@@ -240,7 +241,7 @@ class WarehousePinAdmin(admin.ModelAdmin):
 
     list_display = ("user", "set_at", "failed_attempts", "locked_at")
     exclude = ("pin_hash",)
-    readonly_fields = ("user", "set_at", "failed_attempts", "locked_at")
+    readonly_fields = ("user", "set_at", "failed_attempts", "locked_at", "locked_until")
     list_select_related = ("user",)
 
     def has_add_permission(self, request):
@@ -357,4 +358,19 @@ class SiteSettingsAdmin(admin.ModelAdmin):
         return not SiteSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(TrustedDevice)
+class TrustedDeviceAdmin(admin.ModelAdmin):
+    """Browsers warehouse workers sign in on with a PIN. Created by a password
+    sign-in, never by hand: the token only exists in the worker's cookie."""
+
+    list_display = ("name", "user", "created_at", "last_used_at", "expires_at", "revoked_at")
+    list_filter = ("revoked_at",)
+    search_fields = ("name", "user__email", "user__first_name", "user__last_name")
+    list_select_related = ("user",)
+    readonly_fields = ("user", "token_hash", "created_at", "last_used_at", "expires_at")
+
+    def has_add_permission(self, request):
         return False

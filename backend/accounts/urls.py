@@ -66,6 +66,13 @@ urlpatterns = [
         views.WarehousePinSetupView.as_view(),
         name="warehouse-pin-setup",
     ),
+    # A browser a worker has signed in on with a password remembers them for
+    # 30 days: their name on the login screen, then a PIN. Refused from any
+    # browser that is not trusted for that worker (accounts/trusted_devices.py).
+    path("auth/trusted-workers/", views.TrustedWorkersView.as_view(), name="trusted-workers"),
+    path("auth/trusted-pin-login/", views.TrustedPinLoginView.as_view(), name="trusted-pin-login"),
+    path("auth/trusted-unlock/", views.TrustedUnlockView.as_view(), name="trusted-unlock"),
+    path("auth/warehouse-lock/", views.WarehouseLockView.as_view(), name="warehouse-lock"),
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
     # "Confirm it's you" before a sensitive admin action (accounts/reauth.py).
     path("auth/reauthenticate/", views.ReauthenticateView.as_view(), name="reauthenticate"),

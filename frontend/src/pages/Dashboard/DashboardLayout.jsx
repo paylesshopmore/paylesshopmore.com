@@ -165,6 +165,13 @@ const GROUPS = [
       { to: '/warehouse', labelKey: 'dashboard.office.nav.warehouseDashboard', icon: HouseIcon, end: true },
       { to: '/warehouse/scan', labelKey: 'dashboard.office.nav.scan', icon: BoxIcon },
       { to: '/warehouse/intake', labelKey: 'dashboard.office.nav.intake', icon: FileIcon },
+      // The e-mail sent to the warehouse address (new pre-alerts).
+      {
+        to: '/dashboard/mailbox',
+        labelKey: 'dashboard.office.nav.mailbox',
+        icon: FileIcon,
+        floorManagers: true,
+      },
       // Warehouse management: the floor's numbers, workers and activity log.
       // Admins and warehouse managers (`floorManagers`).
       {

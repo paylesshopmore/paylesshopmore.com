@@ -129,6 +129,10 @@ never put values in Git.
 | `WAREHOUSE_CODE_MINUTES` | `15` | Sign-in code lifetime. |
 | `WAREHOUSE_CODE_ON_SCREEN` | `auto` | Show codes to the admin when e-mail cannot be sent (`1`/`0`/`auto`). |
 | `WAREHOUSE_SESSION_IDLE_MINUTES` | `30` | Floor session idle sign-out. |
+| `TRUSTED_DEVICE_DAYS` | `30` | How long a browser stays trusted for a worker's PIN after their last password sign-in. |
+| `WAREHOUSE_LOCK_MINUTES` | `10` | Idle minutes before a trusted-device warehouse session locks and asks for the PIN again. |
+| `WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE` | `1` | A PIN is only accepted from a registered floor device or a browser trusted for that worker. `0` lifts this for the e-mail + PIN form only - a rollout aid for the day workers have not yet signed in once with a password. |
+| `WAREHOUSE_NOTIFY_EMAIL` | `loods@paylesshopmore.com` | Mailbox told when a customer announces a parcel (pre-alert). Empty sends nothing. |
 | `WAREHOUSE_DEFAULT_LOCATION` | `PAYLESSHOPMORE` | Default warehouse location code. |
 | `WAREHOUSE_LOCATIONS` | `PAYLESSHOPMORE` | Allowed location codes (comma-separated). |
 | `LOGIN_ACTIVITY_RETENTION_DAYS` | `90` | Login log retention (`purge_login_activity`). |

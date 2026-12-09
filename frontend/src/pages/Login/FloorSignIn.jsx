@@ -16,7 +16,7 @@ import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Login.module.css';
 
 // Six digits; PINs chosen before that change are four and still work.
-const PIN_PATTERN = /^(\d{4}|\d{6})$/;
+const PIN_PATTERN = /^\d{4,6}$/;
 
 /**
  * @param {{ roster: { device: { name: string }, workers: object[] },

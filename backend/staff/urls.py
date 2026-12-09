@@ -6,7 +6,6 @@ from rest_framework.routers import DefaultRouter
 from blog.views import StaffBlogPostViewSet
 from dailyreport.views import DailyReportView
 from docreview.views import DocumentJobViewSet
-from warehouse.photo_views import PhotoReviewViewSet
 from feedback.views import StaffFeedbackViewSet
 from offers.views import OfferViewSet
 from ops import views as ops_views
@@ -18,6 +17,7 @@ from warehouse import records as warehouse_records
 from warehouse import review as warehouse_review
 from warehouse import shipments as warehouse_shipments
 from warehouse import views as warehouse_views
+from warehouse.photo_views import PhotoReviewViewSet
 
 from . import about_page, floor, invoice_config, reports, security, site_settings, views
 
@@ -126,6 +126,17 @@ urlpatterns = [
         name="staff-worker-email-pin",
     ),
     path("floor-events/", floor.FloorEventListView.as_view(), name="staff-floor-events"),
+    # Browsers workers have signed in on with a password, and revoking one.
+    path(
+        "trusted-devices/",
+        floor.TrustedDeviceListView.as_view(),
+        name="staff-trusted-devices",
+    ),
+    path(
+        "trusted-devices/<int:pk>/revoke/",
+        floor.TrustedDeviceRevokeView.as_view(),
+        name="staff-trusted-device-revoke",
+    ),
     # What warehouse workers may see: read by the warehouse app, set by admins.
     path(
         "warehouse/access/",

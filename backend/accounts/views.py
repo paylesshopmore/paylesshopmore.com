@@ -19,6 +19,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import generics, mixins, status, viewsets
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.exceptions import (
     APIException,
@@ -36,10 +37,10 @@ from loginactivity import security as login_security
 from loginactivity.client import client_ip
 from loginactivity.models import LoginActivity
 
-from .identity import identity_is_locked
-from . import floor, lockout, reauth, twofactor
+from . import floor, lockout, reauth, trusted_devices, twofactor
 from .emails import send_handover_changed, send_password_reset
-from .models import Address, FloorEvent, Package, PackageDocument, WarehousePin
+from .identity import identity_is_locked
+from .models import Address, FloorEvent, Package, PackageDocument, User, WarehousePin
 from .serializers import (
     AccountDeleteSerializer,
     AddressSerializer,
@@ -54,8 +55,8 @@ from .serializers import (
     SignupSerializer,
     UserSerializer,
 )
-from .signin_ways import OtherSignInWaysOpen
 from .signin_codes import IDLE_SESSION_KEY, LAST_ACTIVE_KEY, idle_seconds, redeem_code, refusal_reason
+from .signin_ways import OtherSignInWaysOpen
 
 
 class ShipmentChangeRefused(APIException):
@@ -202,6 +203,7 @@ class LoginView(APIView):
 
         if not serializer.is_valid():
             lockout.record_failure(failures, request)
+            record_failed_password(request)
             # 401, not 400: the frontend distinguishes bad credentials from a
             # malformed request, and shows a deliberately vague message.
             return Response(
@@ -217,7 +219,55 @@ class LoginView(APIView):
         # "code_required" or "setup_required" when the admin's two-factor
         # policy says so (accounts/twofactor.py); the browser asks for the
         # authenticator code next. "off" leaves the sign-in exactly as before.
-        return Response(UserSerializer(user).data | {"two_factor": twofactor.state(request)})
+        response = Response(UserSerializer(user).data | {"two_factor": twofactor.state(request)})
+        if refusal_reason(user) is None:
+            finish_password_sign_in(request, response, user)
+        return response
+
+
+def record_failed_password(request):
+    """Put a refused password sign-in on the warehouse's record, when the
+    name typed belongs to a warehouse worker. The answer to the browser does
+    not depend on this, so it says nothing about which names exist."""
+    typed = str(request.data.get("username") or "").strip()
+    if not typed:
+        return
+    worker = User.objects.filter(Q(email__iexact=typed) | Q(username__iexact=typed)).first()
+    if worker is not None and refusal_reason(worker) is None:
+        FloorEvent.objects.create(
+            kind=FloorEvent.Kind.SIGN_IN_FAILED,
+            user=worker,
+            details={"method": "password"},
+        )
+
+
+def finish_password_sign_in(request, response, user):
+    """A warehouse worker has just typed the right password.
+
+    Their password is the proof of who they are, so this: ends any PIN lock;
+    trusts this browser (cookie on `response`) so the next sign-in can be a PIN;
+    and either opens the warehouse or, when they have no PIN yet, makes them
+    choose one first (PIN_SETUP_KEY, spent by PinView).
+    """
+    floor.unlock_pin(user)
+    device, cookie, created = trusted_devices.trust(
+        request, user, str(request.data.get("device_name") or "")
+    )
+    trusted_devices.set_cookie(response, cookie)
+    FloorEvent.objects.create(
+        kind=FloorEvent.Kind.PASSWORD_SIGN_IN, user=user, trusted_device=device
+    )
+    if created:
+        FloorEvent.objects.create(
+            kind=FloorEvent.Kind.DEVICE_TRUSTED, user=user, trusted_device=device
+        )
+
+    pin = WarehousePin.objects.filter(user=user).first()
+    if pin is None or pin.must_change:
+        request.session[floor.MAY_SET_PIN_KEY] = True
+        request.session[trusted_devices.PIN_SETUP_KEY] = True
+    else:
+        open_warehouse(request, lockable=True)
 
 
 class WarehouseCodeLoginView(APIView):
@@ -293,8 +343,13 @@ def start_floor_session(request, user):
     open_warehouse(request)
 
 
-def open_warehouse(request):
+def open_warehouse(request, lockable=False):
     """Let this session into the warehouse, on the floor's terms.
+
+    `lockable`: the session locks again after WAREHOUSE_LOCK_MINUTES idle and
+    the worker's PIN opens it (TrustedUnlockView) instead of the session ending.
+    Only for sign-ins that came with a trusted device, so there is always a PIN
+    to unlock with.
 
     A short idle timeout, not the two-week default: a warehouse session is
     likely to be on a shared floor device, and the next person to pick it up
@@ -309,6 +364,10 @@ def open_warehouse(request):
     request.session[IDLE_SESSION_KEY] = seconds
     request.session[LAST_ACTIVE_KEY] = time.time()
     request.session[floor.WAREHOUSE_UNLOCKED_KEY] = True
+    if lockable:
+        request.session[trusted_devices.LOCK_AFTER_KEY] = settings.WAREHOUSE_LOCK_MINUTES * 60
+    else:
+        request.session.pop(trusted_devices.LOCK_AFTER_KEY, None)
 
 
 def finish_pin_sign_in(request, user, device, kind):
@@ -419,6 +478,19 @@ class PinLoginView(APIView):
         return response
 
 
+def pin_allowed_here(request, worker, device):
+    """May a PIN be tried for `worker` from this browser at all?
+
+    Only from a registered floor device or a browser trusted for them
+    (settings.WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE, on unless an admin switched
+    it off while the workers sign in once with their passwords). A PIN is a
+    short secret: it is only worth anything on a browser the warehouse knows.
+    """
+    if not settings.WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE:
+        return True
+    return device is not None or trusted_devices.device_for_user(request, worker) is not None
+
+
 class WarehouseLoginView(APIView):
     """POST {"email": ..., "pin": "1234"}: /warehouse/login on any computer.
 
@@ -449,6 +521,7 @@ class WarehouseLoginView(APIView):
                 str(request.data.get("email") or ""),
                 str(request.data.get("pin") or ""),
                 device,
+                allowed=lambda worker: pin_allowed_here(request, worker, device),
             )
         except floor.DeviceCoolingOff:
             return Response(
@@ -491,6 +564,11 @@ class WarehouseUnlockView(APIView):
             raise PermissionDenied("This is for warehouse workers.")
 
         device = floor.device_for(request)
+        if not pin_allowed_here(request, user, device):
+            return Response(
+                {"detail": "That e-mail address or PIN is not right."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
         try:
             ok = floor.unlock_with_pin(
                 user,
@@ -584,6 +662,13 @@ class WarehouseEnterView(APIView):
             raise PermissionDenied("This account has no warehouse access.")
         if twofactor.state(request) not in ("off", "verified"):
             raise PermissionDenied("Finish two-factor sign-in first.")
+        # Not a way round the PIN: a session that still has to choose one, or
+        # that locked itself after idling, opens with the PIN (or a password
+        # sign-in) and nothing else.
+        if request.session.get(trusted_devices.PIN_SETUP_KEY) or request.session.get(
+            trusted_devices.LOCK_AFTER_KEY
+        ):
+            raise PermissionDenied("Enter your PIN to open the warehouse.")
 
         if not request.session.get(floor.WAREHOUSE_UNLOCKED_KEY):
             request.session.cycle_key()
@@ -649,15 +734,191 @@ class PinView(APIView):
     def post(self, request):
         if not request.session.get(floor.MAY_SET_PIN_KEY):
             raise PermissionDenied(
-                "To set your PIN, sign in with a code an admin e-mailed you."
+                "To set your PIN, sign in with your password or a code an admin e-mailed you."
             )
 
+        pin = str(request.data.get("pin") or "")
+        # Typed twice. The browser asks for both; a client that sends only the
+        # first is not refused, but one that sends two different ones is.
+        if "pin_confirm" in request.data and str(request.data["pin_confirm"]) != pin:
+            raise ValidationError({"pin_confirm": ["The two PINs are not the same."]})
+
         try:
-            floor.set_pin(request.user, str(request.data.get("pin") or ""))
+            floor.set_pin(request.user, pin)
         except floor.PinRefused as refusal:
             raise ValidationError({"pin": [str(refusal)]}) from refusal
 
         request.session.pop(floor.MAY_SET_PIN_KEY, None)
+        # A password sign-in that had to choose a PIN first: now the warehouse
+        # opens. The session key is only ever set by finish_password_sign_in.
+        if request.session.pop(trusted_devices.PIN_SETUP_KEY, None):
+            request.session.cycle_key()
+            open_warehouse(request, lockable=True)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TrustedDeviceThrottle(SimpleRateThrottle):
+    """Counted per trusted browser rather than per IP address: a warehouse is
+    one building behind one public address. A request with no trusted-device
+    cookie is counted by address."""
+
+    def get_cache_key(self, request, view):
+        raw = request.COOKIES.get(trusted_devices.COOKIE)
+        ident = f"browser-{trusted_devices._digest(raw)}" if raw else self.get_ident(request)
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class TrustedRosterThrottle(TrustedDeviceThrottle):
+    scope = "trusted_roster"
+
+
+class TrustedPinThrottle(TrustedDeviceThrottle):
+    scope = "trusted_pin"
+
+
+def require_csrf(request):
+    """Check the CSRF token on a request DRF does not check it on.
+
+    DRF's SessionAuthentication only enforces CSRF for a signed-in session, so
+    a sign-in form - signed out by definition - would skip it. The browser
+    sends the token on every write (frontend/src/api/client.js); this makes the
+    server insist on it for the PIN sign-in too.
+    """
+    SessionAuthentication().enforce_csrf(request)
+
+
+def pin_refusal(request, refusal, worker_id):
+    """The answer to a PIN that did not work, and the line in the audit trail.
+
+    The same 401 for "no such worker on this browser" and "wrong PIN" except
+    where the worker is told what to do next (tries left, locked, use your
+    password) - all of which they could learn only on a browser that is
+    already trusted for them.
+    """
+    worker = User.objects.filter(pk=worker_id).first() if str(worker_id).isdigit() else None
+    if isinstance(refusal, trusted_devices.WrongPin):
+        # floor.pin_matches has already written the WRONG_PIN / PIN_LOCKED line.
+        body = {
+            "detail": (
+                "PIN locked, use your password."
+                if refusal.locked
+                else f"Wrong PIN. {refusal.tries_left} {'try' if refusal.tries_left == 1 else 'tries'} left."
+            ),
+            "code": "pin_locked" if refusal.locked else "wrong_pin",
+            "tries_left": refusal.tries_left,
+        }
+        return Response(body, status=status.HTTP_401_UNAUTHORIZED)
+
+    reason = {
+        trusted_devices.NotTrusted: "untrusted_device",
+        trusted_devices.NoPin: "no_pin",
+        trusted_devices.PinLocked: "locked",
+    }.get(type(refusal), "refused")
+    if worker is not None and refusal_reason(worker) is None:
+        FloorEvent.objects.create(
+            kind=FloorEvent.Kind.SIGN_IN_FAILED,
+            user=worker,
+            details={"method": "pin", "reason": reason},
+        )
+    log_failed_sign_in(request, "pin", f"worker #{worker_id}")
+    return Response(
+        {
+            "detail": "PIN locked, use your password."
+            if reason == "locked"
+            else "Use your password to sign in on this device.",
+            "code": "use_password",
+        },
+        status=status.HTTP_401_UNAUTHORIZED,
+    )
+
+
+class TrustedWorkersView(APIView):
+    """GET: the workers who may tap their name on this browser. Names only."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [TrustedRosterThrottle]
+
+    def get(self, request):
+        return Response({"workers": trusted_devices.workers_for(request)})
+
+
+class TrustedPinLoginView(APIView):
+    """POST {"worker": id, "pin": "493817"}: sign in with a PIN on a browser
+    that is trusted for that worker.
+
+    Refused, without looking at the PIN, on any other browser - see
+    trusted_devices.check_pin. The PIN's own lock (five wrong tries, fifteen
+    minutes) is what bounds guessing on a trusted one.
+    """
+
+    permission_classes = [AllowAny]
+    throttle_classes = [TrustedPinThrottle]
+
+    def post(self, request):
+        require_csrf(request)
+        blocked = refuse_blocked_address(request, "pin", f"worker #{request.data.get('worker')}")
+        if blocked is not None:
+            return blocked
+
+        worker_id = request.data.get("worker")
+        try:
+            user, device = trusted_devices.check_pin(
+                request, worker_id, str(request.data.get("pin") or "")
+            )
+        except trusted_devices.PinNotAccepted as refusal:
+            return pin_refusal(request, refusal, worker_id)
+
+        login(request, user)
+        open_warehouse(request, lockable=True)
+        if floor.must_change_pin(user):
+            request.session[floor.MAY_SET_PIN_KEY] = True
+        FloorEvent.objects.create(
+            kind=FloorEvent.Kind.TRUSTED_PIN_SIGN_IN, user=user, trusted_device=device
+        )
+        return Response(UserSerializer(user).data)
+
+
+class TrustedUnlockView(APIView):
+    """POST {"pin": "493817"}: a locked warehouse session opens again with the
+    signed-in worker's PIN, on a browser that is trusted for them."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [TrustedPinThrottle]
+
+    def post(self, request):
+        user = request.user
+        device = trusted_devices.device_for_user(request, user)
+        try:
+            if device is None:
+                raise trusted_devices.NotTrusted()
+            trusted_devices.check_pin_for(device, str(request.data.get("pin") or ""))
+        except trusted_devices.PinNotAccepted as refusal:
+            return pin_refusal(request, refusal, user.pk)
+
+        request.session.cycle_key()
+        open_warehouse(request, lockable=True)
+        if floor.must_change_pin(user):
+            request.session[floor.MAY_SET_PIN_KEY] = True
+        FloorEvent.objects.create(
+            kind=FloorEvent.Kind.TRUSTED_PIN_UNLOCK, user=user, trusted_device=device
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WarehouseLockView(APIView):
+    """POST, no body: lock the warehouse now, keeping the sign-in. The browser
+    calls it when the screen has been idle too long, so the lock does not
+    depend on the browser's timer alone (the idle middleware locks it too)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if request.session.pop(floor.WAREHOUSE_UNLOCKED_KEY, None):
+            FloorEvent.objects.create(
+                kind=FloorEvent.Kind.WAREHOUSE_LOCKED,
+                user=request.user,
+                trusted_device=trusted_devices.device_for_user(request, request.user),
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -715,6 +976,8 @@ class ProfileView(generics.RetrieveUpdateAPIView):
             response.data["two_factor_required"] = twofactor.is_required_for(request.user)
             response.data["warehouse_email_pin_only"] = settings.WAREHOUSE_EMAIL_PIN_ONLY
             response.data["can_set_pin"] = bool(request.session.get(floor.MAY_SET_PIN_KEY))
+            if request.user.is_warehouse_worker_only:
+                floor.release_expired_lock(request.user)
             pin = (
                 WarehousePin.objects.filter(user=request.user).first()
                 if request.user.is_warehouse_worker_only
@@ -722,6 +985,22 @@ class ProfileView(generics.RetrieveUpdateAPIView):
             )
             response.data["has_pin"] = pin is not None
             response.data["pin_locked"] = bool(pin and pin.locked_at)
+            # This session is locked after idling and a PIN opens it again
+            # (TrustedUnlockView), as opposed to a session that never opened.
+            response.data["can_unlock_with_pin"] = bool(
+                request.user.is_warehouse_worker_only
+                and not request.session.get(floor.WAREHOUSE_UNLOCKED_KEY)
+                and request.session.get(trusted_devices.LOCK_AFTER_KEY)
+                and pin is not None
+                and not pin.locked_at
+                and trusted_devices.device_for_user(request, request.user) is not None
+            )
+            response.data["pin_setup_required"] = bool(
+                request.session.get(trusted_devices.PIN_SETUP_KEY)
+            )
+            response.data["warehouse_lock_seconds"] = request.session.get(
+                trusted_devices.LOCK_AFTER_KEY
+            )
             # Still on a PIN a manager generated: the app sends them to choose
             # their own, and the warehouse API refuses them until they have.
             response.data["pin_must_change"] = bool(pin and pin.must_change)

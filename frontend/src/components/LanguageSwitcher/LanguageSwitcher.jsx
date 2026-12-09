@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../i18n/useLanguage';
 import { FlagCW, FlagGB, FlagNL } from './flags';
+import LanguageHint from './LanguageHint';
 import styles from './LanguageSwitcher.module.css';
 
 // Which flag goes with which language code. Kept here rather than beside the
@@ -56,25 +57,32 @@ export default function LanguageSwitcher() {
 
   if (!open) {
     return (
-      <div className={`${styles.rail} ${styles.folded}`}>
-        <button
-          ref={toggleRef}
-          type="button"
-          aria-expanded="false"
-          aria-label={`${t('language.choose')}: ${current?.label ?? language}`}
-          title={t('language.choose')}
-          className={`${styles.circle} ${styles.active}`}
-          onClick={() => setOpen(true)}
-        >
-          {CurrentFlag ? <CurrentFlag /> : current?.short}
-        </button>
-      </div>
+      <>
+        <LanguageHint menuOpen={open} />
+        <div className={`${styles.rail} ${styles.folded}`}>
+          <button
+            ref={toggleRef}
+            type="button"
+            aria-expanded="false"
+            aria-label={`${t('language.choose')}: ${current?.label ?? language}`}
+            title={t('language.choose')}
+            className={`${styles.circle} ${styles.active}`}
+            onClick={() => setOpen(true)}
+          >
+            {CurrentFlag ? <CurrentFlag /> : current?.short}
+          </button>
+        </div>
+      </>
     );
   }
 
   return (
-    // A radio group rather than a <select>: three options are worth showing at
-    // a glance, and it reads as one control to a screen reader.
+    <>
+    {/* Same position in the tree as in the folded branch above, so React keeps
+        the one hint instance (and its state) when the menu opens. */}
+    <LanguageHint menuOpen={open} />
+    {/* A radio group rather than a <select>: three options are worth showing at
+        a glance, and it reads as one control to a screen reader. */}
     <nav
       ref={railRef}
       className={`${styles.rail} ${styles.opened}`}
@@ -115,5 +123,6 @@ export default function LanguageSwitcher() {
         );
       })}
     </nav>
+    </>
   );
 }

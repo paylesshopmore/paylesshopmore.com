@@ -45,7 +45,7 @@ describe('choosing a floor PIN', () => {
     await user.type(screen.getByLabelText('Repeat the PIN'), '482639');
     await user.click(screen.getByRole('button', { name: 'Save PIN' }));
 
-    expect(setPin).toHaveBeenCalledWith('482639');
+    expect(setPin).toHaveBeenCalledWith('482639', '482639');
     expect(auth.refreshUser).toHaveBeenCalled();
     expect(await screen.findByText('Warehouse home')).toBeInTheDocument();
   });
@@ -102,7 +102,7 @@ describe('choosing a floor PIN', () => {
     expect(screen.queryByLabelText('New PIN')).toBeNull();
     expect(
       screen.getByText(
-        'You can only set your PIN straight after signing in with an e-mailed code.',
+        'You can only set your PIN straight after signing in with your password or an e-mailed code.',
       ),
     ).toBeInTheDocument();
   });

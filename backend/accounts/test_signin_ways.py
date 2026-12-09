@@ -5,6 +5,7 @@ tests run with the switch set to False.
 """
 
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
@@ -15,6 +16,7 @@ User = get_user_model()
 PASSWORD = "a-long-enough-password"
 
 
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class OtherWaysAreOffTests(WarehouseAPITestCase):
     def setUp(self):
         self.worker = User.objects.create_user(

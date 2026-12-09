@@ -510,6 +510,11 @@ REST_FRAMEWORK = {
         # sign-ins; each PIN still locks after five wrong tries
         # (accounts/floor.py), which is what really bounds guessing.
         'warehouse_login': '60/hour',
+        # A trusted browser listing its workers and taking a PIN, per browser
+        # (accounts.views.TrustedDeviceThrottle). The PIN's own five-try lock
+        # is what bounds guessing; this is a ceiling on the noise.
+        'trusted_roster': '600/hour',
+        'trusted_pin': '300/hour',
         # Typing an authenticator code, per account. Wrong codes also pause
         # the account after five (accounts/twofactor.py); this is the ceiling.
         'two_factor': '30/hour',
@@ -820,6 +825,10 @@ OFFICE_REPLY_TO_EMAIL = os.environ.get("DJANGO_REPLY_TO_EMAIL", "info@paylesshop
 # Who is e-mailed when somebody sends the booking form (bookings/notify.py):
 # a comma-separated list, e.g. "info@paylesshopmore.com,owner@example.com".
 # The office's mailbox above by default. Empty to send nothing.
+# Who is told when a customer announces a parcel that is on its way
+# (prealerts/notify.py): the warehouse's own mailbox.
+WAREHOUSE_NOTIFY_EMAIL = os.environ.get("WAREHOUSE_NOTIFY_EMAIL", "loods@paylesshopmore.com").strip()
+
 BOOKING_NOTIFY_EMAILS = [
     address.strip()
     for address in os.environ.get("DJANGO_BOOKING_NOTIFY_EMAILS", OFFICE_REPLY_TO_EMAIL).split(",")
@@ -871,6 +880,17 @@ WAREHOUSE_CODE_ON_SCREEN = os.environ.get("WAREHOUSE_CODE_ON_SCREEN", "auto")
 # sign-in codes, and opening the warehouse from a password session) are
 # switched off, not removed. Set WAREHOUSE_EMAIL_PIN_ONLY=0 to bring them back.
 WAREHOUSE_EMAIL_PIN_ONLY = os.environ.get("WAREHOUSE_EMAIL_PIN_ONLY", "1") != "0"
+
+# Trusted devices (accounts/trusted_devices.py): how long a browser stays
+# trusted after a worker's last password sign-in, and how long a signed-in
+# warehouse session may sit idle before it locks and asks for the PIN again.
+TRUSTED_DEVICE_DAYS = int(os.environ.get("TRUSTED_DEVICE_DAYS", 30))
+WAREHOUSE_LOCK_MINUTES = int(os.environ.get("WAREHOUSE_LOCK_MINUTES", 10))
+# A PIN is only tried from a registered floor device or a browser trusted for
+# that worker. "0" lifts that for the e-mail + PIN form (a rollout aid for the
+# day the workers have not yet signed in once with their passwords); leave it
+# on otherwise.
+WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE = os.environ.get("WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE", "1") != "0"
 
 WAREHOUSE_SESSION_IDLE_MINUTES = int(os.environ.get("WAREHOUSE_SESSION_IDLE_MINUTES", 30))
 

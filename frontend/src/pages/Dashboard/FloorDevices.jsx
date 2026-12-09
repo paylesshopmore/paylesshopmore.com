@@ -37,9 +37,12 @@ import {
   listFloorDevices,
   listFloorEvents,
   listFloorLocations,
+  listTrustedDevices,
+  resetWorkerPin,
   registerThisFloorDevice,
   revokeFloorDevice,
   revokeFloorDeviceLocation,
+  revokeTrustedDevice,
   updateFloorLocation,
 } from '../../api/staff';
 import { getWarehouseAccess } from '../../api/warehouse';
@@ -55,6 +58,13 @@ import styles from './Dashboard.module.css';
 
 /** Tones for the audit trail, so a lock stands out from a hundred sign-ins. */
 const EVENT_TONE = {
+  password_sign_in: 'neutral',
+  trusted_pin_in: 'neutral',
+  trusted_unlock: 'neutral',
+  sign_in_failed: 'progress',
+  wh_locked: 'neutral',
+  device_trusted: 'done',
+  device_revoked: 'progress',
   pin_sign_in: 'neutral',
   code_sign_in: 'neutral',
   wrong_pin: 'progress',
@@ -91,6 +101,8 @@ export default function FloorDevices() {
   const [devices, setDevices] = useState([]);
   const [events, setEvents] = useState([]);
   const [locations, setLocations] = useState([]);
+  // Browsers workers signed in on with a password: [{ id, name, worker, ... }].
+  const [trusted, setTrusted] = useState([]);
   // The warehouse app's sections, [{ key, title, description }], so a
   // location can say what work is done there in the same words as the
   // Warehouse access page.
@@ -104,9 +116,16 @@ export default function FloorDevices() {
   useEffect(() => {
     if (!isAdmin) return undefined;
     let live = true;
-    Promise.all([listFloorDevices(), listFloorEvents(), listFloorLocations(), getWarehouseAccess()])
-      .then(([deviceRows, eventRows, locationRows, access]) => {
+    Promise.all([
+      listFloorDevices(),
+      listFloorEvents(),
+      listFloorLocations(),
+      getWarehouseAccess(),
+      listTrustedDevices(),
+    ])
+      .then(([deviceRows, eventRows, locationRows, access, trustedRows]) => {
         if (!live) return;
+        setTrusted(trustedRows);
         setDevices(deviceRows);
         setEvents(eventRows);
         setLocations(locationRows);
@@ -175,6 +194,49 @@ export default function FloorDevices() {
       load();
     } catch {
       setMessage({ tone: 'error', text: d('revokeFailed') });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // ---- Trusted devices (a worker's own browser, after a password sign-in) ---
+
+  // Grouped per worker, in the order the server sent them (by name).
+  const trustedByWorker = [];
+  for (const row of trusted) {
+    let group = trustedByWorker.find((entry) => entry.worker.id === row.worker.id);
+    if (!group) {
+      group = { worker: row.worker, devices: [] };
+      trustedByWorker.push(group);
+    }
+    group.devices.push(row);
+  }
+
+  async function revokeTrusted(row) {
+    if (!window.confirm(d('trustedRevokeConfirm', { name: row.name, worker: row.worker.name }))) return;
+    setBusy(`trusted-${row.id}`);
+    setMessage(null);
+    try {
+      await revokeTrustedDevice(row.id);
+      setMessage({ tone: 'success', text: d('trustedRevoked', { name: row.name, worker: row.worker.name }) });
+      load();
+    } catch {
+      setMessage({ tone: 'error', text: d('trustedRevokeFailed') });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function resetPin(worker) {
+    if (!window.confirm(d('resetPinConfirm', { worker: worker.name }))) return;
+    setBusy(`pin-${worker.id}`);
+    setMessage(null);
+    try {
+      await resetWorkerPin(worker.id);
+      setMessage({ tone: 'success', text: d('resetPinDone', { worker: worker.name }) });
+    } catch (error) {
+      // 400 "no PIN to reset" is an answer, not a failure.
+      setMessage({ tone: 'error', text: serverMessage(error, d('resetPinFailed')) });
     } finally {
       setBusy(null);
     }
@@ -517,6 +579,67 @@ export default function FloorDevices() {
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* ---- Trusted devices ---- */}
+      <h2 className={`${styles.detailTitle} ${styles.floorSection}`}>{d('trustedTitle')}</h2>
+      <p className={styles.officeNote}>{d('trustedNote')}</p>
+      {trustedByWorker.length === 0 ? (
+        <Empty>{d('trustedNone')}</Empty>
+      ) : (
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">{d('trustedColWorker')}</th>
+                <th scope="col">{d('trustedColDevice')}</th>
+                <th scope="col">{d('trustedColLastUsed')}</th>
+                <th scope="col">{d('trustedColExpires')}</th>
+                <th scope="col">
+                  <span className={styles.srOnly}>{d('colActions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {trustedByWorker.flatMap(({ worker, devices: rows }) =>
+                rows.map((row, index) => (
+                  <tr key={row.id}>
+                    <td>
+                      {index === 0 && (
+                        <>
+                          <div className={styles.primaryCell}>{worker.name}</div>
+                          <button
+                            type="button"
+                            className={styles.linkButton}
+                            disabled={busy === `pin-${worker.id}`}
+                            aria-label={d('resetPinLabel', { worker: worker.name })}
+                            onClick={() => resetPin(worker)}
+                          >
+                            {d('resetPin')}
+                          </button>
+                        </>
+                      )}
+                    </td>
+                    <td>{row.name}</td>
+                    <td className={styles.dateCell}>{row.last_used_at ? formatDateTime(row.last_used_at) : '—'}</td>
+                    <td className={styles.dateCell}>{formatDateTime(row.expires_at)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className={styles.linkButton}
+                        disabled={busy === `trusted-${row.id}`}
+                        aria-label={d('trustedRevokeLabel', { name: row.name, worker: worker.name })}
+                        onClick={() => revokeTrusted(row)}
+                      >
+                        {busy === `trusted-${row.id}` ? d('revoking') : d('revoke')}
+                      </button>
+                    </td>
+                  </tr>
+                )),
+              )}
             </tbody>
           </table>
         </div>

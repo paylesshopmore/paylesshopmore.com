@@ -1,0 +1,10 @@
+{% autoescape off %}A parcel is on its way to the warehouse and can be scanned when it arrives.
+
+Reference:       {{ prealert.reference }}
+Tracking number: {{ prealert.tracking_number }}
+Carrier:         {{ prealert.carrier }}
+Customer:        {{ customer }}
+Store:           {{ prealert.shop_name }}
+Contents:        {{ prealert.description }}
+Consignee:       {{ prealert.consignee_name }}
+{% endautoescape %}

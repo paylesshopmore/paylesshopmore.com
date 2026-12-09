@@ -22,6 +22,9 @@ import time
 from django.contrib.auth import logout
 from django.http import HttpResponseForbidden, JsonResponse
 
+from . import trusted_devices
+from .floor import WAREHOUSE_UNLOCKED_KEY
+from .models import FloorEvent
 from .signin_codes import IDLE_SESSION_KEY, LAST_ACTIVE_KEY
 
 # X-Background-Refresh: 1, as Django spells it in request.META.
@@ -42,11 +45,34 @@ class WarehouseIdleMiddleware:
                 # Flushes the session and makes this request anonymous, so the
                 # view refuses it like any other signed-out request.
                 logout(request)
-            elif request.META.get(BACKGROUND_HEADER) != "1":
-                session[LAST_ACTIVE_KEY] = now
+            else:
+                self.lock_if_idle(request, now)
+                if request.META.get(BACKGROUND_HEADER) != "1":
+                    session[LAST_ACTIVE_KEY] = now
 
         return self.get_response(request)
 
+    @staticmethod
+    def lock_if_idle(request, now):
+        """Lock, but do not sign out, a session that has been idle for its lock
+        time. Only sessions that can be unlocked with a PIN have one (see
+        accounts.trusted_devices.LOCK_AFTER_KEY); the sign-out above stays the
+        backstop for everything else, and for a device that goes dark."""
+        session = request.session
+        lock_after = session.get(trusted_devices.LOCK_AFTER_KEY)
+        if (
+            lock_after
+            and session.get(WAREHOUSE_UNLOCKED_KEY)
+            and now - session.get(LAST_ACTIVE_KEY, now) >= lock_after
+        ):
+            session.pop(WAREHOUSE_UNLOCKED_KEY, None)
+            user = getattr(request, "user", None)
+            if user is not None and user.is_authenticated:
+                FloorEvent.objects.create(
+                    kind=FloorEvent.Kind.WAREHOUSE_LOCKED,
+                    user=user,
+                    trusted_device=trusted_devices.device_for_user(request, user),
+                )
 
 
 # ---- two-factor ------------------------------------------------------------------

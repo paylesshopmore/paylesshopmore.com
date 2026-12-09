@@ -1,0 +1,11 @@
+{# Autoescaped on purpose: the shop, the contents and the customer's name are the customer's own words. #}
+<p>A parcel is on its way to the warehouse and can be scanned when it arrives.</p>
+<table cellpadding="4">
+  <tr><th align="left">Reference</th><td>{{ prealert.reference }}</td></tr>
+  <tr><th align="left">Tracking number</th><td>{{ prealert.tracking_number }}</td></tr>
+  <tr><th align="left">Carrier</th><td>{{ prealert.carrier }}</td></tr>
+  <tr><th align="left">Customer</th><td>{{ customer }}</td></tr>
+  <tr><th align="left">Store</th><td>{{ prealert.shop_name }}</td></tr>
+  <tr><th align="left">Contents</th><td>{{ prealert.description }}</td></tr>
+  <tr><th align="left">Consignee</th><td>{{ prealert.consignee_name }}</td></tr>
+</table>

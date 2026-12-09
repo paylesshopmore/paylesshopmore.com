@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.db import models
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -168,6 +169,7 @@ class StatsTests(ManagerTestCase):
         self.assertEqual(data["counts"]["unassigned"], 1)
         self.assertEqual(data["attention"]["unassigned"][0]["reference"], "BOX-77")
 
+    @override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)
     def test_signed_in_now_counts_live_warehouse_sessions(self):
         floor.set_pin(self.worker, "482639")
         signed_in = self.client_class()

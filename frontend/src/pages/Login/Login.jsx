@@ -274,7 +274,7 @@ export default function Login() {
           });
 
       rememberMethod(method);
-      goOn(profile, method);
+      goOn(profile);
     } catch (error) {
       const keys = isCode ? CODE_FAILURE_KEYS : FAILURE_KEYS;
       setFailureKey(keys[error.code] ?? 'login.errors.offline');
@@ -286,7 +286,7 @@ export default function Login() {
     }
   }
 
-  function goOn(profile, way) {
+  function goOn(profile) {
     // replace throughout: the login page should not sit in history behind them.
     if (shouldSetPin(profile)) {
       // Straight after an e-mailed code is the one moment a PIN can be set,
@@ -295,7 +295,7 @@ export default function Login() {
       return;
     }
     // Back to the page they were trying to reach, or to their account.
-    navigate(location.state?.from ?? homeFor(profile, way), { replace: true });
+    navigate(location.state?.from ?? homeFor(profile), { replace: true });
   }
 
   function leaveFloor(next) {
@@ -314,7 +314,7 @@ export default function Login() {
             onRoster={setRoster}
             onSignedIn={(profile) => {
               rememberMethod('code');
-              goOn(profile, 'code');
+              goOn(profile);
             }}
             onUseCode={() => leaveFloor('code')}
             onUsePassword={() => leaveFloor('password')}

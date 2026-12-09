@@ -2,6 +2,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import Loading from '../Loading/Loading';
 import EnterWarehouse from './EnterWarehouse';
+import LockScreen from './LockScreen';
 import { useAuth } from '../../auth/useAuth';
 import { TWO_FACTOR_PATH, needsTwoFactor } from '../../auth/twoFactor';
 
@@ -45,9 +46,25 @@ export default function RequireWarehouse({ children }) {
     return <Navigate to="/" replace />;
   }
 
-  // A warehouse worker already signed in on the website: straight in, no
-  // second login. EnterWarehouse tells the server, which decides.
-  if (!user?.isStaff && !user?.warehouseUnlocked) return <EnterWarehouse />;
+  if (!user?.isStaff && !user?.warehouseUnlocked) {
+    // Signed in with a password and still without a PIN: choose one (twice)
+    // before anything else. The server keeps the warehouse shut until then.
+    if (user?.pinSetupRequired) {
+      if (location.pathname === '/warehouse/pin') return children;
+      return (
+        <Navigate
+          to="/warehouse/pin"
+          replace
+          state={{ from: `${location.pathname}${location.search}` }}
+        />
+      );
+    }
+    // Locked after sitting idle: the PIN opens it again.
+    if (user?.canUnlockWithPin) return <LockScreen />;
+    // A warehouse worker already signed in on the website: straight in, no
+    // second login. EnterWarehouse tells the server, which decides.
+    return <EnterWarehouse />;
+  }
 
   // Signed in with a PIN a manager generated: their own PIN first. The
   // server refuses every warehouse request until then anyway; this just

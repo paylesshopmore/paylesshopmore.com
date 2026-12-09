@@ -53,6 +53,8 @@ urlpatterns = [
     # Error reports from the visitor's browser (ops/views.py).
     path('api/', include('ops.urls')),
     path('api/staff/prealerts/', include('prealerts.staff_urls')),
+    # The mail sent to the warehouse's address, read by admins and managers.
+    path('api/staff/warehouse-mail/', include('prealerts.mail_urls')),
     # The chat assistant on the website (assistant/views.py).
     path('api/', include('assistant.urls')),
     path('api/', include('feedback.urls')),

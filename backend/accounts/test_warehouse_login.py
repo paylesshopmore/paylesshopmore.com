@@ -51,6 +51,7 @@ class WarehouseLoginTestCase(FloorTestCase):
         return self.client.post(LOGIN_URL, {"email": email, "pin": pin}, format="json")
 
 
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class EmailPinLoginTests(WarehouseLoginTestCase):
     def test_e_mail_and_pin_sign_in_without_a_registered_device(self):
         response = self.email_login()
@@ -103,6 +104,7 @@ class EmailPinLoginTests(WarehouseLoginTestCase):
 
 
 @override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class SwitchingWorkersTests(WarehouseLoginTestCase):
     """A shared tablet: one worker after another, on one browser."""
 
@@ -130,6 +132,7 @@ class SwitchingWorkersTests(WarehouseLoginTestCase):
 
 
 @override_settings(WAREHOUSE_EMAIL_PIN_ONLY=False)
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class IssuedPinTests(WarehouseLoginTestCase):
     def test_a_manager_gets_a_new_pin_once_and_only_its_hash_is_kept(self):
         self.sign_in_as(self.manager)
@@ -138,7 +141,7 @@ class IssuedPinTests(WarehouseLoginTestCase):
 
         self.assertEqual(response.status_code, 200)
         pin = response.data["pin"]
-        self.assertRegex(pin, r"^\d{6}$")
+        self.assertRegex(pin, r"^\d{4}$")
         self.assertIsNone(floor.weak_pin_reason(pin))
         self.assertEqual(response["Cache-Control"], "no-store")
         row = self.pin_row(self.other)
@@ -220,6 +223,7 @@ class IssuedPinTests(WarehouseLoginTestCase):
         self.assertEqual(self.client.post(issue_url(self.other)).status_code, 200)
 
 
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class SignOutTests(WarehouseLoginTestCase):
     def test_signing_out_of_the_warehouse_is_on_the_record(self):
         self.email_login()
@@ -234,6 +238,7 @@ class SignOutTests(WarehouseLoginTestCase):
         self.assertFalse(FloorEvent.objects.filter(kind=FloorEvent.Kind.SIGN_OUT).exists())
 
 
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class SwitchOffTests(WarehouseLoginTestCase):
     def test_a_manager_switches_a_worker_off_and_their_session_ends_at_once(self):
         # The worker is signed in on another computer.

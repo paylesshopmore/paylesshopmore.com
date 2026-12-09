@@ -366,7 +366,7 @@ class SetPinTests(FloorTestCase):
     def test_the_first_pins_anybody_would_try_are_refused(self):
         self.sign_in_with_code()
 
-        for weak in ["000000", "777777", "123456", "456789", "654321", "012345", "121212", "123123", "112233", "4826", "12a456"]:
+        for weak in ["000000", "777777", "123456", "456789", "654321", "012345", "121212", "123123", "112233", "0000", "1111", "1234", "1212", "123", "1234567", "12a456"]:
             response = self.client.post(PIN_URL, {"pin": weak}, format="json")
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, weak)
             self.assertIn("pin", response.data)
@@ -516,11 +516,15 @@ class PasswordThenPinTests(FloorTestCase):
             reverse("login"), {"username": email, "password": PASSWORD}, format="json"
         )
         self.assertEqual(response.status_code, 200)
+        # A password sign-in opens the warehouse for a worker with a PIN (see
+        # test_trusted_devices.py). These tests are about the older
+        # e-mail-and-PIN way back in, so start from a locked session.
+        self.client.post(reverse("warehouse-lock"))
 
     def unlock(self, email="wim@example.com", pin=PIN):
         return self.client.post(UNLOCK_URL, {"email": email, "pin": pin}, format="json")
 
-    def test_a_password_alone_does_not_open_the_warehouse(self):
+    def test_a_locked_session_does_not_open_the_warehouse(self):
         self.sign_in_with_password()
 
         self.assertEqual(self.client.get(PROFILE_URL).status_code, 200)

@@ -49,14 +49,23 @@ logger = logging.getLogger(__name__)
 # nobody is locked out on the day this changes.
 PIN_LENGTH = 6
 OLD_PIN_LENGTH = 4
+# A worker may choose anything from four to six digits. A generated PIN
+# (generate_pin) is always ISSUED_PIN_LENGTH.
+MIN_PIN_LENGTH = 4
+# The PIN a manager issues is four digits, easy to type on a shared phone. The
+# worker then chooses their own (4-6 digits) straight away.
+ISSUED_PIN_LENGTH = 4
 
 
 def looks_like_pin(pin):
-    """Could this be somebody's PIN (new or old)? For signing in only."""
-    return len(pin) in (PIN_LENGTH, OLD_PIN_LENGTH) and pin.isdigit()
+    """Could this be somebody's PIN? For signing in only."""
+    return MIN_PIN_LENGTH <= len(pin) <= PIN_LENGTH and pin.isdigit()
 
 # Wrong tries in a row before a PIN locks.
 MAX_PIN_ATTEMPTS = 5
+
+# How long a locked PIN stays locked by itself. A password sign-in ends it early.
+PIN_LOCK_DURATION = timedelta(minutes=15)
 
 # Wrong tries in total, since the PIN was set and within this window, before it
 # locks - however many correct sign-ins came in between.
@@ -283,21 +292,23 @@ def roster():
 def weak_pin_reason(pin):
     """Why `pin` may not be chosen as a new PIN, or None.
 
-    The first PINs anybody tries: one digit repeated, a straight run up or
-    down, a short pattern repeated (121212, 123123) and doubled digits
-    (112233). Refusing them takes the easiest guesses' worth of luck out of the
-    five a locked PIN allows.
+    The first PINs anybody tries: one digit repeated (0000), a straight run up
+    or down (1234, 654321), a short pattern repeated (1212, 123123) and doubled
+    digits (1122, 112233). Refusing them takes the easiest guesses' worth of
+    luck out of the five tries a PIN allows.
     """
-    if len(pin) != PIN_LENGTH or not pin.isdigit():
-        return "A PIN is exactly six digits."
+    if not looks_like_pin(pin):
+        return "A PIN is 4 to 6 digits."
+    easy = "That PIN is too easy to guess. Avoid repeats and runs like 1234."
     digits = [int(d) for d in pin]
     steps = {b - a for a, b in zip(digits, digits[1:])}
     if steps in ({0}, {1}, {-1}):
-        return "That PIN is too easy to guess. Avoid repeats and runs like 123456."
-    repeated = pin == pin[:2] * 3 or pin == pin[:3] * 2
-    doubled = pin[0] == pin[1] and pin[2] == pin[3] and pin[4] == pin[5]
-    if repeated or doubled:
-        return "That PIN is too easy to guess. Avoid repeats and runs like 123456."
+        return easy
+    for size in range(1, len(pin) // 2 + 1):
+        if len(pin) % size == 0 and pin == pin[:size] * (len(pin) // size):
+            return easy
+    if len(pin) % 2 == 0 and all(pin[i] == pin[i + 1] for i in range(0, len(pin), 2)):
+        return easy
     return None
 
 
@@ -324,6 +335,7 @@ def set_pin(user, pin):
             "set_at": timezone.now(),
             "failed_attempts": 0,
             "locked_at": None,
+            "locked_until": None,
             "must_change": False,
         },
     )
@@ -339,7 +351,7 @@ def generate_pin():
     most.
     """
     while True:
-        pin = f"{secrets.randbelow(10 ** PIN_LENGTH):0{PIN_LENGTH}d}"
+        pin = f"{secrets.randbelow(10 ** ISSUED_PIN_LENGTH):0{ISSUED_PIN_LENGTH}d}"
         if weak_pin_reason(pin) is None:
             return pin
 
@@ -370,6 +382,7 @@ def issue_pin(user, issued_by, details=None):
                 "set_at": timezone.now(),
                 "failed_attempts": 0,
                 "locked_at": None,
+                "locked_until": None,
                 "must_change": True,
             },
         )
@@ -427,7 +440,7 @@ def sign_in_with_pin(device, user_id, pin):
     return user if pin_matches(user, pin, device) else None
 
 
-def sign_in_with_email(email, pin, device=None):
+def sign_in_with_email(email, pin, device=None, allowed=None):
     """The worker with this e-mail address if `pin` is theirs; None otherwise.
 
     /warehouse/login on a computer that is not a registered floor device,
@@ -439,6 +452,12 @@ def sign_in_with_email(email, pin, device=None):
 
     `device` when there is one anyway, so its cooling-off applies too. The
     view adds a per-address throttle on top (settings 'warehouse_login').
+
+    `allowed(user)`: whether this browser may use a PIN for that worker at all
+    (a registered floor device, or a device trusted for them - see
+    trusted_devices.py). Asked BEFORE the PIN is compared or counted, so a
+    stranger's request cannot use up a worker's tries, and refused the same way
+    as a wrong PIN.
     """
     pin = (pin or "").strip()
     email = (email or "").strip()
@@ -453,6 +472,10 @@ def sign_in_with_email(email, pin, device=None):
         # Hash something anyway, so an unknown address takes as long to
         # refuse as a wrong PIN - otherwise the time taken would tell which
         # addresses belong to a warehouse worker.
+        make_password(pin)
+        return None
+
+    if allowed is not None and not allowed(user):
         make_password(pin)
         return None
 
@@ -480,6 +503,29 @@ def unlock_with_pin(user, email, pin, device=None):
     return pin_matches(user, pin, device)
 
 
+def lock_pin(row):
+    """Lock a PIN for PIN_LOCK_DURATION. False if it was already locked."""
+    now = timezone.now()
+    return WarehousePin.objects.filter(pk=row.pk, locked_at__isnull=True).update(
+        locked_at=now, locked_until=now + PIN_LOCK_DURATION
+    )
+
+
+def release_expired_lock(user):
+    """End a lock whose time is up, giving the PIN its five tries back."""
+    WarehousePin.objects.filter(
+        user=user, locked_at__isnull=False, locked_until__lte=timezone.now()
+    ).update(locked_at=None, locked_until=None, failed_attempts=0)
+
+
+def unlock_pin(user):
+    """End any lock on `user`'s PIN now: they just proved who they are with
+    their password. Does not touch the PIN itself."""
+    WarehousePin.objects.filter(user=user).update(
+        locked_at=None, locked_until=None, failed_attempts=0
+    )
+
+
 def pin_matches(user, pin, device=None):
     """Whether `pin` is `user`'s PIN, counting the try against the lockout.
 
@@ -490,6 +536,7 @@ def pin_matches(user, pin, device=None):
     database hands out at most MAX_PIN_ATTEMPTS tickets between right
     answers, however many requests arrive together.
     """
+    release_expired_lock(user)
     live = WarehousePin.objects.filter(user=user, locked_at__isnull=True)
     ticket = live.filter(failed_attempts__lt=MAX_PIN_ATTEMPTS).update(
         failed_attempts=F("failed_attempts") + 1
@@ -503,9 +550,7 @@ def pin_matches(user, pin, device=None):
         return True
 
     if row.failed_attempts >= MAX_PIN_ATTEMPTS:
-        locked = WarehousePin.objects.filter(pk=row.pk, locked_at__isnull=True).update(
-            locked_at=timezone.now()
-        )
+        locked = lock_pin(row)
         if locked:
             # Either a worker fumbling five times or somebody guessing; an
             # admin will be asked for a code either way. The user id only.
@@ -529,9 +574,7 @@ def pin_matches(user, pin, device=None):
         user=user, kind=FloorEvent.Kind.WRONG_PIN, created_at__gte=since
     ).count()
     if wrong_lately >= MAX_PIN_WRONG_IN_WINDOW:
-        locked = WarehousePin.objects.filter(pk=row.pk, locked_at__isnull=True).update(
-            locked_at=timezone.now()
-        )
+        locked = lock_pin(row)
         if locked:
             logger.warning(
                 "Warehouse PIN for user %s locked after %s wrong tries in %s days.",

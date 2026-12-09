@@ -553,6 +553,20 @@ export async function registerThisFloorDevice(name) {
   return request('/staff/floor-devices/', { method: 'POST', body: { name } });
 }
 
+/**
+ * The browsers warehouse workers have signed in on with a password and may now
+ * use a PIN on: [{ id, name, worker: { id, name }, created_at, last_used_at,
+ * expires_at }]. Admins and warehouse managers.
+ */
+export async function listTrustedDevices() {
+  return request('/staff/trusted-devices/');
+}
+
+/** Stops trusting a browser at once: that worker's next sign-in there needs the password. */
+export async function revokeTrustedDevice(id) {
+  return request(`/staff/trusted-devices/${id}/revoke/`, { method: 'POST' });
+}
+
 export async function revokeFloorDevice(id) {
   return request(`/staff/floor-devices/${id}/revoke/`, { method: 'POST' });
 }
@@ -1343,4 +1357,17 @@ export async function grantWarehouseAccess(email) {
 /** E-mails the worker a temporary PIN. The PIN is never sent back here. */
 export async function emailWorkerPin(id) {
   return request(`/staff/workers/${id}/email-pin/`, { method: 'POST' });
+}
+
+/**
+ * The warehouse mailbox (admins and warehouse managers): a copy of every
+ * e-mail the site sends to the warehouse address. Answers { unread, results }.
+ */
+export async function listWarehouseMail() {
+  return request('/staff/warehouse-mail/');
+}
+
+/** Marks one warehouse mail as read, for everybody. */
+export async function markWarehouseMailRead(id) {
+  return request(`/staff/warehouse-mail/${id}/read/`, { method: 'POST' });
 }

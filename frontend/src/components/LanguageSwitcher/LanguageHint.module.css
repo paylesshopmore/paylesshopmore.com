@@ -1,0 +1,140 @@
+/* src/components/LanguageSwitcher/LanguageHint.module.css */
+
+/* Desktop: a white speech bubble to the left of the flag, vertically centred
+   on it. The flag tab is about 62px wide, so 76px clears it with room for the
+   arrow. Same z-index as the flag rail (80). */
+.hint {
+  position: fixed;
+  top: 50%;
+  right: 76px;
+  transform: translateY(-50%);
+  z-index: 80;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: min(320px, calc(100vw - 100px));
+  padding: 0.75rem 2.5rem 0.75rem 1rem;
+  border-radius: 12px;
+  background: #ffffff;
+  /* ~16:1 on white. */
+  color: #1a1a1a;
+  box-shadow: 0 4px 20px rgba(5, 7, 10, 0.22);
+  animation: hintIn 0.25s ease-out;
+}
+
+/* The arrow: a rotated square sharing the bubble's background, pointing right
+   at the flag. */
+.hint::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  background: #ffffff;
+  transform: translateY(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+
+.message {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.action {
+  min-height: 36px;
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  /* White on this blue is ~7:1; the flag's own #29abe2 would only be ~2.6:1. */
+  background: #0b5f8a;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: #084a6c;
+}
+
+.close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  /* ~8:1 on white. */
+  color: #4a4a4a;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: #eef1f4;
+}
+
+.action:focus-visible,
+.close:focus-visible {
+  outline: 3px solid #0b5f8a;
+  outline-offset: 2px;
+}
+
+@keyframes hintIn {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+/* Phones: a toast above the flag, which sits bottom-right. The help bubble
+   ("Klik hier voor hulp") lives bottom-left, so the toast is capped in width
+   and anchored to the right edge to keep clear of it. */
+@media (max-width: 640px) {
+  .hint {
+    top: auto;
+    bottom: 72px;
+    right: 0.75rem;
+    transform: none;
+    max-width: min(280px, calc(100vw - 8rem));
+    animation-name: hintInMobile;
+  }
+
+  /* Arrow now points down at the flag instead of sideways. */
+  .hint::after {
+    top: auto;
+    bottom: -6px;
+    right: 18px;
+    transform: rotate(45deg);
+  }
+
+  @keyframes hintInMobile {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint {
+    animation: none;
+  }
+}

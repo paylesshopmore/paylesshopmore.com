@@ -41,7 +41,7 @@ PASSWORD = "a-long-enough-password"
 # What nobody needs to be signed in for. Everything else must refuse an
 # anonymous caller.
 PUBLIC = re.compile(
-    r"^api/(health|ready|stats|auth/(csrf|signup|login|code-login|floor|pin-login|"
+    r"^api/(health|ready|stats|auth/(csrf|signup|login|code-login|floor|pin-login|trusted-workers|trusted-pin-login|"
     r"password-reset(/confirm)?)|blog|shops|bookings/$|contact|quote|client-errors|assistant|site/$|"
     # The words of the public About us page.
     r"about/$|"

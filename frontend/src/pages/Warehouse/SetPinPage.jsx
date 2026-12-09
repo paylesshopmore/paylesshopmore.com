@@ -23,7 +23,7 @@ import { useAuth } from '../../auth/useAuth';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from '../Login/Login.module.css';
 
-const PIN_PATTERN = /^\d{6}$/;
+const PIN_PATTERN = /^\d{4,6}$/;
 
 const digits = (value) => value.replace(/\D/g, '').slice(0, 6);
 
@@ -70,7 +70,7 @@ export default function SetPinPage() {
     setErrorKey(null);
     setBusy(true);
     try {
-      await setPin(pin);
+      await setPin(pin, repeat);
       await refreshUser();
       navigate(next, { replace: true });
     } catch (error) {
@@ -158,7 +158,7 @@ export default function SetPinPage() {
 
         {/* No "Later" after a generated PIN: the warehouse stays closed
             until they have chosen their own, so there is nowhere to go. */}
-        {!user.mustChangePin && (
+        {!user.mustChangePin && !user.pinSetupRequired && (
           <p className={styles.footer}>
             <Link to={next} replace className={styles.footerLink}>
               {t('login.setPin.later')}

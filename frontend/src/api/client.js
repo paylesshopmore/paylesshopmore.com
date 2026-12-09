@@ -222,7 +222,8 @@ export async function request(path, options = {}) {
 
   const { status } = response;
 
-  if (status === 401) throw new ApiError(API_ERRORS.INVALID_CREDENTIALS, null, status);
+  // The body rides along: a PIN sign-in's 401 says how many tries are left.
+  if (status === 401) throw new ApiError(API_ERRORS.INVALID_CREDENTIALS, data, status);
 
   if (status === 403 && data?.code === 'reauth_required' && reauthHandler && !reauthDone) {
     // "Confirm it's you": show the box, then try the same request once more.

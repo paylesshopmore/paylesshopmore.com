@@ -96,6 +96,47 @@ export async function signInWithEmailPin({ email, pin }) {
 }
 
 /**
+ * The workers who may tap their name on THIS browser: those who signed in here
+ * with their password in the last 30 days. Names only. Empty on a browser
+ * nobody has trusted, which is also how this page knows to show the password
+ * form instead.
+ *
+ * @returns {Promise<{ workers: { id: number, name: string }[] }>}
+ */
+export async function getTrustedWorkers() {
+  return request('/auth/trusted-workers/', { silentAuthFailure: true });
+}
+
+/**
+ * Signs a worker in with their PIN on a browser trusted for them. The server
+ * refuses a PIN from any other browser. A 401 carries `detail` (the sentence to
+ * show, e.g. "Wrong PIN. 3 tries left."), `code` and `tries_left`.
+ *
+ * @param {{ worker: number, pin: string }} credentials
+ */
+export async function signInWithTrustedPin({ worker, pin }) {
+  return request('/auth/trusted-pin-login/', {
+    method: 'POST',
+    body: { worker, pin },
+    silentAuthFailure: true,
+  });
+}
+
+/** Opens a locked (idle) warehouse session again with the worker's own PIN. */
+export async function unlockWithPin(pin) {
+  return request('/auth/trusted-unlock/', {
+    method: 'POST',
+    body: { pin },
+    silentAuthFailure: true,
+  });
+}
+
+/** Locks the warehouse now, keeping the sign-in. Called after idling. */
+export async function lockWarehouse() {
+  return request('/auth/warehouse-lock/', { method: 'POST', silentAuthFailure: true });
+}
+
+/**
  * Opens the warehouse for a warehouse worker who signed in with a password:
  * their own e-mail address and their PIN. One 401 for every way it can be
  * wrong, counted against the PIN's five tries.

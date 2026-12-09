@@ -10,9 +10,12 @@ import {
   listFloorDevices,
   listFloorEvents,
   listFloorLocations,
+  listTrustedDevices,
   registerThisFloorDevice,
   revokeFloorDevice,
+  resetWorkerPin,
   revokeFloorDeviceLocation,
+  revokeTrustedDevice,
 } from '../../api/staff';
 import { getWarehouseAccess } from '../../api/warehouse';
 import { renderWithProviders } from '../../test/utils';
@@ -23,6 +26,9 @@ vi.mock('../../api/staff', async (importOriginal) => ({
   listFloorDevices: vi.fn(),
   listFloorEvents: vi.fn(),
   listFloorLocations: vi.fn(),
+  listTrustedDevices: vi.fn(),
+  revokeTrustedDevice: vi.fn(),
+  resetWorkerPin: vi.fn(),
   createFloorLocation: vi.fn(),
   grantFloorDeviceLocation: vi.fn(),
   revokeFloorDeviceLocation: vi.fn(),
@@ -73,6 +79,7 @@ beforeEach(() => {
   registerThisFloorDevice.mockReset();
   revokeFloorDevice.mockReset().mockResolvedValue({ ...SCANNER, revoked_at: '2026-10-06T10:00:00Z' });
   listFloorLocations.mockReset().mockResolvedValue([]);
+  listTrustedDevices.mockReset().mockResolvedValue([]);
   createFloorLocation.mockReset();
   grantFloorDeviceLocation.mockReset();
   revokeFloorDeviceLocation.mockReset();
@@ -208,5 +215,48 @@ describe('Floor devices', () => {
 
     expect(screen.getByText(/Only an admin or a warehouse manager can manage floor devices/)).toBeInTheDocument();
     expect(listFloorDevices).not.toHaveBeenCalled();
+  });
+});
+
+describe('Floor devices -> trusted devices', () => {
+  const ROW = {
+    id: 7,
+    name: 'Android device',
+    worker: { id: 3, name: 'Wim Tromp' },
+    created_at: '2026-12-01T08:00:00Z',
+    last_used_at: '2026-12-08T08:00:00Z',
+    expires_at: '2027-01-01T08:00:00Z',
+  };
+
+  it('lists each worker’s trusted devices and revokes one after asking', async () => {
+    const user = userEvent.setup();
+    listTrustedDevices.mockResolvedValue([ROW]);
+    revokeTrustedDevice.mockResolvedValue(null);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderWithProviders(<FloorDevices />);
+
+    expect(await screen.findByText('Android device')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Revoke Android device for Wim Tromp' }));
+
+    expect(revokeTrustedDevice).toHaveBeenCalledWith(7);
+  });
+
+  it('resets a worker’s PIN after asking', async () => {
+    const user = userEvent.setup();
+    listTrustedDevices.mockResolvedValue([ROW]);
+    resetWorkerPin.mockResolvedValue(null);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    renderWithProviders(<FloorDevices />);
+
+    await user.click(await screen.findByRole('button', { name: 'Reset the PIN of Wim Tromp' }));
+
+    expect(resetWorkerPin).toHaveBeenCalledWith(3);
+    expect(await screen.findByText('The PIN of Wim Tromp is reset.')).toBeInTheDocument();
+  });
+
+  it('says so when nobody has a trusted device', async () => {
+    renderWithProviders(<FloorDevices />);
+
+    expect(await screen.findByText('No worker has a trusted device right now.')).toBeInTheDocument();
   });
 });

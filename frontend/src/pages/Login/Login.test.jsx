@@ -90,7 +90,7 @@ describe('Login with a warehouse code', () => {
     expect(screen.queryByLabelText('Code')).toBeNull();
   });
 
-  it('sends a warehouse worker who signs in with a password to the profile page', async () => {
+  it('sends a warehouse worker who signs in with a password straight to the warehouse', async () => {
     const user = userEvent.setup();
     auth.signIn.mockResolvedValue(FLOOR);
     renderLogin();
@@ -99,8 +99,7 @@ describe('Login with a warehouse code', () => {
     await user.type(screen.getByLabelText('Password'), 'a-long-enough-password');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
-    // Like a customer; the profile page has the button to the warehouse.
-    expect(await screen.findByText('Customer profile')).toBeInTheDocument();
+    expect(await screen.findByText('Warehouse home')).toBeInTheDocument();
   });
 
   it('sends an admin to the same profile page, where the Dashboard button is', async () => {

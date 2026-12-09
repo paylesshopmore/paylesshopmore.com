@@ -171,6 +171,7 @@ class GrantTests(Base):
         self.assertEqual(customer.role, User.Role.WAREHOUSE)
 
 
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class PinTests(Base):
     def choose(self, pin, password=PASSWORD):
         return self.client.post(
@@ -191,7 +192,7 @@ class PinTests(Base):
     def test_wrong_password_short_or_easy_pins_are_refused(self):
         self.sign_in(self.worker)
         self.assertIn("password", self.choose("493817", password="wrong").data)
-        for pin in ["4938", "123456", "111111"]:
+        for pin in ["493", "1234", "123456", "111111"]:
             self.assertIn("pin", self.choose(pin).data, pin)
         self.assertFalse(WarehousePin.objects.exists())
 
@@ -207,9 +208,10 @@ class PinTests(Base):
         self.assertEqual(response.status_code, 200)
 
     def test_generated_pins_are_six_digits(self):
-        self.assertRegex(floor.generate_pin(), r"^\d{6}$")
+        self.assertRegex(floor.generate_pin(), r"^\d{4}$")
 
 
+@override_settings(WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE=False)  # the older e-mail + PIN form, on any browser
 class EmailPinTests(Base):
     def send(self):
         return self.client.post(reverse("staff-worker-email-pin", args=[self.worker.pk]))
@@ -220,7 +222,7 @@ class EmailPinTests(Base):
         self.assertEqual(response.data, {"sent_to": "wim@example.com"})
         [message] = mail.outbox
         self.assertEqual(message.to, ["wim@example.com"])
-        pin = re.search(r"^\d{6}$", message.body, re.M).group()
+        pin = re.search(r"^\d{4}$", message.body, re.M).group()
         self.assertNotIn(pin, message.subject)
         self.assertTrue(WarehousePin.objects.get(user=self.worker).must_change)
         self.client.logout()

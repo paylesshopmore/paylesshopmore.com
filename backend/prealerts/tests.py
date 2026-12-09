@@ -28,7 +28,7 @@ from shops.models import Shop
 from tracking.models import CarrierShipment
 from tracking.statuses import TrackingStatus
 
-from .models import PreAlert, PreAlertDocument
+from .models import PreAlert, PreAlertDocument, WarehouseMail
 
 User = get_user_model()
 NUMBER = "3SABC1234567"
@@ -409,3 +409,131 @@ class CompanyAddressTests(PreAlertTestCase):
     def test_without_it_the_customers_own_address_is_kept(self):
         self.send()
         self.assertIn("Willemstad", PreAlert.objects.get().consignee_address_text)
+
+
+class WarehouseEmailTests(PreAlertTestCase):
+    """The warehouse is e-mailed when a parcel is announced (prealerts/notify.py)."""
+
+    def warehouse_mail(self):
+        """Only the mail to the warehouse: the customer's own "registered" mail
+        goes out in the same commit and is not what is tested here."""
+        from django.core import mail
+
+        return [m for m in mail.outbox if m.to == ["loods@paylesshopmore.com"]]
+
+    def submit(self, **overrides):
+        # on_commit callbacks only run for real inside a test when asked to.
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.send(**overrides)
+
+    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
+    def test_the_warehouse_is_told_after_the_pre_alert_is_saved(self):
+        response = self.submit()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(self.warehouse_mail()), 1)
+        message = self.warehouse_mail()[0]
+        for expected in ("3SABC1234567", "Klaas Klant", "bol.com", "Computer motherboard"):
+            self.assertIn(expected, message.body)
+
+    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
+    def test_nothing_is_sent_before_the_commit(self):
+        self.send()  # callbacks captured but not executed
+
+        self.assertEqual(self.warehouse_mail(), [])
+
+    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
+    def test_a_mail_failure_keeps_the_pre_alert(self):
+        with patch("prealerts.notify.send_mail", side_effect=OSError("mail server down")):
+            with self.assertLogs("prealerts.notify", level="ERROR"):
+                response = self.submit()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(PreAlert.objects.count(), 1)
+
+    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
+    def test_the_customers_words_are_escaped_in_the_html_part(self):
+        self.submit(description="<script>alert(1)</script> <b>hi</b>")
+
+        html = self.warehouse_mail()[0].alternatives[0][0]
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+
+    @override_settings(WAREHOUSE_NOTIFY_EMAIL="")
+    def test_no_address_means_no_mail(self):
+        self.submit()
+
+        self.assertEqual(self.warehouse_mail(), [])
+
+
+@override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
+class WarehouseMailboxTests(PreAlertTestCase):
+    """The copy of the warehouse's mail, read by admins and warehouse managers."""
+
+    URL = "/api/staff/warehouse-mail/"
+
+    def setUp(self):
+        super().setUp()
+        self.admin = User.objects.create_user(
+            username="baas", email="baas@example.com", password="a-long-enough-password", role=User.Role.ADMIN
+        )
+        self.manager = User.objects.create_user(
+            username="mgr", email="mgr@example.com", password="a-long-enough-password", role=User.Role.MANAGER
+        )
+        self.worker = User.objects.create_user(
+            username="wim", email="wim@example.com", password="a-long-enough-password", role=User.Role.WAREHOUSE
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.send(description="Computer motherboard")
+
+    def test_every_mail_is_kept_with_its_text(self):
+        mail = WarehouseMail.objects.get()
+
+        self.assertEqual(mail.to_address, "loods@paylesshopmore.com")
+        self.assertEqual(mail.status, WarehouseMail.Status.SENT)
+        self.assertIn("Computer motherboard", mail.body)
+        self.assertIn("3SABC1234567", mail.subject)
+
+    def test_a_mail_that_could_not_be_sent_is_still_there_and_says_so(self):
+        WarehouseMail.objects.all().delete()
+        PreAlert.objects.all().delete()
+        with patch("prealerts.notify.send_mail", side_effect=OSError("smtp.secret.host refused")):
+            with self.assertLogs("prealerts.notify", level="ERROR"):
+                with self.captureOnCommitCallbacks(execute=True):
+                    self.send(tracking_number="3SXYZ7654321")
+
+        mail = WarehouseMail.objects.get()
+        self.assertEqual(mail.status, WarehouseMail.Status.FAILED)
+        self.assertEqual(mail.error, "OSError")
+        self.assertNotIn("secret", mail.error)
+
+    def test_admin_and_warehouse_manager_can_read_it(self):
+        for who in (self.admin, self.manager):
+            self.client.force_authenticate(who)
+            response = self.client.get(self.URL)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data["unread"], 1)
+            self.assertEqual(len(response.data["results"]), 1)
+
+    def test_nobody_else_can(self):
+        for who in (self.worker, self.office, self.customer, None):
+            self.client.force_authenticate(who)
+            self.assertIn(self.client.get(self.URL).status_code, (401, 403), who)
+
+    def test_opening_a_mail_marks_it_read_for_everybody(self):
+        mail = WarehouseMail.objects.get()
+        self.client.force_authenticate(self.manager)
+
+        response = self.client.post(f"{self.URL}{mail.pk}/read/")
+
+        self.assertEqual(response.status_code, 204)
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(self.URL).data["unread"], 0)
+        mail.refresh_from_db()
+        self.assertEqual(mail.read_by, self.manager)
+
+    def test_a_worker_cannot_mark_mail_read(self):
+        mail = WarehouseMail.objects.get()
+        self.client.force_authenticate(self.worker)
+
+        self.assertEqual(self.client.post(f"{self.URL}{mail.pk}/read/").status_code, 403)

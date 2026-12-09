@@ -1,0 +1,120 @@
+/* A PIN pad for gloved thumbs: every button is at least 56x56 px, well over
+   the 44x44 px minimum. */
+
+.pad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 20rem;
+  margin: 0 auto;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #111827;
+}
+
+.input {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.85rem;
+  box-sizing: border-box;
+  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.5em;
+  text-align: center;
+  color: #111827;
+}
+
+.input:focus {
+  outline: 3px solid #2563eb;
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
+.input[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+.hint {
+  font-size: 0.82rem;
+  color: #4b5563;
+  text-align: center;
+}
+
+.error {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-left: 4px solid #dc2626;
+  border-radius: 4px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.key {
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0.5rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #111827;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.key:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.key:active:not(:disabled) {
+  background: #cbd5e1;
+}
+
+.key:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.key:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.keyQuiet {
+  font-size: 1.3rem;
+}
+
+/* The send button, in the site's yellow like every other submit. */
+.keyGo {
+  border-color: transparent;
+  background: var(--brand-yellow);
+  color: var(--brand-ink);
+  font-size: 1rem;
+}
+
+.keyGo:hover:not(:disabled) {
+  background: var(--brand-yellow-light);
+}
+
+.keyGo:disabled {
+  background: var(--brand-yellow-pale);
+  color: #5b6b80;
+}

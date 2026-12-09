@@ -88,6 +88,13 @@ function toProfile(data) {
     // signed in with a password has the customer profile only, until their
     // e-mail and PIN open it (see unlockWarehouse in api/auth.js).
     warehouseUnlocked: Boolean(data.warehouse_unlocked),
+    // Signed in with a password but no PIN yet: one must be chosen (twice)
+    // before the warehouse opens.
+    pinSetupRequired: Boolean(data.pin_setup_required),
+    // The warehouse locked itself after idling, and this worker's PIN opens it
+    // again. `warehouseLockSeconds` is how long idle that takes, or null.
+    canUnlockWithPin: Boolean(data.can_unlock_with_pin),
+    warehouseLockSeconds: data.warehouse_lock_seconds ?? null,
     // Warehouse workers sign in with e-mail and PIN only: the code, name list
     // and profile-page ways are switched off on the server.
     warehouseEmailPinOnly: Boolean(data.warehouse_email_pin_only),
@@ -152,8 +159,11 @@ export async function updateProfile(changes) {
  * signing in with an e-mailed code (a 403 otherwise); a 400 with a reason
  * under `pin` for one that is too easy to guess.
  */
-export async function setPin(pin) {
-  return request('/profile/pin/', { method: 'POST', body: { pin } });
+export async function setPin(pin, pinConfirm) {
+  return request('/profile/pin/', {
+    method: 'POST',
+    body: pinConfirm === undefined ? { pin } : { pin, pin_confirm: pinConfirm },
+  });
 }
 
 /** @param {{ currentPassword: string, newPassword: string }} passwords */

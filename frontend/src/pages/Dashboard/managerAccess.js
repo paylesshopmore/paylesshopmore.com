@@ -12,6 +12,8 @@ export const MANAGER_PAGES = [
   // Check, assign and send the warehouse's package photos.
   '/dashboard/photo-review',
   '/dashboard/floor-devices',
+  // The copy of the e-mail sent to the warehouse address.
+  '/dashboard/mailbox',
   '/dashboard/warehouse-access',
   '/dashboard/measurements',
   // Read courier shipments and add updates (arrivals, handovers).

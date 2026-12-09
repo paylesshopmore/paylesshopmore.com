@@ -12,6 +12,7 @@ import logging
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import mixins, serializers, viewsets
 from rest_framework import status as http_status
 from rest_framework.decorators import action
@@ -19,9 +20,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from accounts import floor
+from accounts import floor, trusted_devices
 from accounts.emails import send_warehouse_pin
-from accounts.models import FloorDevice, FloorEvent, FloorLocation
+from accounts.models import FloorDevice, FloorEvent, FloorLocation, TrustedDevice
 from accounts.signin_codes import code_goes_on_screen
 from warehouse.models import WarehouseAccess
 
@@ -207,14 +208,26 @@ class FloorEventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FloorEvent
-        fields = ["id", "kind", "kind_display", "user", "device", "actor", "location", "created_at"]
+        fields = [
+            "id",
+            "kind",
+            "kind_display",
+            "user",
+            "device",
+            "actor",
+            "location",
+            "details",
+            "created_at",
+        ]
         read_only_fields = fields
 
     def get_user(self, obj):
         return _short(obj.user)
 
     def get_device(self, obj):
-        return obj.device.name if obj.device else None
+        if obj.device:
+            return obj.device.name
+        return obj.trusted_device.name if obj.trusted_device else None
 
     def get_actor(self, obj):
         return _short(obj.actor)
@@ -228,15 +241,67 @@ class FloorEventListView(APIView):
     permission_classes = [IsWarehouseManager]
 
     def get(self, request):
-        events = FloorEvent.objects.select_related("user", "device", "actor")[:RECENT_EVENTS]
+        events = FloorEvent.objects.select_related("user", "device", "trusted_device", "actor")[
+            :RECENT_EVENTS
+        ]
         return Response(FloorEventSerializer(events, many=True).data)
+
+
+class TrustedDeviceSerializer(serializers.ModelSerializer):
+    worker = serializers.SerializerMethodField()
+
+    class Meta:
+        model = TrustedDevice
+        fields = ["id", "name", "worker", "created_at", "last_used_at", "expires_at"]
+        read_only_fields = fields
+
+    def get_worker(self, obj):
+        return {"id": obj.user_id, "name": _short(obj.user)}
+
+
+class TrustedDeviceListView(APIView):
+    """GET: the live trusted devices of warehouse workers, for the manager to
+    review. Expired and revoked ones are not shown: they cannot sign anybody in."""
+
+    permission_classes = [IsWarehouseManager]
+
+    def get(self, request):
+        devices = (
+            TrustedDevice.objects.filter(
+                user__role=User.Role.WAREHOUSE,
+                revoked_at__isnull=True,
+                expires_at__gt=timezone.now(),
+            )
+            .select_related("user")
+            .order_by("user__first_name", "user__last_name", "user_id", "-last_used_at")
+        )
+        return Response(TrustedDeviceSerializer(devices, many=True).data)
+
+
+class TrustedDeviceRevokeView(APIView):
+    """POST: stop trusting a device, at once. The worker's next sign-in on it
+    needs their password."""
+
+    permission_classes = [IsWarehouseManager]
+
+    def post(self, request, pk):
+        device = get_object_or_404(TrustedDevice.objects.select_related("user"), pk=pk)
+        if trusted_devices.revoke(device):
+            FloorEvent.objects.create(
+                kind=FloorEvent.Kind.DEVICE_REVOKED,
+                user=device.user,
+                actor=request.user,
+                trusted_device=device,
+            )
+        return Response(status=http_status.HTTP_204_NO_CONTENT)
 
 
 class WorkerPinResetView(APIView):
     """POST: take a worker's floor PIN away.
 
     For a PIN that is locked, forgotten, or that somebody else may have seen.
-    The worker sets a new one after signing in with an e-mailed code; sending
+    The worker sets a new one at their next sign-in with their password (or
+    after an e-mailed code); sending
     them that code is enough on its own, so this is for when the old PIN
     should stop working now.
     """

@@ -93,6 +93,7 @@ const Customers = lazy(() => import('./pages/Dashboard/Customers'));
 const Workers = lazy(() => import('./pages/Dashboard/Workers'));
 const WarehouseAccess = lazy(() => import('./pages/Dashboard/WarehouseAccess'));
 const FloorDevices = lazy(() => import('./pages/Dashboard/FloorDevices'));
+const Mailbox = lazy(() => import('./pages/Dashboard/Mailbox'));
 const Bookings = lazy(() => import('./pages/Dashboard/Bookings'));
 const Invoices = lazy(() => import('./pages/Dashboard/Invoices'));
 // The invoice editor and its settings page carry Bootstrap (scoped to them),
@@ -412,6 +413,8 @@ export default function App() {
               <Route path="warehouse-access" element={<WarehouseAccess />} />
               {/* Shared floor devices, PIN sign-ins: admins. */}
               <Route path="floor-devices" element={<FloorDevices />} />
+              {/* The warehouse e-mail address's inbox: admins and managers. */}
+              <Route path="mailbox" element={<Mailbox />} />
               <Route path="shops" element={<Shops />} />
               <Route path="courier-tracking" element={<CourierTrackingPage />} />
               <Route path="prealerts" element={<PreAlertsPage />} />

@@ -4,7 +4,7 @@ did what."""
 
 from django.contrib import admin
 
-from .models import PreAlert, PreAlertDocument
+from .models import PreAlert, PreAlertDocument, WarehouseMail
 
 
 class DocumentInline(admin.TabularInline):
@@ -27,4 +27,19 @@ class PreAlertAdmin(admin.ModelAdmin):
     inlines = [DocumentInline]
 
     def has_add_permission(self, request):
+        return False
+
+
+@admin.register(WarehouseMail)
+class WarehouseMailAdmin(admin.ModelAdmin):
+    """The copy of the warehouse's mail, read-only."""
+
+    list_display = ("created_at", "subject", "status", "read_at")
+    list_filter = ("status",)
+    readonly_fields = [f.name for f in WarehouseMail._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False

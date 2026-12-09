@@ -40,9 +40,9 @@ describe('WarehousePinCard', () => {
   it('sends nothing for a PIN that is too short', async () => {
     const user = userEvent.setup();
     renderWithProviders(<WarehousePinCard />);
-    await fillIn(user, '4938');
+    await fillIn(user, '493');
 
-    expect(screen.getByRole('alert')).toHaveTextContent('A PIN is exactly six digits.');
+    expect(screen.getByRole('alert')).toHaveTextContent('A PIN is 4 to 6 digits.');
     expect(changeWarehousePin).not.toHaveBeenCalled();
   });
 });

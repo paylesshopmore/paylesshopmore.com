@@ -39,7 +39,7 @@ export default function RedirectIfSignedIn({ children }) {
     // `replace` keeps the login page out of history, so Back does not land on
     // it again. Their sign-in method is not known here; 'password' is the
     // ordinary case, and only changes where a floor worker lands.
-    return <Navigate to={location.state?.from ?? homeFor(user, 'password')} replace />;
+    return <Navigate to={location.state?.from ?? homeFor(user)} replace />;
   }
 
   return children;

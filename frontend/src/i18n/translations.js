@@ -12,6 +12,7 @@ import { warehouseFlowTranslations } from './warehouseFlowTranslations';
 import { dashboardPageTranslations } from './dashboardPageTranslations';
 import { orderOverviewTranslations } from './orderOverviewTranslations';
 import { supportTranslations } from './supportTranslations';
+import { trustedLoginTranslations } from './trustedLoginTranslations';
 
 // The languages a visitor can choose (the flags on the site and in the
 // dashboard). Papiamentu is switched off for now: its translations below are
@@ -98,6 +99,12 @@ export const translations = {
     language: {
       label: 'Taal',
       choose: 'Kies een taal',
+      // First-visit pop-up (components/LanguageSwitcher/LanguageHint.jsx).
+      // `available` and `switchTo` are shown in the language they OFFER, so
+      // each language's wording here is read by visitors of the OTHER one.
+      available: 'Deze website is ook in het Nederlands',
+      switchTo: 'Nederlands',
+      dismiss: 'Sluiten',
     },
     // The shipping calculator (pages/Calculator). Prices: src/calculator/rates.js.
     about: {
@@ -411,7 +418,7 @@ export const translations = {
           'Hiermee log je voortaan in op de gedeelde apparaten in het magazijn: tik op je naam en typ je pincode.',
         pin: 'Nieuwe pincode',
         repeat: 'Herhaal de pincode',
-        hint: 'Zes cijfers. Geen 123456, 000000 of iets dergelijks, en laat niemand meekijken.',
+        hint: '4 tot 6 cijfers. Geen 1234, 0000 of iets dergelijks, en laat niemand meekijken.',
         submit: 'Pincode opslaan',
         saving: 'Opslaan…',
         later: 'Later',
@@ -419,9 +426,9 @@ export const translations = {
         mustChange:
           'Je bent ingelogd met een pincode van je leidinggevende. Kies nu je eigen pincode - pas daarna gaat het magazijn open.',
         notAllowed:
-          'Je kunt je pincode alleen instellen direct nadat je bent ingelogd met een gemailde code.',
+          'Je kunt je pincode alleen instellen direct nadat je bent ingelogd met je wachtwoord of een gemailde code.',
         errors: {
-          invalid: 'Een pincode is precies zes cijfers.',
+          invalid: 'Een pincode heeft 4 tot 6 cijfers.',
           mismatch: 'De twee pincodes zijn niet hetzelfde.',
           failed: 'De pincode kon niet worden opgeslagen. Probeer het opnieuw.',
         },
@@ -430,6 +437,7 @@ export const translations = {
         'Inloggen is nog niet gekoppeld: er is nog geen server om de gegevens naartoe te sturen.',
     },
     // The warehouse's own sign-in page (pages/Warehouse/WarehouseLogin.jsx).
+    trustedLogin: trustedLoginTranslations.nl,
     warehouseLogin: {
       title: 'Inloggen magazijn',
       subtitle: 'Log in met je werk-e-mailadres en je pincode.',
@@ -911,7 +919,7 @@ export const translations = {
         saved: 'Uw pincode is opgeslagen.',
         errors: {
           password: 'Vul uw wachtwoord in.',
-          pin: 'Een pincode is precies zes cijfers.',
+          pin: 'Een pincode heeft 4 tot 6 cijfers.',
           mismatch: 'De twee pincodes zijn niet gelijk.',
           failed: 'Dat kon niet worden opgeslagen. Probeer het opnieuw.',
         },
@@ -932,7 +940,7 @@ export const translations = {
           code: 'Inlogcode van de beheerder',
           pin: 'Nieuwe pincode',
           repeat: 'Herhaal de pincode',
-          hint: 'Zes cijfers. Geen 123456, 000000 of iets dergelijks.',
+          hint: '4 tot 6 cijfers. Geen 1234, 0000 of iets dergelijks.',
           submit: 'Pincode opslaan en magazijn openen',
           errors: {
             code: 'De inlogcode is precies vier cijfers.',
@@ -3314,6 +3322,9 @@ export const translations = {
     language: {
       label: 'Language',
       choose: 'Choose a language',
+      available: 'This website is also in English',
+      switchTo: 'English',
+      dismiss: 'Close',
     },
     // The shipping calculator (pages/Calculator). Prices: src/calculator/rates.js.
     maintenance: {
@@ -3625,7 +3636,7 @@ export const translations = {
           'From now on this is how you sign in on the shared warehouse devices: tap your name and type your PIN.',
         pin: 'New PIN',
         repeat: 'Repeat the PIN',
-        hint: 'Six digits. Not 123456, 000000 or anything like it, and do not let anybody watch.',
+        hint: '4 to 6 digits. Not 1234, 0000 or anything like it, and do not let anybody watch.',
         submit: 'Save PIN',
         saving: 'Saving…',
         later: 'Later',
@@ -3633,9 +3644,9 @@ export const translations = {
         mustChange:
           'You signed in with a PIN from your manager. Choose your own PIN now - the warehouse opens once you have.',
         notAllowed:
-          'You can only set your PIN straight after signing in with an e-mailed code.',
+          'You can only set your PIN straight after signing in with your password or an e-mailed code.',
         errors: {
-          invalid: 'A PIN is exactly six digits.',
+          invalid: 'A PIN is 4 to 6 digits.',
           mismatch: 'The two PINs are not the same.',
           failed: 'The PIN could not be saved. Please try again.',
         },
@@ -3644,6 +3655,7 @@ export const translations = {
         'Log in is not connected yet: there is no server to send the details to.',
     },
     // The warehouse's own sign-in page (pages/Warehouse/WarehouseLogin.jsx).
+    trustedLogin: trustedLoginTranslations.en,
     warehouseLogin: {
       title: 'Warehouse sign-in',
       subtitle: 'Sign in with your work e-mail address and your PIN.',
@@ -4123,7 +4135,7 @@ export const translations = {
         saved: 'Your PIN has been saved.',
         errors: {
           password: 'Enter your password.',
-          pin: 'A PIN is exactly six digits.',
+          pin: 'A PIN is 4 to 6 digits.',
           mismatch: 'The two PINs are not the same.',
           failed: 'That could not be saved. Try again.',
         },
@@ -4144,7 +4156,7 @@ export const translations = {
           code: 'Sign-in code from the admin',
           pin: 'New PIN',
           repeat: 'Repeat the PIN',
-          hint: 'Six digits. Not 123456, 000000 or anything like it.',
+          hint: '4 to 6 digits. Not 1234, 0000 or anything like it.',
           submit: 'Save PIN and open the warehouse',
           errors: {
             code: 'The sign-in code is exactly four digits.',
@@ -6519,6 +6531,9 @@ export const translations = {
     language: {
       label: 'Idioma',
       choose: 'Skohe un idioma',
+      available: 'E website aki tin tambe na Papiamentu',
+      switchTo: 'Papiamentu',
+      dismiss: 'Sera',
     },
     // The shipping calculator (pages/Calculator). Prices: src/calculator/rates.js.
     calculator: {
@@ -6719,7 +6734,7 @@ export const translations = {
           'For di awor bo ta drenta asina riba e aparatonan kompartí den pakus: primi bo nòmber i tek bo PIN.',
         pin: 'Pin nobo',
         repeat: 'Ripití e pin',
-        hint: 'Seis number. No 123456, 000000 òf algu asina, i no laga niun hende wak.',
+        hint: '4 te 6 number. No 1234, 0000 of algu parecí, i no laga ningun hende wak.',
         submit: 'Warda pin',
         saving: 'Wardando…',
         later: 'Despues',
@@ -6727,9 +6742,9 @@ export const translations = {
         mustChange:
           'Bo a drenta ku un PIN di bo gerente. Skohe bo mes PIN awor - e pakus ta habri despues.',
         notAllowed:
-          'Bo por pone bo pin solamente mesora despues di drenta ku un kódigo manda pa e-mail.',
+          'Bo por pone bo pin solamente mesora despues di drenta ku bo wachtwoord of un kódigo manda pa e-mail.',
         errors: {
-          invalid: 'Un pin ta eksaktamente seis number.',
+          invalid: 'Un pin tin 4 te 6 number.',
           mismatch: 'E dos pinnan no ta mesun kos.',
           failed: 'No por a warda e pin. Purba atrobe.',
         },
@@ -6738,6 +6753,7 @@ export const translations = {
         'Log in ainda no ta konektá: no tin un server pa manda e datonan.',
     },
     // The warehouse's own sign-in page (pages/Warehouse/WarehouseLogin.jsx).
+    trustedLogin: trustedLoginTranslations.pap,
     warehouseLogin: {
       title: 'Drenta na pakus',
       subtitle: 'Drenta ku bo e-mail di trabou i bo PIN.',
@@ -7215,7 +7231,7 @@ export const translations = {
         saved: 'Bo PIN a wòrdu wardá.',
         errors: {
           password: 'Yena bo password.',
-          pin: 'Un PIN ta eksaktamente seis sifra.',
+          pin: 'Un PIN tin 4 te 6 sifra.',
           mismatch: 'E dos PINnan no ta meskos.',
           failed: 'Esaki no por a wòrdu wardá. Purba atrobe.',
         },
@@ -7236,7 +7252,7 @@ export const translations = {
           code: 'Kódigo di e atministradó',
           pin: 'Pin nobo',
           repeat: 'Ripití e pin',
-          hint: 'Seis number. No 123456, 000000 òf algu asina.',
+          hint: '4 te 6 number. No 1234, 0000 of algu parecí.',
           submit: 'Warda pin i habri e pakus',
           errors: {
             code: 'E kódigo ta eksaktamente kuater number.',

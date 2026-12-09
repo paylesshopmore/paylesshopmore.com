@@ -158,3 +158,40 @@ class PreAlertDocument(models.Model):
 
     def __str__(self):
         return self.original_name or os.path.basename(self.file.name)
+
+
+class WarehouseMail(models.Model):
+    """A copy of every e-mail sent to the warehouse's own address
+    (settings.WAREHOUSE_NOTIFY_EMAIL), so the warehouse manager and the admins
+    can read it in the dashboard ("Warehouse mailbox") without a mail client.
+
+    Written before the mail is sent, and kept whether or not sending worked:
+    `status` and `error` say which. Plain text only - the customer's words are
+    shown as text and never as markup.
+    """
+
+    class Status(models.TextChoices):
+        SENT = "sent", "Sent"
+        FAILED = "failed", "Not sent"
+
+    to_address = models.CharField(max_length=254)
+    subject = models.CharField(max_length=200)
+    body = models.TextField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SENT)
+    # What went wrong, as the kind of error only: never a message that could
+    # carry a server name or a password.
+    error = models.CharField(max_length=120, blank=True)
+    # SET_NULL: a deleted pre-alert leaves the mail that told the warehouse.
+    prealert = models.ForeignKey(PreAlert, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    # Shared by everybody who may read the mailbox: first to open it marks it.
+    read_at = models.DateTimeField(null=True, blank=True)
+    read_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.subject} ({self.created_at:%Y-%m-%d %H:%M})"

@@ -10,6 +10,9 @@ import {
   signInWithCode as apiSignInWithCode,
   signInWithPin as apiSignInWithPin,
   signInWithEmailPin as apiSignInWithEmailPin,
+  signInWithTrustedPin as apiSignInWithTrustedPin,
+  unlockWithPin as apiUnlockWithPin,
+  lockWarehouse as apiLockWarehouse,
   unlockWarehouse as apiUnlockWarehouse,
   setupWarehousePin as apiSetupWarehousePin,
   signOut as apiSignOut,
@@ -137,6 +140,23 @@ export function AuthProvider({ children }) {
     return profile;
   }, []);
 
+  // A PIN on a browser the worker signed in on with their password (the server
+  // refuses it from any other browser).
+  const signInWithTrustedPin = useCallback(async (credentials) => {
+    await apiSignInWithTrustedPin(credentials);
+    const profile = await getProfile();
+    setUser(profile);
+    return profile;
+  }, []);
+
+  // The warehouse locked itself after idling: the worker's PIN opens it again.
+  const unlockWithPin = useCallback(async (pin) => {
+    await apiUnlockWithPin(pin);
+    const profile = await getProfile();
+    setUser(profile);
+    return profile;
+  }, []);
+
   const signUp = useCallback(async (details) => {
     await apiSignUp(details);
     const profile = await getProfile();
@@ -228,6 +248,46 @@ export function AuthProvider({ children }) {
     };
   }, [idleSeconds]);
 
+  // The warehouse locks itself after WAREHOUSE_LOCK_MINUTES (10) with nobody
+  // touching it, and the PIN opens it again. The server enforces that by itself
+  // (accounts/middleware.py); this is so the screen follows at once instead of
+  // at the next click, and it tells the server too in case no request would
+  // otherwise have been made. Only for a session that can be unlocked with a PIN.
+  //
+  // "Touching" is a tap, a key press, or an answer to something the worker did
+  // (a scan, a save) - not the board refreshing itself every minute.
+  const lockSeconds = user?.warehouseUnlocked ? user.warehouseLockSeconds : null;
+  useEffect(() => {
+    if (!lockSeconds) return undefined;
+
+    let lastTouch = Date.now();
+    let locking = false;
+    const touch = () => {
+      lastTouch = Date.now();
+    };
+    const touchEvents = ['pointerdown', 'keydown', 'touchstart'];
+    touchEvents.forEach((name) => document.addEventListener(name, touch, { passive: true }));
+
+    function check() {
+      const since = Math.max(lastTouch, lastHeardFromServer());
+      if (locking || Date.now() - since < lockSeconds * 1000) return;
+      locking = true;
+      apiLockWarehouse()
+        .catch(() => {})
+        .then(() => getProfile())
+        .then((profile) => setUser(profile))
+        .catch(() => setUser(null));
+    }
+
+    const timer = setInterval(check, IDLE_CHECK_MS);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      touchEvents.forEach((name) => document.removeEventListener(name, touch));
+    };
+  }, [lockSeconds]);
+
   const value = useMemo(
     () => ({
       user,
@@ -237,6 +297,8 @@ export function AuthProvider({ children }) {
       signInWithCode,
       signInWithPin,
       signInWithEmailPin,
+      signInWithTrustedPin,
+      unlockWithPin,
       unlockWarehouse,
       setupWarehousePin,
       signUp,
@@ -252,6 +314,8 @@ export function AuthProvider({ children }) {
       signInWithCode,
       signInWithPin,
       signInWithEmailPin,
+      signInWithTrustedPin,
+      unlockWithPin,
       unlockWarehouse,
       setupWarehousePin,
       signUp,

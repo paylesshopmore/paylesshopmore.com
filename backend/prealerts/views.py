@@ -39,6 +39,7 @@ from tracking.models import CarrierShipment
 from tracking.sync import register_now, start_tracking
 
 from .models import PreAlert, PreAlertDocument
+from .notify import send_new_prealert_email
 from .serializers import (
     CustomerPreAlertSerializer,
     PreAlertInputSerializer,
@@ -117,6 +118,9 @@ def create_prealert(user, data, files):
             )
             start_tracking(shipment)
             notify_submitted(prealert)
+            # Only once the pre-alert is really saved, and a failure to send is
+            # logged and nothing more (prealerts/notify.py).
+            transaction.on_commit(lambda: send_new_prealert_email(prealert.pk))
     except IntegrityError:
         # The same number saved a moment ago by another request.
         raise ValidationError({"tracking_number": DUPLICATE}) from None
