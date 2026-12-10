@@ -833,10 +833,10 @@ OFFICE_REPLY_TO_EMAIL = os.environ.get("DJANGO_REPLY_TO_EMAIL", "info@paylesshop
 # notifications/internal_alerts.py.
 
 # The label stock in the warehouse's Zebra ZD421, in millimetres (package labels,
-# warehouse/labels.py). 101.6 x 152.4 is the common 4 x 6 inch roll; change it
+# warehouse/labels.py). Landscape 152.4 x 101.6 (a 6 x 4 inch roll); change it
 # to match the roll that is actually loaded.
-LABEL_WIDTH_MM = float(os.environ.get("DJANGO_LABEL_WIDTH_MM", "101.6"))
-LABEL_HEIGHT_MM = float(os.environ.get("DJANGO_LABEL_HEIGHT_MM", "152.4"))
+LABEL_WIDTH_MM = float(os.environ.get("DJANGO_LABEL_WIDTH_MM", "152.4"))
+LABEL_HEIGHT_MM = float(os.environ.get("DJANGO_LABEL_HEIGHT_MM", "101.6"))
 
 # FRONTEND_URL is set in the CORS section above, because the origin the site is
 # served from and the origins the API trusts are the same fact. It is used here

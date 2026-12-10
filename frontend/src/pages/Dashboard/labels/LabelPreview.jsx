@@ -29,19 +29,27 @@ export function Label({ label, stock }) {
       data-testid="package-label"
       style={{ width: `${stock.width_mm}mm`, height: `${stock.height_mm - SAFETY_MM}mm` }}
     >
-      <div>
+      {/* Like the handwritten label: the name biggest, then the intake number
+          with how many pieces there are, then the kind and size; the weight in
+          a circle bottom right and the date bottom left. */}
+      <div className="plsm-label-top">
         {label.customer_name ? (
           <div className="plsm-label-customer">{label.customer_name}</div>
         ) : (
           <div className="plsm-label-internal">{label.unassigned_text}</div>
         )}
-        <hr className="plsm-label-rule" />
-        <div className="plsm-label-heading">{label.heading}</div>
+        <div className="plsm-label-count" aria-label={`Colli ${label.number} van ${label.total}`}>
+          {label.number}/{label.total}
+        </div>
       </div>
-      <div className="plsm-label-kind">{label.packaging}</div>
-      <div className="plsm-label-dims">{label.dimensions}</div>
-      <div className="plsm-label-weight">{label.weight}</div>
-      <div className="plsm-label-date">Ontvangen: {label.received_on}</div>
+      <div className="plsm-label-heading">{label.heading}</div>
+      <div className="plsm-label-line">
+        <span className="plsm-label-kind">{label.packaging}</span> {label.dimensions}
+      </div>
+      <div className="plsm-label-foot">
+        <div className="plsm-label-date">{label.received_on}</div>
+        <div className="plsm-label-weight">{label.weight}</div>
+      </div>
     </div>
   );
 }

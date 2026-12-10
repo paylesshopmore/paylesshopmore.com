@@ -58,50 +58,77 @@
   line-height: 1.15;
 }
 
+.plsm-label-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4mm;
+}
+
 .plsm-label-customer {
-  font-size: 9mm;
+  font-size: 11mm;
   font-weight: 700;
   word-break: break-word;
 }
 
 .plsm-label-internal {
   display: inline-block;
-  align-self: flex-start;
   padding: 1.5mm 3mm;
   border: 0.6mm solid #000;
-  font-size: 6mm;
+  font-size: 7mm;
   font-weight: 700;
   text-transform: uppercase;
 }
 
+/* How many pieces: "1/3". Big enough to read from across the floor. */
+.plsm-label-count {
+  flex: none;
+  padding: 1mm 3mm;
+  border: 0.8mm solid #000;
+  font-size: 12mm;
+  font-weight: 900;
+}
+
 .plsm-label-heading {
-  font-size: 7mm;
+  display: inline-block;
+  align-self: flex-start;
+  border-bottom: 0.6mm solid #000;
+  font-size: 8mm;
   font-weight: 700;
 }
 
+.plsm-label-line {
+  font-size: 8mm;
+  font-weight: 600;
+}
+
 .plsm-label-kind {
-  font-size: 14mm;
   font-weight: 900;
-  letter-spacing: 0.5mm;
+  letter-spacing: 0.4mm;
 }
 
-.plsm-label-dims {
-  font-size: 6.5mm;
-}
-
-.plsm-label-weight {
-  font-size: 26mm;
-  font-weight: 900;
+.plsm-label-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
 }
 
 .plsm-label-date {
-  font-size: 5mm;
+  font-size: 7mm;
 }
 
-.plsm-label-rule {
-  border: 0;
-  border-top: 0.6mm solid #000;
-  margin: 0;
+/* The weight in a circle, like the sticker on the handwritten label. */
+.plsm-label-weight {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34mm;
+  height: 34mm;
+  border: 1.2mm solid #000;
+  border-radius: 50%;
+  font-size: 8.5mm;
+  font-weight: 900;
+  text-align: center;
 }
 
 /* Printing: only the labels, one per page, nothing after the last. */

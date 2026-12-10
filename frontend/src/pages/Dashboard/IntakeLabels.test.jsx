@@ -81,7 +81,7 @@ const ALL = [
   label(102, 1, 'DOOS', '60 × 40 × 30 cm (L × B × H)', '12,5 kg'),
   label(103, 2, 'DOOS', '80 × 50 × 45 cm (L × B × H)', '18 kg'),
 ];
-const STOCK = { width_mm: 101.6, height_mm: 152.4 };
+const STOCK = { width_mm: 152.4, height_mm: 101.6 };
 
 async function openForm(user) {
   renderWithProviders(
@@ -130,6 +130,9 @@ describe('Package labels', () => {
     expect(labels[0]).toHaveTextContent('PALLET');
     expect(labels[0]).toHaveTextContent('201 × 122 × 227 cm (L × B × H)');
     expect(labels[0]).toHaveTextContent('325 kg');
+    // How many pieces, big: 1/3, 2/3, 3/3.
+    expect(labels[0]).toHaveTextContent('1/3');
+    expect(labels[2]).toHaveTextContent('3/3');
     expect(labels[1]).toHaveTextContent('PLSM-00005 · Colli 2/3');
     expect(labels[1]).toHaveTextContent('12,5 kg');
     expect(labels[2]).toHaveTextContent('PLSM-00005 · Colli 3/3');
@@ -166,7 +169,7 @@ describe('Package labels', () => {
     expect(print).toHaveBeenCalledTimes(1);
     expect(document.body.classList.contains('plsm-printing')).toBe(true);
     // The page is exactly the configured stock, with no margin.
-    expect(preview.querySelector('style').textContent).toContain('size: 101.6mm 152.4mm');
+    expect(preview.querySelector('style').textContent).toContain('size: 152.4mm 101.6mm');
     window.dispatchEvent(new Event('afterprint'));
     expect(document.body.classList.contains('plsm-printing')).toBe(false);
     print.mockRestore();

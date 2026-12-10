@@ -59,7 +59,7 @@ class LabelTests(IntakeSheetTestCase):
         self.assertEqual([row["weight"] for row in rows], ["325 kg", "12,5 kg", "18 kg"])
         self.assertTrue(all(row["customer_name"] == "Ana Martina" and row["ready"] for row in rows))
         self.assertTrue(all(row["received_on"] for row in rows))
-        self.assertEqual(data["stock"], {"width_mm": 101.6, "height_mm": 152.4})
+        self.assertEqual(data["stock"], {"width_mm": 152.4, "height_mm": 101.6})
 
     def test_an_unassigned_customer_gets_an_internal_label_then_a_named_one(self):
         first = self.labels()["labels"][0]
