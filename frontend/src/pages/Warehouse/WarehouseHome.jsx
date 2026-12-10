@@ -340,17 +340,31 @@ export default function WarehouseHome() {
             {listTitle}
             {page ? <span className={styles.cardCount}>{page.count}</span> : null}
           </h2>
-          <label className={styles.search}>
-            <span className={styles.srOnly}>{t('dashboard.flow.list.search')}</span>
-            <input
-              type="search"
-              className={styles.searchInput}
-              value={search}
-              autoComplete="off"
-              placeholder={t('dashboard.flow.list.searchPlaceholder')}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+          {/* A form, so the Search button and the Enter key do the same thing:
+              search right now, without waiting for the typing pause. */}
+          <form
+            className={styles.search}
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setQuery(search.trim());
+            }}
+          >
+            <label className={styles.searchField}>
+              <span className={styles.srOnly}>{t('dashboard.flow.list.search')}</span>
+              <input
+                type="search"
+                className={styles.searchInput}
+                value={search}
+                autoComplete="off"
+                placeholder={t('dashboard.flow.list.searchPlaceholder')}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <button type="submit" className={styles.searchButton}>
+              {h('searchButton')}
+            </button>
+          </form>
         </div>
 
         {/* What this view is, when it is not obvious. */}

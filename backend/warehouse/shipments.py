@@ -445,14 +445,24 @@ class ShipmentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
 
         search = params.get("search", "").strip()
         if search:
-            queryset = queryset.filter(
+            matches = (
                 Q(tracking_number__icontains=search)
                 | Q(description__icontains=search)
                 | Q(warehouse_location__icontains=search)
                 | Q(user__first_name__icontains=search)
                 | Q(user__last_name__icontains=search)
                 | Q(user__email__icontains=search)
+                | Q(user__username__icontains=search)
             )
+            # A full name ("John Smith") is in two columns, so each word must
+            # match the first OR the last name.
+            words = search.split()
+            if len(words) > 1:
+                names = Q()
+                for word in words:
+                    names &= Q(user__first_name__icontains=word) | Q(user__last_name__icontains=word)
+                matches |= names
+            queryset = queryset.filter(matches)
 
         return queryset.order_by("warehouse_stage_at", "id")
 
