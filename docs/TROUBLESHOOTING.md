@@ -642,7 +642,7 @@ back up first, and tell the office.
 | "That is too much to send at once (more than 25 MB). Send fewer or smaller files." (413) | Whole request over `DJANGO_PUBLIC_REQUEST_MAX_BYTES`. |
 | "At most … products can be added to one store." | Limit per webshop row. |
 | "This booking has been shipped or cancelled; documents can no longer be changed." | Expected. |
-| Office not e-mailed about a new booking | Log `Booking … came in, but nobody is set to be told.` → set `DJANGO_BOOKING_NOTIFY_EMAILS`; or `…the office e-mail could not be queued` → broker problem ([§17](#17-background-jobs-celery-and-scheduled-jobs)). The booking itself is saved. |
+| Office not e-mailed about a new booking | Check Settings > Notifications that "New booking" is on; or Log `…the office e-mail could not be queued` → broker problem ([§17](#17-background-jobs-celery-and-scheduled-jobs)). The booking itself is saved. |
 
 ### 9.3 Booking does not appear under "My shipments"
 

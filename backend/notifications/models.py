@@ -102,3 +102,44 @@ class Notification(models.Model):
         self.read_at = timezone.now()
         self.save(update_fields=["read_at"])
         return self
+
+
+class InternalAlertSettings(models.Model):
+    """Which internal admin alerts are also e-mailed to the shared inbox.
+
+    One row only (pk=1), read with InternalAlertSettings.load(). `email_toggles`
+    maps an alert key (notifications/internal_alerts.py ALERTS) to true/false.
+    A key that is missing counts as ON, so an alert added later keeps being
+    e-mailed until an admin decides otherwise, which is what the system did
+    before this page existed.
+
+    The recipient is deliberately not a column: internal alerts go to one
+    fixed shared inbox (internal_alerts.SHARED_INBOX), so nobody can point
+    them at a personal mailbox from the settings page.
+    """
+
+    email_toggles = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = "internal alert settings"
+        verbose_name_plural = "internal alert settings"
+
+    def __str__(self):
+        return "Internal alert settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        row, _ = cls.objects.get_or_create(pk=1)
+        return row

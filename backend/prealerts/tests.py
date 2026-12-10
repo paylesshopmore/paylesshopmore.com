@@ -419,14 +419,13 @@ class WarehouseEmailTests(PreAlertTestCase):
         goes out in the same commit and is not what is tested here."""
         from django.core import mail
 
-        return [m for m in mail.outbox if m.to == ["loods@paylesshopmore.com"]]
+        return [m for m in mail.outbox if m.to == ["info@paylesshopmore.com"]]
 
     def submit(self, **overrides):
         # on_commit callbacks only run for real inside a test when asked to.
         with self.captureOnCommitCallbacks(execute=True):
             return self.send(**overrides)
 
-    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
     def test_the_warehouse_is_told_after_the_pre_alert_is_saved(self):
         response = self.submit()
 
@@ -436,22 +435,19 @@ class WarehouseEmailTests(PreAlertTestCase):
         for expected in ("3SABC1234567", "Klaas Klant", "bol.com", "Computer motherboard"):
             self.assertIn(expected, message.body)
 
-    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
     def test_nothing_is_sent_before_the_commit(self):
         self.send()  # callbacks captured but not executed
 
         self.assertEqual(self.warehouse_mail(), [])
 
-    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
     def test_a_mail_failure_keeps_the_pre_alert(self):
-        with patch("prealerts.notify.send_mail", side_effect=OSError("mail server down")):
+        with patch("notifications.internal_alerts.EmailMultiAlternatives.send", side_effect=OSError("mail server down")):
             with self.assertLogs("prealerts.notify", level="ERROR"):
                 response = self.submit()
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(PreAlert.objects.count(), 1)
 
-    @override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
     def test_the_customers_words_are_escaped_in_the_html_part(self):
         self.submit(description="<script>alert(1)</script> <b>hi</b>")
 
@@ -459,14 +455,17 @@ class WarehouseEmailTests(PreAlertTestCase):
         self.assertNotIn("<script>", html)
         self.assertIn("&lt;script&gt;", html)
 
-    @override_settings(WAREHOUSE_NOTIFY_EMAIL="")
-    def test_no_address_means_no_mail(self):
+    def test_switched_off_means_no_mail_but_the_mailbox_copy_stays(self):
+        from notifications.models import InternalAlertSettings
+
+        InternalAlertSettings.objects.update_or_create(pk=1, defaults={"email_toggles": {"new_prealert": False}})
         self.submit()
 
         self.assertEqual(self.warehouse_mail(), [])
+        copy = WarehouseMail.objects.get()
+        self.assertEqual(copy.status, WarehouseMail.Status.FAILED)
 
 
-@override_settings(WAREHOUSE_NOTIFY_EMAIL="loods@paylesshopmore.com")
 class WarehouseMailboxTests(PreAlertTestCase):
     """The copy of the warehouse's mail, read by admins and warehouse managers."""
 
@@ -489,7 +488,7 @@ class WarehouseMailboxTests(PreAlertTestCase):
     def test_every_mail_is_kept_with_its_text(self):
         mail = WarehouseMail.objects.get()
 
-        self.assertEqual(mail.to_address, "loods@paylesshopmore.com")
+        self.assertEqual(mail.to_address, "info@paylesshopmore.com")
         self.assertEqual(mail.status, WarehouseMail.Status.SENT)
         self.assertIn("Computer motherboard", mail.body)
         self.assertIn("3SABC1234567", mail.subject)
@@ -497,7 +496,7 @@ class WarehouseMailboxTests(PreAlertTestCase):
     def test_a_mail_that_could_not_be_sent_is_still_there_and_says_so(self):
         WarehouseMail.objects.all().delete()
         PreAlert.objects.all().delete()
-        with patch("prealerts.notify.send_mail", side_effect=OSError("smtp.secret.host refused")):
+        with patch("notifications.internal_alerts.EmailMultiAlternatives.send", side_effect=OSError("smtp.secret.host refused")):
             with self.assertLogs("prealerts.notify", level="ERROR"):
                 with self.captureOnCommitCallbacks(execute=True):
                     self.send(tracking_number="3SXYZ7654321")

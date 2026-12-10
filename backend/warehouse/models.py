@@ -80,7 +80,8 @@ class IntakeSheet(models.Model):
         PALLET = "pallet", "Pallet"
         BOX = "doos", "Doos"
         COLLI = "colli", "Colli"
-        CRATE = "kist", "Kist"
+        CRATE = "kist", "Krat"
+        BAG = "zak", "Zak"
         OTHER = "other", "Anders"
 
     class Check(models.TextChoices):

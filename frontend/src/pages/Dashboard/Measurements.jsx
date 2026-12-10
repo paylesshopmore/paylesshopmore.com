@@ -8,7 +8,7 @@
 // last, and nothing is refused while typing - the warnings below a line say
 // "that looks wrong" and leave the decision with the person holding the box.
 
-import { INTAKE_PACKAGING } from '../../api/staff';
+import { INTAKE_PACKAGING, PIECE_PACKAGING } from '../../api/staff';
 import {
   TRANSPORT_TYPES,
   calculateFreightWeight,
@@ -151,7 +151,7 @@ function LineWeights({ line, transportType }) {
         <div>
           <dt>{d('volume')}</dt>
           <dd>
-            {format(m3, 3)} m³
+            {format(m3, 2)} m³
             <small className={styles.measureResultSub}>
               {Math.round(cm3).toLocaleString('nl-NL')} cm³
             </small>
@@ -220,10 +220,27 @@ function LineHint({ missing, invalid, transportType }) {
 }
 
 /**
+ * `pieces` switches to the Colli view of the intake form: one row per physical
+ * pallet, box, crate, bag or other item, each with its own "Label afdrukken",
+ * plus "Alle labels afdrukken". Without it (the older list) a row has an
+ * Aantal and can stand for several identical items.
+ *
  * @param {{ lines: object[], onChange: (lines: object[]) => void,
- *           freight: string, declaredWeight: string|null, disabled: boolean }} props
+ *           freight: string, declaredWeight: string|null, disabled: boolean,
+ *           pieces?: boolean, invalid?: Record<number, string[]>,
+ *           onPrint?: (index: number|null) => void, printing?: boolean }} props
  */
-export default function Measurements({ lines, onChange, freight, declaredWeight, disabled }) {
+export default function Measurements({
+  lines,
+  onChange,
+  freight,
+  declaredWeight,
+  disabled,
+  pieces = false,
+  invalid = {},
+  onPrint,
+  printing = false,
+}) {
   const d = usePageText('measurements');
   const intake = usePageText('intake');
   // The sheet's Transportwijze ('sea' / 'air' / '') as the calculation's
@@ -246,7 +263,8 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
 
   // The commonest case on the floor: the next carton is the same as the last.
   function duplicate(index) {
-    const copy = { ...lines[index], note: '' };
+    // A copy is a NEW piece: it must not carry the saved record's id.
+    const copy = { ...lines[index], note: '', id: null };
     onChange([...lines.slice(0, index + 1), copy, ...lines.slice(index + 1)]);
   }
 
@@ -257,17 +275,28 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
   return (
     <div className={styles.measureBlock}>
       {lines.length === 0 && (
-        <p className={styles.intakeHint}>{d('nothingYet')}</p>
+        <p className={styles.intakeHint}>{d(pieces ? 'colliNothingYet' : 'nothingYet')}</p>
       )}
 
       {lines.map((line, index) => {
         const warnings = warningsFor(line, d);
+        // Fields the last print attempt found missing or invalid on this piece.
+        const flagged = new Set(invalid[index] ?? []);
+        const mark = (field) => (flagged.has(field) ? ` ${styles.measureInvalid}` : '');
+        const options = pieces ? PIECE_PACKAGING : INTAKE_PACKAGING;
 
         return (
           // Position as the key: lines have no id until they are saved, and
           // the list is only ever edited here, in order.
           <div key={index} className={styles.measureLine}>
-            <div className={styles.measureTop}>
+            {pieces && (
+              <p className={styles.intakeSubHead}>
+                {d('colliTitle', { number: index + 1 })}
+                {Number(line.quantity) > 1 && ` ${d('sameAs', { count: line.quantity })}`}
+              </p>
+            )}
+            <div className={styles.measureTop} style={pieces ? { gridTemplateColumns: '1fr' } : undefined}>
+              {!pieces && (
               <label className={styles.measureQty}>
                 <span className={styles.intakeLabel}>{d('quantity')}</span>
                 <input
@@ -279,16 +308,22 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
                   onChange={(event) => update(index, 'quantity', event.target.value)}
                 />
               </label>
+              )}
 
               <label className={styles.measureKind}>
                 <span className={styles.intakeLabel}>{d('kind')}</span>
                 <select
-                  className={styles.intakeInput}
+                  className={`${styles.intakeInput}${mark('packaging')}`}
+                  aria-invalid={flagged.has('packaging') || undefined}
                   value={line.packaging}
                   onChange={(event) => update(index, 'packaging', event.target.value)}
                 >
                   <option value="">—</option>
-                  {INTAKE_PACKAGING.map((option) => (
+                  {/* A saved legacy kind (Colli) stays selectable on its own row. */}
+                  {line.packaging === 'colli' && pieces && (
+                    <option value="colli">{labelFor(intake, 'packaging', 'colli', 'Colli')}</option>
+                  )}
+                  {options.map((option) => (
                     <option key={option.value} value={option.value}>
                       {labelFor(intake, 'packaging', option.value, option.label)}
                     </option>
@@ -306,7 +341,8 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
                     inputMode="decimal"
                     min="0"
                     step="0.1"
-                    className={styles.intakeInput}
+                    className={`${styles.intakeInput}${mark(field)}`}
+                    aria-invalid={flagged.has(field) || undefined}
                     value={line[field]}
                     onChange={(event) => update(index, field, event.target.value)}
                   />
@@ -319,7 +355,8 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
                   inputMode="decimal"
                   min="0"
                   step="0.01"
-                  className={styles.intakeInput}
+                  className={`${styles.intakeInput}${mark('weight_kg')}`}
+                  aria-invalid={flagged.has('weight_kg') || undefined}
                   value={line.weight_kg}
                   onChange={(event) => update(index, 'weight_kg', event.target.value)}
                 />
@@ -342,8 +379,19 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
               </p>
             ))}
 
-            {!disabled && (
+            {(!disabled || pieces) && (
               <div className={styles.measureButtons}>
+                {pieces && onPrint && (
+                  <button
+                    type="button"
+                    className={styles.rowButton}
+                    disabled={printing}
+                    onClick={() => onPrint(index)}
+                  >
+                    {d('printLabel')}
+                  </button>
+                )}
+                {!disabled && (<>
                 <button
                   type="button"
                   className={styles.rowButton}
@@ -358,6 +406,7 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
                 >
                   {d('remove')}
                 </button>
+                </>)}
               </div>
             )}
           </div>
@@ -366,7 +415,13 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
 
       {!disabled && (
         <button type="button" className={styles.scanSecondary} onClick={add}>
-          {d('addLine')}
+          {d(pieces ? 'addPiece' : 'addLine')}
+        </button>
+      )}
+
+      {pieces && onPrint && lines.length > 0 && (
+        <button type="button" className={styles.scanSecondary} disabled={printing} onClick={() => onPrint(null)}>
+          {d('printAll')}
         </button>
       )}
 
@@ -375,7 +430,7 @@ export default function Measurements({ lines, onChange, freight, declaredWeight,
           <strong>{totals.colli}</strong> {d('colli')}
         </span>
         <span>
-          <strong>{format(totals.volume, 3)}</strong> m³
+          <strong>{format(totals.volume, 2)}</strong> m³
         </span>
         <span>
           <strong>{format(totals.weight, 1)}</strong> kg

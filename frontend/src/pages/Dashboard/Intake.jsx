@@ -40,6 +40,7 @@ import {
   assignIntakeFreight,
   createIntakeSheet,
   deleteIntakeSheet,
+  getIntakeLabels,
   getIntakeRecipients,
   getIntakeSheet,
   listIntakeSheets,
@@ -56,6 +57,7 @@ import { SHIPMENT_DETAILS } from '../../ocr/labelFields';
 import LabelMeasurement from './LabelMeasurement';
 import LabelReader from './LabelReader';
 import DuplicateWarning from '../Warehouse/DuplicateWarning';
+import LabelPreview from './labels/LabelPreview';
 import Measurements from './Measurements';
 import { EMPTY_LINE, isComplete, toLine, toLinePayload, totalsFor } from './measure';
 import { useCollection } from './useCollection';
@@ -121,6 +123,11 @@ function toDraft(sheet) {
   }
 
   draft.measurements = (sheet.measurements ?? []).map(toLine);
+  // A new intake starts with one Colli to fill in. Not for a sheet that is
+  // already handed over or archived: that one is read, not filled in.
+  if (draft.measurements.length === 0 && !sheet.released && !sheet.archived) {
+    draft.measurements = [{ ...EMPTY_LINE }];
+  }
   // What the scanned labels said: the tapped-in details, and every reading
   // exactly as read.
   draft.shipment_details = { ...(sheet.shipment_details ?? {}) };
@@ -394,6 +401,8 @@ const REVIEW_TONES = {
 
 export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChange, initialStep }) {
   const d = usePageText('intake');
+  // The Colli section's words (also used for the labels).
+  const dm = usePageText('measurements');
   const r = usePageText('warehouseReview');
   const n = usePageText('warehouseIntakes');
   const c = usePageText('common');
@@ -657,6 +666,52 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
       .map((key) => key.slice(key.indexOf(':') + 1)),
   );
   const assignedClass = (key) => (fromLabel.has(key) ? ` ${styles.intakeInputAssigned}` : '');
+
+  // Label printing. `labelView` holds the labels being previewed;
+  // `invalidPieces` maps a Colli's row number to the boxes the last print
+  // attempt found missing or invalid, so the form can highlight them.
+  const [labelView, setLabelView] = useState(null);
+  const [invalidPieces, setInvalidPieces] = useState({});
+  const [printing, setPrinting] = useState(false);
+
+  /**
+   * "Label afdrukken" (one Colli: `index`) or "Alle labels afdrukken"
+   * (`index` null). Unsaved typing is saved first, because labels are made
+   * from the SAVED pieces; a piece keeps its own record, so reprinting never
+   * creates another one. A piece with missing or invalid numbers stops the
+   * print and is highlighted instead.
+   */
+  async function printLabels(index) {
+    setPrinting(true);
+    setError('');
+    setNote('');
+    setInvalidPieces({});
+
+    try {
+      let current = sheet;
+      if (dirty && !locked) {
+        current = await updateIntakeSheet(sheet.id, toPayload(draft));
+        onSaved(current);
+      }
+      const pieceId = index === null ? undefined : current.measurements[index]?.id;
+      const result = await getIntakeLabels(sheet.id, pieceId);
+
+      const bad = result.labels.filter((label) => !label.ready);
+      if (bad.length > 0) {
+        const marks = {};
+        for (const label of bad) marks[label.index] = label.problems;
+        setInvalidPieces(marks);
+        const numbers = [...new Set(bad.map((label) => label.index + 1))].join(', ');
+        setError(dm('fixBeforePrint', { numbers }));
+        return;
+      }
+      setLabelView(result);
+    } catch {
+      setError(dm('printFailed'));
+    } finally {
+      setPrinting(false);
+    }
+  }
 
   async function save() {
     setBusy('save');
@@ -1220,17 +1275,32 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
 
         {show('measure') && (
         <div className={styles.intakeSection}>
-          <p className={styles.intakeSectionHead}>{d('field.measurements')}</p>
+          <p className={styles.intakeSectionHead}>{dm('colliSection')}</p>
           <Measurements
+            pieces
             lines={draft.measurements}
             onChange={(lines) => {
               setDraft((current) => ({ ...current, measurements: lines }));
+              setInvalidPieces({});
               setNote('');
             }}
             freight={sheet.freight}
             declaredWeight={sheet.declared_weight_kg}
             disabled={locked}
+            invalid={invalidPieces}
+            onPrint={printLabels}
+            printing={printing}
           />
+          {labelView && (
+            <LabelPreview
+              labels={labelView.labels}
+              stock={labelView.stock}
+              title={dm('labelsTitle')}
+              printText={dm('print')}
+              closeText={dm('closePreview')}
+              onClose={() => setLabelView(null)}
+            />
+          )}
         </div>
         )}
 

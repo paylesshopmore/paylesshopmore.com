@@ -24,7 +24,8 @@ export const EMPTY_LINE = {
 
 /** A line from the API, as the form holds it: numbers become strings. */
 export function toLine(line) {
-  const draft = { ...EMPTY_LINE };
+  // `id` is the saved piece's own record: sent back so a save keeps it.
+  const draft = { ...EMPTY_LINE, id: line.id ?? null };
   for (const field of Object.keys(EMPTY_LINE)) {
     if (line[field] !== null && line[field] !== undefined) draft[field] = String(line[field]);
     else if (!field.endsWith('_unit')) draft[field] = '';
@@ -37,6 +38,7 @@ export function toLinePayload(line) {
   const blankToNull = (value) => (String(value).trim() === '' ? null : value);
 
   return {
+    ...(line.id ? { id: line.id } : {}),
     quantity: Number(line.quantity) || 1,
     packaging: line.packaging,
     length_cm: blankToNull(line.length_cm),

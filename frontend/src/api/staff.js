@@ -1228,14 +1228,30 @@ export const INTAKE_FREIGHT = [
   { value: 'air', label: 'Luchtvracht' },
 ];
 
+/**
+ * The package labels of an intake, one per piece (colli), from the SAVED
+ * pieces. `pieceId` limits it to one piece (a reprint). Read only.
+ * Answers `{ stock: { width_mm, height_mm }, labels: [...] }`.
+ */
+export async function getIntakeLabels(sheetId, pieceId) {
+  const query = pieceId ? `?piece=${pieceId}` : '';
+  return request(`/staff/intake/${sheetId}/labels/${query}`);
+}
+
 // The Dutch words the paper form prints, in the order it prints them.
 export const INTAKE_PACKAGING = [
   { value: 'pallet', label: 'Pallet' },
   { value: 'doos', label: 'Doos' },
   { value: 'colli', label: 'Colli' },
-  { value: 'kist', label: 'Kist' },
+  { value: 'kist', label: 'Krat' },
+  { value: 'zak', label: 'Zak' },
   { value: 'other', label: 'Anders…' },
 ];
+
+// What a Colli (one physical piece) can be. No generic "Colli" here: a piece
+// is a pallet, box, crate, bag or something else. (Old rows saved as "colli"
+// still show; they just are not offered for new pieces.)
+export const PIECE_PACKAGING = INTAKE_PACKAGING.filter((option) => option.value !== 'colli');
 
 // The Ja / Nee boxes. Blank first and blank by default: a sheet starts with
 // nobody having looked, and that is not the same answer as "Nee".
@@ -1323,6 +1339,19 @@ export async function retryDocumentJob(id) {
 
 export async function resolveDocumentJob(id, reason) {
   return request(`/staff/document-jobs/${id}/resolve/`, { method: 'POST', body: { reason } });
+}
+
+/**
+ * Settings > Notifications (admins): the shared inbox for internal alerts and
+ * one e-mail switch per alert. `{ recipient, alerts: [{ key, label, email }] }`.
+ */
+export async function getNotificationSettings() {
+  return request('/staff/notification-settings/');
+}
+
+/** Switch alerts on or off: `{ new_booking: false }`. Answers with the new state. */
+export async function saveNotificationSettings(alerts) {
+  return request('/staff/notification-settings/', { method: 'PUT', body: { alerts } });
 }
 
 /** The Website page's switches (admins): `{ show_calculator: boolean }`. */

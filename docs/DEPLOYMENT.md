@@ -132,7 +132,6 @@ never put values in Git.
 | `TRUSTED_DEVICE_DAYS` | `30` | How long a browser stays trusted for a worker's PIN after their last password sign-in. |
 | `WAREHOUSE_LOCK_MINUTES` | `10` | Idle minutes before a trusted-device warehouse session locks and asks for the PIN again. |
 | `WAREHOUSE_PIN_NEEDS_TRUSTED_DEVICE` | `1` | A PIN is only accepted from a registered floor device or a browser trusted for that worker. `0` lifts this for the e-mail + PIN form only - a rollout aid for the day workers have not yet signed in once with a password. |
-| `WAREHOUSE_NOTIFY_EMAIL` | `loods@paylesshopmore.com` | Mailbox told when a customer announces a parcel (pre-alert). Empty sends nothing. |
 | `WAREHOUSE_DEFAULT_LOCATION` | `PAYLESSHOPMORE` | Default warehouse location code. |
 | `WAREHOUSE_LOCATIONS` | `PAYLESSHOPMORE` | Allowed location codes (comma-separated). |
 | `LOGIN_ACTIVITY_RETENTION_DAYS` | `90` | Login log retention (`purge_login_activity`). |
@@ -148,8 +147,6 @@ never put values in Git.
 | `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | — | SMTP credentials. |
 | `DJANGO_FROM_EMAIL` | `PayLesShopMore.com <app@paylesshopmore.com>` | Sender. |
 | `DJANGO_REPLY_TO_EMAIL` | `info@paylesshopmore.com` | Reply-To and default office recipient. |
-| `DJANGO_BOOKING_NOTIFY_EMAILS` | reply-to | New-booking recipients. |
-| `DJANGO_FEEDBACK_NOTIFY_EMAILS` | reply-to | Feedback recipients. |
 
 ### 3.6 Files
 

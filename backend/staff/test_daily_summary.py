@@ -110,7 +110,7 @@ class DailySummaryTests(StaffApiTestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         email = mail.outbox[0]
-        self.assertEqual(email.to, ["agent@example.com"])
+        self.assertEqual(email.to, ["info@paylesshopmore.com"])
         self.assertIn("Daily summary", email.subject)
         self.assertIn("- Start with PLSM-0001.", email.body)
         self.assertIn("Messages not answered: 2", email.body)

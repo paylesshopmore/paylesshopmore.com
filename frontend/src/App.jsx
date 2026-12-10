@@ -117,6 +117,7 @@ const Security = lazy(() => import('./pages/Dashboard/Security'));
 const LoginActivity = lazy(() => import('./pages/Dashboard/LoginActivity'));
 // Which pages of the public site are on, e.g. the Calculator (admins).
 const WebsiteSettings = lazy(() => import('./pages/Dashboard/WebsiteSettings'));
+const NotificationSettings = lazy(() => import('./pages/Dashboard/NotificationSettings'));
 // The carriers' own tracking APIs (backend/tracking/adapters/). Admins only.
 const Reports = lazy(() => import('./pages/Dashboard/Reports'));
 const SystemStatus = lazy(() => import('./pages/Dashboard/SystemStatus'));
@@ -434,6 +435,8 @@ export default function App() {
               <Route path="login-activity" element={<LoginActivity />} />
               {/* Which pages of the public site are on (admins). */}
               <Route path="website" element={<WebsiteSettings />} />
+              {/* Which internal alerts are e-mailed to the shared inbox (admins). */}
+              <Route path="notifications" element={<NotificationSettings />} />
               {/* How one month went (Reports.jsx); backups and error monitoring (admins). */}
               <Route path="reports" element={<Reports />} />
               <Route path="system" element={<SystemStatus />} />

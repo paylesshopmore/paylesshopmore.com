@@ -4,8 +4,8 @@ Queued from feedback/views.py once the feedback is saved. Shaped like
 bookings/tasks.py: claim the row first (office_emailed_at), then send, so a
 retried job never mails the same feedback twice.
 
-Sent to settings.FEEDBACK_NOTIFY_EMAILS (DJANGO_FEEDBACK_NOTIFY_EMAILS; the
-office's mailbox by default). "Reply" in the office's mail client writes to
+Sent to the shared internal inbox when the "feedback_received" toggle is on
+(notifications/internal_alerts.py). "Reply" in the office's mail client writes to
 whoever sent it, when we know their address.
 """
 
@@ -13,8 +13,9 @@ import logging
 
 from celery import shared_task
 from django.conf import settings
-from django.core.mail import EmailMessage
 from django.utils import timezone
+
+from notifications import internal_alerts
 
 from .models import Feedback
 
@@ -78,11 +79,8 @@ def send_feedback_email(self, feedback_id):
     if feedback is None:
         return
 
-    addresses = list(getattr(settings, "FEEDBACK_NOTIFY_EMAILS", []))
-    if not addresses:
-        logger.warning(
-            "Feedback %s came in, but nobody is set to be told (DJANGO_FEEDBACK_NOTIFY_EMAILS).", feedback_id
-        )
+    if not internal_alerts.is_enabled("feedback_received"):
+        logger.info("Feedback %s: feedback e-mail is switched off.", feedback_id)
         return
 
     # Claim it: only one job ever sends this one.
@@ -93,14 +91,10 @@ def send_feedback_email(self, feedback_id):
         return
 
     reply_to = sender_address(feedback)
-    message = EmailMessage(
-        subject=subject_for(feedback),
-        body=body_for(feedback),
-        to=addresses,
-        reply_to=[reply_to] if reply_to else None,
-    )
     try:
-        message.send(fail_silently=False)
+        internal_alerts.send_alert(
+            "feedback_received", subject_for(feedback), body_for(feedback), reply_to=reply_to
+        )
     except Exception:
         # Released, so the retry can still send it.
         Feedback.objects.filter(pk=feedback.pk).update(office_emailed_at=None)

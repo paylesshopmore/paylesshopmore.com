@@ -207,10 +207,10 @@ sequenceDiagram
 |---|---|---|
 | Invoice sent | ✓ `invoice_sent` | Customer (if `notify_shipping`) |
 | Shipment status changed (staff) | ✓ `shipment_status` | Customer |
-| New booking | — | Office (`DJANGO_BOOKING_NOTIFY_EMAILS`) |
-| New feedback / delivery review | — | Office (`DJANGO_FEEDBACK_NOTIFY_EMAILS`) |
-| Intake sheet released | — | Staff with `notify_warehouse` |
-| Damage report | — | Office, photos attached |
+| New booking | — | Shared inbox (toggle in Settings > Notifications) |
+| New feedback / delivery review | — | Shared inbox (toggle in Settings > Notifications) |
+| Intake submitted | ✓ dashboard (Warehouse submissions) | Shared inbox (toggle) |
+| Damage report | — | Shared inbox (toggle), photos attached |
 | Missing/received order documents, received products | — | Customer |
 | Password reset, sign-in code | — | User |
 | Backup failed | — | Admins |

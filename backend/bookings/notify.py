@@ -1,9 +1,7 @@
 """The e-mail the office gets when somebody sends the booking form.
 
-Who gets it: settings.BOOKING_NOTIFY_EMAILS - the office's own mailbox by
-default (DJANGO_BOOKING_NOTIFY_EMAILS to change it, a comma-separated list).
-A fixed list rather than every staff account, so it lands where the office
-reads mail and is not multiplied by everybody who has a dashboard login.
+Who gets it: the shared internal inbox, and only while the "new_booking"
+toggle (Settings > Notifications) is on - see notifications/internal_alerts.py.
 
 What is in it: enough to know what came in without opening the dashboard -
 who sends it, where it goes, sea or air, the stores and products (with their
@@ -19,19 +17,6 @@ delays or fails the customer's booking.
 from django.conf import settings
 
 from .serializers import handling_for
-
-
-def recipients():
-    """The addresses to tell about a new booking, deduplicated, in order."""
-    configured = getattr(settings, "BOOKING_NOTIFY_EMAILS", ())
-    seen = set()
-    out = []
-    for address in configured:
-        address = (address or "").strip()
-        if address and address.casefold() not in seen:
-            seen.add(address.casefold())
-            out.append(address)
-    return out
 
 
 def subject_for(booking):

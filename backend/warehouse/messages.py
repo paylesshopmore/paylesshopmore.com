@@ -218,3 +218,38 @@ def body_for(sheet):
     ]
 
     return "\n".join(lines)
+
+
+def alert_body_for(sheet):
+    """The internal alert e-mail for a submitted intake.
+
+    Short on purpose: who, what, when and a link. The full sheet is one click
+    away in the dashboard, where it can also be reviewed and assigned.
+    """
+    from django.utils import timezone
+
+    submitter = ""
+    if sheet.released_by is not None:
+        submitter = sheet.released_by.get_full_name() or sheet.released_by.email
+    submitter = submitter or sheet.employee_name.strip() or "unknown"
+
+    submitted_at = sheet.released_at or timezone.now()
+    when = timezone.localtime(submitted_at).strftime("%d-%m-%Y %H:%M")
+
+    kind = "submitted" if sheet.revision <= 1 else f"re-submitted (version {sheet.revision})"
+    damage = ["This consignment was received DAMAGED.", ""] if sheet.damage_present == IntakeSheet.Check.YES else []
+    return "\n".join(
+        [
+            f"A warehouse intake has been {kind}.",
+            "",
+            *damage,
+            f"Intake number: {sheet.label}",
+            f"Submitted by:  {submitter}",
+            f"Submitted at:  {when}",
+            "",
+            "Open it in the dashboard:",
+            f"{settings.FRONTEND_URL}/warehouse/intake?sheet={sheet.pk}",
+            "",
+            "PayLesShopMore.com",
+        ]
+    )

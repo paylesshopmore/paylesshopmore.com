@@ -12,12 +12,11 @@ OPENAI_API_KEY is set; without it the e-mail has only the numbers.
 
 from datetime import date, timedelta
 
-from django.core.mail import EmailMessage
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
+from notifications import internal_alerts
 from staff import daily_summary
-from warehouse.recipients import office_recipients
 
 
 class Command(BaseCommand):
@@ -35,13 +34,12 @@ class Command(BaseCommand):
         else:
             day = timezone.localdate() - timedelta(days=1)
 
-        addresses = office_recipients()
-        if not addresses:
-            self.stderr.write("Nobody in the office to send the summary to; nothing sent.")
+        if not internal_alerts.is_enabled("daily_office_summary"):
+            self.stdout.write("The daily office summary e-mail is switched off; nothing sent.")
             return
 
         data = daily_summary.build(day)
         body = daily_summary.to_text(data, daily_summary.write_highlights(data))
-        EmailMessage(subject=f"Daily summary {data['date']}", body=body, to=addresses).send(fail_silently=False)
+        internal_alerts.send_alert("daily_office_summary", f"Daily summary {data['date']}", body)
 
-        self.stdout.write(f"Daily summary for {data['date']} sent to {len(addresses)} address(es).")
+        self.stdout.write(f"Daily summary for {data['date']} sent to the shared inbox.")

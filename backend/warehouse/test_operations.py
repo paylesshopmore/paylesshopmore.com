@@ -298,8 +298,8 @@ class DamageTests(OperationsTestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         sent = mail.outbox[0]
-        # The office account, and not the warehouse worker who reported it.
-        self.assertEqual(sent.to, ["kantoor@example.com"])
+        # The shared inbox only, not the office account or the worker.
+        self.assertEqual(sent.to, ["info@paylesshopmore.com"])
         self.assertIn("PLS-2001", sent.subject)
         self.assertIn("Corner crushed", sent.body)
         self.assertEqual(len(sent.attachments), 1)
@@ -311,9 +311,10 @@ class DamageTests(OperationsTestCase):
         send_damage_report_email.apply(args=[PackageDamageReport.objects.get().pk])
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_an_office_member_who_turned_warehouse_mail_off_is_not_emailed(self):
-        self.office.notify_warehouse = False
-        self.office.save()
+    def test_switched_off_means_no_damage_email(self):
+        from notifications.models import InternalAlertSettings
+
+        InternalAlertSettings.objects.update_or_create(pk=1, defaults={"email_toggles": {"damage_report": False}})
         with self.captureOnCommitCallbacks(execute=True):
             self.report()
         self.assertEqual(mail.outbox, [])
@@ -422,7 +423,7 @@ class ReportTests(OperationsTestCase):
         self.measure()
         call_command("send_warehouse_report", stdout=io.StringIO())
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["kantoor@example.com"])
+        self.assertEqual(mail.outbox[0].to, ["info@paylesshopmore.com"])
         self.assertTrue(mail.outbox[0].attachments[0][0].endswith(".csv"))
 
 

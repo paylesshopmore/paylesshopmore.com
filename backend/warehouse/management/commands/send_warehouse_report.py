@@ -11,12 +11,11 @@ the end of the working day for today's report, or first thing with
 
 from datetime import timedelta
 
-from django.core.mail import EmailMessage
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from warehouse import report
-from warehouse.recipients import office_recipients
+from notifications import internal_alerts
 
 
 class Command(BaseCommand):
@@ -35,18 +34,16 @@ class Command(BaseCommand):
             except ValueError:
                 raise CommandError("--date must be YYYY-MM-DD.") from None
 
-        addresses = office_recipients()
-        if not addresses:
-            self.stderr.write("Nobody in the office to send the report to; nothing sent.")
+        if not internal_alerts.is_enabled("warehouse_report"):
+            self.stdout.write("The warehouse report e-mail is switched off; nothing sent.")
             return
 
         data = report.build(day)
-        message = EmailMessage(
-            subject=f"Warehouse report {data['date']}",
-            body=report.to_text(data),
-            to=addresses,
+        internal_alerts.send_alert(
+            "warehouse_report",
+            f"Warehouse report {data['date']}",
+            report.to_text(data),
+            attachments=[(f"warehouse-report-{data['date']}.csv", report.to_csv(data), "text/csv")],
         )
-        message.attach(f"warehouse-report-{data['date']}.csv", report.to_csv(data), "text/csv")
-        message.send(fail_silently=False)
 
-        self.stdout.write(f"Warehouse report for {data['date']} sent to {len(addresses)} address(es).")
+        self.stdout.write(f"Warehouse report for {data['date']} sent to the shared inbox.")

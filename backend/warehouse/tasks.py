@@ -13,12 +13,12 @@ import logging
 
 from celery import shared_task
 from django.conf import settings
-from django.core.mail import EmailMessage, send_mail
 from django.utils import timezone
 
-from .messages import body_for, subject_for
+from notifications import internal_alerts
+
+from .messages import alert_body_for, subject_for
 from .models import IntakeSheet, PackageDamagePhoto, PackageDamageReport
-from .recipients import handover_recipients, office_recipients
 
 logger = logging.getLogger(__name__)
 
@@ -79,15 +79,10 @@ def send_intake_release_email(self, sheet_id, exclude_user_id=None):
         )
         return
 
-    exclude = sheet.released_by if sheet.released_by_id == exclude_user_id else None
-    addresses = handover_recipients(exclude=exclude)
-
-    if not addresses:
-        logger.warning(
-            "Intake sheet %s was released with nobody to tell. Check that "
-            "staff accounts have work addresses and notify_warehouse set.",
-            sheet_id,
-        )
+    # Checked here, when the mail is actually sent, and not when it was queued:
+    # an admin who switches the alert off must also stop mail already waiting.
+    if not internal_alerts.is_enabled("warehouse_intake_submitted"):
+        logger.info("Intake sheet %s: intake e-mail is switched off.", sheet_id)
         return
 
     if not _claim(sheet):
@@ -95,14 +90,11 @@ def send_intake_release_email(self, sheet_id, exclude_user_id=None):
         return
 
     try:
-        send_mail(
-            subject=subject_for(sheet),
-            message=body_for(sheet),
-            from_email=None,  # DEFAULT_FROM_EMAIL
-            recipient_list=addresses,
-            # Raised so the retry above can see them. Without this a dead mail
-            # server is silently successful.
-            fail_silently=False,
+        # One e-mail, to the shared inbox only (not to each staff account).
+        internal_alerts.send_alert(
+            "warehouse_intake_submitted",
+            subject_for(sheet),
+            alert_body_for(sheet),
         )
     except Exception:
         # Hand the claim back, so a retry - or a later re-queue by hand - can
@@ -111,9 +103,7 @@ def send_intake_release_email(self, sheet_id, exclude_user_id=None):
         IntakeSheet.objects.filter(pk=sheet.pk).update(emailed_at=None)
         raise
 
-    logger.info(
-        "Intake sheet %s e-mailed to %d staff address(es).", sheet_id, len(addresses)
-    )
+    logger.info("Intake sheet %s e-mailed to the shared inbox.", sheet_id)
 
 
 # Photos are attached up to this much in total; beyond it the e-mail links to
@@ -172,13 +162,8 @@ def send_damage_report_email(self, report_id):
         logger.info("Damage report %s no longer exists.", report_id)
         return
 
-    addresses = office_recipients(exclude=report.worker)
-    if not addresses:
-        logger.warning(
-            "Damage report %s has nobody in the office to tell. Check that office "
-            "accounts have e-mail addresses and warehouse e-mails turned on.",
-            report_id,
-        )
+    if not internal_alerts.is_enabled("damage_report"):
+        logger.info("Damage report %s: damage e-mail is switched off.", report_id)
         return
 
     claimed = PackageDamageReport.objects.filter(pk=report.pk, emailed_at__isnull=True).update(
@@ -188,12 +173,7 @@ def send_damage_report_email(self, report_id):
         logger.info("Damage report %s has already been e-mailed.", report_id)
         return
 
-    message = EmailMessage(
-        subject=damage_subject(report),
-        body=damage_body(report),
-        to=addresses,
-    )
-
+    attachments = []
     attached = 0
     for photo in report.photos.all():
         if attached + photo.size_bytes > DAMAGE_ATTACHMENT_LIMIT:
@@ -205,14 +185,16 @@ def send_damage_report_email(self, report_id):
             logger.warning("Photo %s of damage report %s is missing.", photo.pk, report_id)
             continue
         extension = PackageDamagePhoto.EXTENSIONS.get(photo.content_type, "")
-        message.attach(f"damage-{report.pk}-{photo.pk}{extension}", content, photo.content_type)
+        attachments.append((f"damage-{report.pk}-{photo.pk}{extension}", content, photo.content_type))
         attached += len(content)
 
     try:
-        message.send(fail_silently=False)
+        internal_alerts.send_alert(
+            "damage_report", damage_subject(report), damage_body(report), attachments=attachments
+        )
     except Exception:
         PackageDamageReport.objects.filter(pk=report.pk).update(emailed_at=None)
         raise
 
-    logger.info("Damage report %s e-mailed to %d office address(es).", report_id, len(addresses))
+    logger.info("Damage report %s e-mailed to the shared inbox.", report_id)
 

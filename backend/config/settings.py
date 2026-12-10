@@ -826,27 +826,17 @@ DEFAULT_FROM_EMAIL = os.environ.get(
 # sent from the dashboard (enquiries/replies.py). The From address above is a
 OFFICE_REPLY_TO_EMAIL = os.environ.get("DJANGO_REPLY_TO_EMAIL", "info@paylesshopmore.com")
 
-# Who is e-mailed when somebody sends the booking form (bookings/notify.py):
-# a comma-separated list, e.g. "info@paylesshopmore.com,owner@example.com".
-# The office's mailbox above by default. Empty to send nothing.
-# Who is told when a customer announces a parcel that is on its way
-# (prealerts/notify.py): the warehouse's own mailbox.
-WAREHOUSE_NOTIFY_EMAIL = os.environ.get("WAREHOUSE_NOTIFY_EMAIL", "loods@paylesshopmore.com").strip()
+# Internal alerts (new booking, feedback, pre-alert, damage, backup failure,
+# intake submitted, daily reports) are all e-mailed to ONE shared inbox, and
+# each can be switched off by an admin under Settings > Notifications. Neither
+# the inbox nor the switches are environment settings: see
+# notifications/internal_alerts.py.
 
-BOOKING_NOTIFY_EMAILS = [
-    address.strip()
-    for address in os.environ.get("DJANGO_BOOKING_NOTIFY_EMAILS", OFFICE_REPLY_TO_EMAIL).split(",")
-    if address.strip()
-]
-
-# Who is e-mailed when somebody sends feedback or reviews a delivery
-# (feedback/tasks.py): a comma-separated list. The office's mailbox by
-# default. Empty to send nothing (the feedback is still in the dashboard).
-FEEDBACK_NOTIFY_EMAILS = [
-    address.strip()
-    for address in os.environ.get("DJANGO_FEEDBACK_NOTIFY_EMAILS", OFFICE_REPLY_TO_EMAIL).split(",")
-    if address.strip()
-]
+# The label stock in the warehouse's Zebra ZD421, in millimetres (package labels,
+# warehouse/labels.py). 101.6 x 152.4 is the common 4 x 6 inch roll; change it
+# to match the roll that is actually loaded.
+LABEL_WIDTH_MM = float(os.environ.get("DJANGO_LABEL_WIDTH_MM", "101.6"))
+LABEL_HEIGHT_MM = float(os.environ.get("DJANGO_LABEL_HEIGHT_MM", "152.4"))
 
 # FRONTEND_URL is set in the CORS section above, because the origin the site is
 # served from and the origins the API trusts are the same fact. It is used here

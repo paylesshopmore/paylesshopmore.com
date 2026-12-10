@@ -185,7 +185,7 @@ class OfficeEmailTests(FeedbackTestCase):
     def test_website_feedback_is_e_mailed_to_the_office(self):
         from django.core import mail
 
-        with self.settings(FEEDBACK_NOTIFY_EMAILS=["info@example.com"]), self.captureOnCommitCallbacks(execute=True):
+        with self.captureOnCommitCallbacks(execute=True):
             self.client.post(
                 SITE_URL,
                 {"rating": 2, "comment": "Slow page", "page": "/booking", "email": "a@b.nl"},
@@ -194,7 +194,7 @@ class OfficeEmailTests(FeedbackTestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
-        self.assertEqual(message.to, ["info@example.com"])
+        self.assertEqual(message.to, ["info@paylesshopmore.com"])
         self.assertIn("Website feedback", message.subject)
         self.assertIn("Slow page", message.body)
         self.assertIn("/booking", message.body)
@@ -207,7 +207,7 @@ class OfficeEmailTests(FeedbackTestCase):
         from django.core import mail
 
         self.client.force_authenticate(self.customer)
-        with self.settings(FEEDBACK_NOTIFY_EMAILS=["info@example.com"]), self.captureOnCommitCallbacks(execute=True):
+        with self.captureOnCommitCallbacks(execute=True):
             self.client.post(
                 DELIVERIES_URL, {"package": self.delivered.pk, "rating": 5, "comment": "Top"}, format="json"
             )
@@ -224,15 +224,17 @@ class OfficeEmailTests(FeedbackTestCase):
         from .tasks import send_feedback_email
 
         feedback = Feedback.objects.create(kind="site", rating=3)
-        with self.settings(FEEDBACK_NOTIFY_EMAILS=["info@example.com"]):
-            send_feedback_email(feedback.pk)
-            send_feedback_email(feedback.pk)
+        send_feedback_email(feedback.pk)
+        send_feedback_email(feedback.pk)
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_nobody_set_sends_nothing(self):
+    def test_switched_off_sends_nothing(self):
         from django.core import mail
 
-        with self.settings(FEEDBACK_NOTIFY_EMAILS=[]), self.captureOnCommitCallbacks(execute=True):
+        from notifications.models import InternalAlertSettings
+
+        InternalAlertSettings.objects.update_or_create(pk=1, defaults={"email_toggles": {"feedback_received": False}})
+        with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(SITE_URL, {"rating": 4}, format="json")
         self.assertEqual(response.status_code, 201)
         self.assertEqual(len(mail.outbox), 0)

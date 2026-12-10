@@ -20,7 +20,7 @@ from warehouse import submissions as warehouse_submissions
 from warehouse import views as warehouse_views
 from warehouse.photo_views import PhotoReviewViewSet
 
-from . import about_page, floor, invoice_config, reports, security, site_settings, views
+from . import about_page, floor, invoice_config, notification_settings, reports, security, site_settings, views
 
 router = DefaultRouter()
 router.register("quotes", views.QuoteRequestViewSet, basename="staff-quote")
@@ -200,6 +200,12 @@ urlpatterns = [
     ),
     # Which pages of the public site are on (admins): the Website page.
     path("site-settings/", site_settings.SiteSettingsView.as_view(), name="staff-site-settings"),
+    # Settings > Notifications: which internal alerts are e-mailed (admins).
+    path(
+        "notification-settings/",
+        notification_settings.NotificationSettingsView.as_view(),
+        name="staff-notification-settings",
+    ),
     # The About us page's words, edited on the dashboard's Website page (admins).
     path("about-page/", about_page.AboutPageEditorView.as_view(), name="staff-about-page"),
     # The Integrations page: API keys and webhooks. Admins only.

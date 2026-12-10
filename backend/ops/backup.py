@@ -38,7 +38,6 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
 from django.db import connection
 from django.db.models import Q
 from django.utils import timezone
@@ -239,21 +238,19 @@ def admin_addresses():
 
 
 def _warn_admins(run):
-    addresses = admin_addresses()
-    if not addresses:
-        return
+    from notifications import internal_alerts
+
     try:
-        send_mail(
-            subject="Database backup FAILED",
-            message=(
+        internal_alerts.send_alert(
+            "backup_failed",
+            "Database backup FAILED",
+            (
                 "Tonight's database backup did not work.\n\n"
                 f"Started: {timezone.localtime(run.started_at):%Y-%m-%d %H:%M}\n"
                 f"Reason: {run.error}\n\n"
                 "The dashboard's System page shows the recent backups. "
                 "docs/BACKUPS.md explains the set-up."
             ),
-            from_email=None,
-            recipient_list=addresses,
         )
     except Exception:  # noqa: BLE001 - the failure itself is already logged
         logger.exception("Could not e-mail the admins about the failed backup.")

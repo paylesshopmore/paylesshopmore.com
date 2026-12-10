@@ -142,6 +142,10 @@ class MeasurementSerializer(serializers.ModelSerializer):
         max_digits=10, decimal_places=2, read_only=True
     )
     complete = serializers.BooleanField(read_only=True)
+    # Writable and optional: a piece that already exists is sent back with its
+    # id so a save UPDATES that record instead of replacing it. A printed label
+    # points at a piece, and re-saving the sheet must never make a new one.
+    id = serializers.IntegerField(required=False)
 
     class Meta:
         model = Measurement
@@ -162,7 +166,6 @@ class MeasurementSerializer(serializers.ModelSerializer):
             "volume_m3",
             "total_weight_kg",
         ]
-        read_only_fields = ["id"]
 
 
 class IntakeSheetPhotoSerializer(serializers.ModelSerializer):
@@ -446,11 +449,25 @@ class IntakeSheetSerializer(serializers.ModelSerializer):
         calculated is a number that should not be able to disagree with the
         lines it came from.
         """
-        sheet.measurements.all().delete()
-        Measurement.objects.bulk_create(
-            Measurement(sheet=sheet, position=index, **line)
-            for index, line in enumerate(lines)
-        )
+        # Pieces that arrive with the id of one of this sheet's own rows keep
+        # that row (and so their identity); the rest are new; rows that were
+        # not sent back are gone. An id of another sheet, or one repeated in
+        # the same list, simply counts as a new piece.
+        existing = {row.pk: row for row in sheet.measurements.all()}
+        kept = set()
+        for index, line in enumerate(lines):
+            line = dict(line)
+            pk = line.pop("id", None)
+            row = existing.get(pk) if pk not in kept else None
+            if row is None:
+                Measurement.objects.create(sheet=sheet, position=index, **line)
+                continue
+            for field, value in line.items():
+                setattr(row, field, value)
+            row.position = index
+            row.save()
+            kept.add(pk)
+        sheet.measurements.exclude(pk__in=kept).filter(pk__in=existing.keys()).delete()
 
         # Dropped so the next read sees the rows just written rather than a
         # prefetch taken before them.

@@ -17,10 +17,7 @@ from .tests import payload
 URL = reverse("booking-create")
 
 
-@override_settings(
-    BOOKING_NOTIFY_EMAILS=["info@paylesshopmore.com", "owner@example.com"],
-    FRONTEND_URL="https://shop.paylesshopmore.com",
-)
+@override_settings(FRONTEND_URL="https://shop.paylesshopmore.com")
 class NewBookingEmailTests(ThrottleFreeAPITestCase):
     def send(self, **overrides):
         with self.captureOnCommitCallbacks(execute=True):
@@ -33,7 +30,7 @@ class NewBookingEmailTests(ThrottleFreeAPITestCase):
 
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
-        self.assertEqual(message.to, ["info@paylesshopmore.com", "owner@example.com"])
+        self.assertEqual(message.to, ["info@paylesshopmore.com"])
         self.assertIn(f"New booking #{booking.pk}", message.subject)
         self.assertIn("Voorbeeld Klant", message.subject)
         # Replying goes to the customer.
@@ -76,9 +73,12 @@ class NewBookingEmailTests(ThrottleFreeAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(mail.outbox, [])
 
-    @override_settings(BOOKING_NOTIFY_EMAILS=[])
-    def test_nobody_set_means_no_mail(self):
-        self.send()
+    def test_switched_off_means_no_mail(self):
+        from notifications.models import InternalAlertSettings
+
+        InternalAlertSettings.objects.update_or_create(pk=1, defaults={"email_toggles": {"new_booking": False}})
+        booking = self.send()
+        self.assertTrue(Booking.objects.filter(pk=booking.pk).exists())
         self.assertEqual(mail.outbox, [])
 
     def test_a_broken_mail_server_does_not_fail_the_booking(self):

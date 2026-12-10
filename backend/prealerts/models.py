@@ -162,7 +162,7 @@ class PreAlertDocument(models.Model):
 
 class WarehouseMail(models.Model):
     """A copy of every e-mail sent to the warehouse's own address
-    (settings.WAREHOUSE_NOTIFY_EMAIL), so the warehouse manager and the admins
+    (the shared internal inbox), so the warehouse manager and the admins
     can read it in the dashboard ("Warehouse mailbox") without a mail client.
 
     Written before the mail is sent, and kept whether or not sending worked:

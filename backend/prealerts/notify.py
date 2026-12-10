@@ -1,7 +1,9 @@
 """The e-mail the warehouse gets when a customer announces a parcel.
 
-Who gets it: settings.WAREHOUSE_NOTIFY_EMAIL (the WAREHOUSE_NOTIFY_EMAIL
-environment variable). Empty means nobody is mailed.
+Who gets it: the shared internal inbox, and only while the "new_prealert"
+toggle (Settings > Notifications) is on (notifications/internal_alerts.py).
+With the toggle off the copy in the dashboard's warehouse mailbox is still
+written, marked "Not sent".
 
 Sent after the pre-alert is committed (create_prealert uses
 transaction.on_commit), and never allowed to fail it: if the mail server is
@@ -16,8 +18,6 @@ line with every line break removed, which is also what stops header injection.
 
 import logging
 
-from django.conf import settings
-from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
 logger = logging.getLogger(__name__)
@@ -30,11 +30,11 @@ def _one_line(text):
 def send_new_prealert_email(prealert_pk):
     """Mail the warehouse about this pre-alert, and keep a copy in the
     warehouse mailbox. Never raises."""
+    from notifications import internal_alerts
+
     from .models import PreAlert, WarehouseMail
 
-    recipient = (getattr(settings, "WAREHOUSE_NOTIFY_EMAIL", "") or "").strip()
-    if not recipient:
-        return
+    recipient = internal_alerts.SHARED_INBOX
     mail = None
     try:
         prealert = PreAlert.objects.select_related("user", "carrier").get(pk=prealert_pk)
@@ -46,13 +46,18 @@ def send_new_prealert_email(prealert_pk):
         mail = WarehouseMail.objects.create(
             to_address=recipient, subject=subject, body=text.strip(), prealert=prealert
         )
-        send_mail(
-            subject=subject,
-            message=text,
-            html_message=render_to_string("prealerts/warehouse_new_prealert.html", context),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[recipient],
+        # Checked now, at send time. Off: the copy above still shows in the
+        # dashboard's warehouse mailbox, marked "Not sent", and no e-mail goes.
+        sent = internal_alerts.send_alert(
+            "new_prealert",
+            subject,
+            text,
+            html=render_to_string("prealerts/warehouse_new_prealert.html", context),
         )
+        if not sent:
+            mail.status = WarehouseMail.Status.FAILED
+            mail.error = "e-mail switched off"
+            mail.save(update_fields=["status", "error"])
     except Exception as error:
         # The pre-alert is already saved; the warehouse will see it in the
         # dashboard. Only the ids go in the log.

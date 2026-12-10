@@ -22,13 +22,13 @@ function renderLine(line, freight = 'sea') {
 const PALLET = { length_cm: '120', width_cm: '80', height_cm: '50', weight_kg: '250' };
 
 describe('weights under a measured line', () => {
-  it('zeevracht: 120 x 80 x 50 cm, 250 kg -> 0,480 m³, 480 kg volume, 480 kg charged', () => {
+  it('zeevracht: 120 x 80 x 50 cm, 250 kg -> 0,48 m³, 480 kg volume, 480 kg charged', () => {
     renderLine(PALLET, 'sea');
 
     const weights = screen.getByLabelText('Weights per item');
     expect(weights).toHaveTextContent('120 × 80 × 50 cm');
     expect(weights).toHaveTextContent('Actual weight250,00 kg');
-    expect(weights).toHaveTextContent('Volume0,480 m³480.000 cm³');
+    expect(weights).toHaveTextContent('Volume0,48 m³480.000 cm³');
     expect(weights).toHaveTextContent('Volume weight480,00 kgSea freight (LCL): 1 m³ = 1000 kg');
     expect(weights).toHaveTextContent('Chargeable weight480,00 kg (volume)');
   });
@@ -61,7 +61,7 @@ describe('weights under a measured line', () => {
     renderLine(PALLET, '');
 
     const weights = screen.getByLabelText('Weights per item');
-    expect(weights).toHaveTextContent('Volume0,480 m³');
+    expect(weights).toHaveTextContent('Volume0,48 m³');
     expect(weights).toHaveTextContent('Volume weight—');
     expect(weights).toHaveTextContent('Chargeable weight—');
     expect(screen.getByText(/Choose a freight \(sea or air\)/)).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('weights under a measured line', () => {
 
     const weights = screen.getByLabelText('Weights per item');
     // 50 x 40 x 76 = 152,000 cm³ = 0.152 m³, and by air 152,000 / 6000 = 25.33 kg
-    expect(weights).toHaveTextContent('Volume0,152 m³152.000 cm³');
+    expect(weights).toHaveTextContent('Volume0,15 m³152.000 cm³');
     expect(weights).toHaveTextContent('Volume weight25,33 kg');
     expect(weights).toHaveTextContent('Actual weight—');
     expect(weights).toHaveTextContent('Chargeable weight—');

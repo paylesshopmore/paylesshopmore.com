@@ -26,7 +26,7 @@ from django.utils import timezone
 from rest_framework import mixins
 from rest_framework import status as http_status
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -35,7 +35,7 @@ from staff.permissions import IsWarehouseOrStaff, WarehouseRateThrottle
 from staff.views import StaffViewSet
 from tracking.matching import confirm_arrival, find_by_courier_number, scan_summary
 
-from . import checks, customers, intake_log, intake_numbers, operations, receipts, review, scanning, shipments
+from . import checks, customers, intake_log, intake_numbers, labels, operations, receipts, review, scanning, shipments
 from .access import SectionAllowed, section_allowed
 from .models import AlreadyReleased, IntakeSheet, IntakeSheetPhoto, NotReleased, PackagePhoto
 from .recipients import handover_recipients
@@ -624,6 +624,23 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
         else:
             intake_numbers.delete_empty(self.get_object(), request.user)
         return Response(status=http_status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["get"])
+    def labels(self, request, pk=None):
+        """GET: the package labels of this sheet, one per piece (colli).
+
+        ?piece=<id> limits it to one piece, for a reprint. Read only: it
+        builds the labels from the saved pieces and never creates or changes
+        a record. See warehouse/labels.py.
+        """
+        sheet = self.get_object()
+        piece = request.query_params.get("piece")
+        piece_id = None
+        if piece:
+            if not piece.isdigit() or not sheet.measurements.filter(pk=int(piece)).exists():
+                raise NotFound("That piece is not on this intake.")
+            piece_id = int(piece)
+        return Response({"stock": labels.stock(), "labels": labels.build(sheet, piece_id)})
 
     @action(detail=True, methods=["post"])
     def archive(self, request, pk=None):

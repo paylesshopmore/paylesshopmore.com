@@ -1,0 +1,145 @@
+/* Package labels (LabelPreview.jsx). Plain CSS, not a module: the print rules
+   have to reach the label markup from outside the dashboard layout.
+
+   On screen the labels are shown at their real size inside a scrollable
+   preview. When printing, everything except the labels is hidden and every
+   label becomes exactly one page of the configured stock (the @page rule is
+   written by LabelPreview from the server's stock size). Black on white only. */
+
+.plsm-label-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.plsm-label-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  max-width: min(96vw, 60rem);
+  max-height: 94vh;
+  padding: 1rem;
+  border-radius: 14px;
+  background: #fff;
+  color: #000;
+}
+
+.plsm-label-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.plsm-label-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  overflow: auto;
+  padding: 0.5rem;
+  background: #e5e7eb;
+}
+
+.plsm-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding: 5mm;
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  border: 1px solid #000;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.15;
+}
+
+.plsm-label-customer {
+  font-size: 9mm;
+  font-weight: 700;
+  word-break: break-word;
+}
+
+.plsm-label-internal {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1.5mm 3mm;
+  border: 0.6mm solid #000;
+  font-size: 6mm;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.plsm-label-heading {
+  font-size: 7mm;
+  font-weight: 700;
+}
+
+.plsm-label-kind {
+  font-size: 14mm;
+  font-weight: 900;
+  letter-spacing: 0.5mm;
+}
+
+.plsm-label-dims {
+  font-size: 6.5mm;
+}
+
+.plsm-label-weight {
+  font-size: 26mm;
+  font-weight: 900;
+}
+
+.plsm-label-date {
+  font-size: 5mm;
+}
+
+.plsm-label-rule {
+  border: 0;
+  border-top: 0.6mm solid #000;
+  margin: 0;
+}
+
+/* Printing: only the labels, one per page, nothing after the last. */
+@media print {
+  body.plsm-printing > *:not(.plsm-label-dialog) {
+    display: none !important;
+  }
+
+  body.plsm-printing .plsm-label-dialog {
+    position: static;
+    display: block;
+    background: none;
+  }
+
+  body.plsm-printing .plsm-label-panel,
+  body.plsm-printing .plsm-label-scroll {
+    display: block;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    gap: 0;
+    overflow: visible;
+    background: none;
+    border-radius: 0;
+  }
+
+  body.plsm-printing .plsm-label-bar {
+    display: none !important;
+  }
+
+  body.plsm-printing .plsm-label {
+    border: 0;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  body.plsm-printing .plsm-label:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

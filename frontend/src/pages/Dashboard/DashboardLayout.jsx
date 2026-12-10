@@ -149,6 +149,9 @@ const GROUPS = [
       // Which pages of the public site are on (the Calculator). Admins only -
       // see WebsiteSettings.jsx.
       { to: '/dashboard/website', labelKey: 'dashboard.office.nav.website', icon: GearIcon, adminOnly: true },
+      // Which internal alerts are e-mailed to the shared inbox. Admins only -
+      // see NotificationSettings.jsx.
+      { to: '/dashboard/notifications', labelKey: 'dashboard.office.nav.notifications', icon: GearIcon, adminOnly: true },
       // Two-factor sign-in: off, optional or required. Admins only - see Security.jsx.
       { to: '/dashboard/security', labelKey: 'dashboard.office.nav.security', icon: GearIcon, adminOnly: true },
       // Where people sign in from (a map) and which attempts look wrong. Office

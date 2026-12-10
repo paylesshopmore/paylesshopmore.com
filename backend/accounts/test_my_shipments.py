@@ -158,12 +158,12 @@ class HandoverMailTests(HandoverChoiceTests):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         return mail.outbox
 
-    def test_a_change_mails_the_office_and_confirms_to_the_customer(self):
+    def test_a_change_mails_the_shared_inbox_and_confirms_to_the_customer(self):
         outbox = self.choose_and_send("pickup")
 
         self.assertEqual(len(outbox), 2)
         office, customer = outbox
-        self.assertEqual(office.to, ["kantoor@example.com"])
+        self.assertEqual(office.to, ["info@paylesshopmore.com"])
         self.assertIn("PLSM-H1", office.subject)
         self.assertIn("pick it up myself", office.body)
         self.assertIn("Was:          delivery", office.body)

@@ -283,7 +283,7 @@ class WarehouseRoleTests(IntakeSheetTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(self.release_url)
 
-        self.assertIn("vloer@example.com", mail.outbox[0].to)
+        self.assertEqual(mail.outbox[0].to, ["info@paylesshopmore.com"])
 
 
 class ScanTests(IntakeSheetTestCase):
@@ -734,16 +734,17 @@ class ReleaseTests(IntakeSheetTestCase):
         self.assertEqual(len(mail.outbox), 1)
         sent = mail.outbox[0]
 
-        # The office is told; the customer is not, and neither is the person
-        # who pressed the button.
-        self.assertEqual(sent.to, ["kantoor@example.com"])
-        self.assertNotIn("magazijn@example.com", sent.to)
-        self.assertNotIn("klant@example.com", sent.to)
+        # Only the shared inbox is told: not the office, the customer, or the
+        # person who pressed the button.
+        self.assertEqual(sent.to, ["info@paylesshopmore.com"])
+        self.assertEqual(sent.cc + sent.bcc, [])
 
         self.assertIn("CI-1001", sent.subject)
-        # The sheet itself, not just a link to it.
-        self.assertIn("Aantal colli: 4", sent.body)
-        self.assertIn("Zeevracht", sent.body)
+        # Intake number, who submitted it, when, and a link to open it.
+        self.assertIn("Intake number: CI-1001", sent.body)
+        self.assertIn("Submitted by:  Magazijn Medewerker", sent.body)
+        self.assertIn("Submitted at:  ", sent.body)
+        self.assertIn(f"/warehouse/intake?sheet={self.sheet.pk}", sent.body)
 
     def test_damage_is_said_before_the_detail(self):
         self.sheet.damage_present = IntakeSheet.Check.YES
@@ -753,16 +754,19 @@ class ReleaseTests(IntakeSheetTestCase):
 
         self.assertIn("DAMAGED", mail.outbox[0].body)
 
-    def test_staff_who_opted_out_are_left_alone(self):
-        self.office.notify_warehouse = False
-        self.office.save()
+    def test_switched_off_sends_no_email_but_the_intake_is_still_submitted(self):
+        from notifications.models import InternalAlertSettings
+
+        InternalAlertSettings.objects.update_or_create(pk=1, defaults={"email_toggles": {"warehouse_intake_submitted": False}})
 
         response = self.release()
 
         # The handover still happens - the sheet is on the dashboard either
-        # way, and a preference is not a veto on the record.
+        # way, and the toggle only decides whether an e-mail goes.
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(mail.outbox, [])
+        self.sheet.refresh_from_db()
+        self.assertTrue(self.sheet.released)
 
     def test_releasing_twice_is_refused_and_mails_once(self):
         self.assertEqual(self.release().status_code, status.HTTP_200_OK)
@@ -847,10 +851,9 @@ class CorrectionTests(IntakeSheetTestCase):
         # printout once opened.
         self.assertIn("CORRECTED", sent.subject)
         self.assertIn("version 2", sent.body)
-        self.assertIn("Aantal colli: 1", sent.body)
 
-        # The same people who got the first copy get this one.
-        self.assertEqual(sent.to, ["kantoor@example.com"])
+        # Still only the shared inbox.
+        self.assertEqual(sent.to, ["info@paylesshopmore.com"])
 
     def test_the_version_number_counts_up(self):
         self.release()

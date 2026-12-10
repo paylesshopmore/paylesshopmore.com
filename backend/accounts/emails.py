@@ -9,6 +9,7 @@ Nothing here is ever rendered as HTML, so the name — which the account holder
 chose, and which nobody else can influence — needs no escaping.
 """
 
+import logging
 import threading
 from urllib.parse import urlencode
 
@@ -17,6 +18,8 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+
+logger = logging.getLogger(__name__)
 
 # Falls back to Dutch, which is what the site defaults to.
 DEFAULT_LANGUAGE = "nl"
@@ -507,33 +510,33 @@ def send_handover_changed(package, previous):
 
     Two mails, both fail_silently (the choice is saved either way):
 
-    * the office (warehouse/recipients.py office_recipients) is told, because
+    * the shared internal inbox (notifications/internal_alerts.py) is told, because
       a parcel that was going to be driven out now waits at the counter, or
       the other way round, and somebody has to plan for it;
     * the customer gets a confirmation in their own language, which is also
       how they hear of a change they did not make themselves.
     """
-    from warehouse.recipients import office_recipients
+    from notifications import internal_alerts
 
     user = package.user
     words = HANDOVER_WORDS["en"]
-    office = office_recipients()
-    if office:
+    # An internal alert: the shared inbox, if its toggle is on. Never raises
+    # (the choice is saved either way).
+    if internal_alerts.is_enabled("delivery_choice_changed"):
         name = (user.get_full_name() or user.get_username()) if user else "-"
-        send_mail(
-            subject=f"Customer changed delivery choice: {package.tracking_number} - {words[package.handover]}",
-            message=(
+        try:
+            internal_alerts.send_alert(
+                "delivery_choice_changed",
+                f"Customer changed delivery choice: {package.tracking_number} - {words[package.handover]}",
                 "A customer changed how they want to receive their shipment.\n\n"
                 f"Shipment:     {package.tracking_number}\n"
                 f"Customer:     {name} ({user.email if user else '-'})\n"
                 f"Now:          {words[package.handover]}\n"
                 f"Was:          {words.get(previous, previous or '-')}\n"
-                f"Address:      {(package.delivery_address_text or '-').replace(chr(10), ', ')}\n"
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=office,
-            fail_silently=True,
-        )
+                f"Address:      {(package.delivery_address_text or '-').replace(chr(10), ', ')}\n",
+            )
+        except Exception:  # noqa: BLE001 - the choice is saved either way
+            logger.exception("Could not e-mail the delivery-choice alert for shipment %s.", package.pk)
 
     if user is not None and user.email:
         language = user.language if user.language in HANDOVER_CUSTOMER_MESSAGE else DEFAULT_LANGUAGE

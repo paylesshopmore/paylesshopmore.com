@@ -354,7 +354,7 @@ Run with `python manage.py <command>` from `backend/`.
 ## 8. E-mail
 
 - Backend: console in DEBUG, SMTP otherwise (`DJANGO_EMAIL_BACKEND` overrides). From: `DJANGO_FROM_EMAIL`; Reply-To: `DJANGO_REPLY_TO_EMAIL`.
-- Office recipients: `DJANGO_BOOKING_NOTIFY_EMAILS`, `DJANGO_FEEDBACK_NOTIFY_EMAILS` (comma-separated, default the reply-to address).
+- Internal alerts (new booking, feedback, pre-alert, damage, backup failure, intake submitted, daily reports) go to one shared inbox, info@paylesshopmore.com, and each has an on/off toggle under Admin Dashboard > Settings > Notifications (`notifications/internal_alerts.py`). Account and customer e-mails are never routed there.
 - Customer e-mails respect `notify_shipping` and the user's `language`.
 - Warehouse handover mails go to staff with `notify_warehouse` (`warehouse/recipients.py`).
 

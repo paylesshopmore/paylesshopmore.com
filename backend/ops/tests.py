@@ -87,7 +87,7 @@ class RunBackupTests(TransactionTestCase):
         self.assertEqual(run.status, BackupRun.Status.FAILED)
         self.assertIn("BACKUP_S3_BUCKET", run.error)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["admin@example.com"])
+        self.assertEqual(mail.outbox[0].to, ["info@paylesshopmore.com"])
         self.assertIn("FAILED", mail.outbox[0].subject)
 
     def test_the_command_exits_with_an_error_when_it_fails(self):

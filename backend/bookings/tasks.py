@@ -8,11 +8,12 @@ a retried job never mails the same booking twice.
 import logging
 
 from celery import shared_task
-from django.core.mail import EmailMessage
 from django.utils import timezone
 
+from notifications import internal_alerts
+
 from .models import Booking
-from .notify import body_for, recipients, subject_for
+from .notify import body_for, subject_for
 
 logger = logging.getLogger(__name__)
 
@@ -36,13 +37,10 @@ def send_new_booking_email(self, booking_id):
         logger.info("Booking %s no longer exists; nothing to e-mail.", booking_id)
         return
 
-    addresses = recipients()
-    if not addresses:
-        logger.warning(
-            "Booking %s came in, but nobody is set to be told. Set "
-            "DJANGO_BOOKING_NOTIFY_EMAILS.",
-            booking_id,
-        )
+    # Checked now, at send time, so a toggle switched off after the booking
+    # was queued still stops the mail.
+    if not internal_alerts.is_enabled("new_booking"):
+        logger.info("Booking %s: new-booking e-mail is switched off.", booking_id)
         return
 
     claimed = Booking.objects.filter(pk=booking.pk, office_emailed_at__isnull=True).update(
@@ -52,18 +50,17 @@ def send_new_booking_email(self, booking_id):
         logger.info("Booking %s has already been e-mailed to the office.", booking_id)
         return
 
-    message = EmailMessage(
-        subject=subject_for(booking),
-        body=body_for(booking),
-        to=addresses,
-        # "Reply" in the office's mail client writes to the sender.
-        reply_to=[booking.sender_email] if booking.sender_email else None,
-    )
     try:
-        message.send(fail_silently=False)
+        internal_alerts.send_alert(
+            "new_booking",
+            subject_for(booking),
+            body_for(booking),
+            # "Reply" in the office's mail client writes to the sender.
+            reply_to=booking.sender_email or None,
+        )
     except Exception:
         # Released, so the retry (or a later one) can still send it.
         Booking.objects.filter(pk=booking.pk).update(office_emailed_at=None)
         raise
 
-    logger.info("Booking %s e-mailed to %d office address(es).", booking_id, len(addresses))
+    logger.info("Booking %s e-mailed to the shared inbox.", booking_id)
