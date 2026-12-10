@@ -223,17 +223,37 @@ describe('Package labels', () => {
     expect(updateIntakeSheet.mock.calls[0][1].measurements.map((m) => m.id)).toEqual([101, 102, 103]);
   });
 
-  it('keeps the sheet Packaging in step with the Colli', async () => {
+  it('keeps the sheet Packaging in step with the Colli, in one place', async () => {
     const user = userEvent.setup();
     const dialog = await openForm(user);
-    // Pallet + two boxes: the boxes win.
-    const packaging = within(dialog).getByRole('combobox', { name: 'Packaging' });
-    expect(packaging).toHaveValue('doos');
-    expect(packaging).toBeDisabled();
+    // Pallet + two boxes: the boxes win. No separate Packaging box any more.
+    expect(within(dialog).queryByRole('combobox', { name: 'Packaging' })).toBeNull();
+    expect(within(dialog).getByTestId('colli-summary')).toHaveTextContent('3 colli · packaging: Box');
 
-    // Make the first Colli a box too, then the second a pallet: still follows.
     const kinds = within(dialog).getAllByRole('combobox', { name: 'Kind' });
     await user.selectOptions(kinds[1], 'pallet');
-    expect(within(dialog).getByRole('combobox', { name: 'Packaging' })).toHaveValue('pallet');
+    expect(within(dialog).getByTestId('colli-summary')).toHaveTextContent('packaging: Pallet');
+  });
+
+  it('ends with one summary of the whole intake, with a way back to each part', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route path="/warehouse/intake" element={<Intake />} />
+      </Routes>,
+      { route: '/warehouse/intake' },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Open sheet' }));
+    const dialog = screen.getByRole('dialog', { name: /Intake sheet/ });
+    await user.click(within(dialog).getByRole('button', { name: /Review and send/ }));
+
+    const summary = within(dialog).getByTestId('intake-summary');
+    // Every Colli with kind, size and weight, and the totals.
+    expect(within(summary).getAllByRole('row')).toHaveLength(4);
+    expect(summary).toHaveTextContent('201.0 × 122.0 × 227.0 cm');
+    expect(summary).toHaveTextContent('3 colli');
+    expect(summary).toHaveTextContent('355,5 kg');
+    // One part per step, each with Edit.
+    expect(within(summary).getAllByRole('button', { name: 'Edit' })).toHaveLength(3);
   });
 });

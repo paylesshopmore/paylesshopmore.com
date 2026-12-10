@@ -32,6 +32,7 @@ import {
   saveInvoiceSettings,
   savePort,
 } from '../../../api/invoiceEditor';
+import { DEFAULT_LABELS } from './invoiceLabels';
 import { BootstrapScope, Field } from './ui';
 import { useInvoiceText } from './useInvoiceText';
 
@@ -244,6 +245,14 @@ export default function InvoiceSettingsPage() {
         if (body[field] === '') body[field] = null;
       }
       delete body.next_number;
+      delete body.label_defaults;
+      // A word equal to its default is sent blank: it follows the default.
+      body.labels = Object.fromEntries(
+        Object.entries(DEFAULT_LABELS).map(([key, fallback]) => {
+          const word = String(settings.labels?.[key] ?? '').trim();
+          return [key, word === fallback ? '' : word];
+        }),
+      );
       // The counter is sent ONLY when the admin changed it. The page sends the
       // whole form back, and an untouched counter could be out of date by now
       // (an invoice may have been saved while this page was open): sending it
@@ -371,6 +380,33 @@ export default function InvoiceSettingsPage() {
           <div className="col-sm-6">
             <Field label={tr('settings.minimum')}>{input('insurance_minimum', { inputMode: 'decimal' })}</Field>
           </div>
+        </div>
+
+        {/* The words printed around the data: every one can be renamed. */}
+        <h2 className="invoice-section-title mt-4">{tr('settings.labelsTitle')}</h2>
+        <p className="small text-muted">{tr('settings.labelsHint')}</p>
+        <div className="row g-3 mb-2">
+          {Object.entries(DEFAULT_LABELS).map(([key, fallback]) => (
+            <div key={key} className="col-sm-6 col-lg-4">
+              <Field label={fallback}>
+                {(props) => (
+                  <input
+                    {...props}
+                    maxLength={60}
+                    placeholder={fallback}
+                    value={settings.labels?.[key] ?? ''}
+                    disabled={!canEdit}
+                    onChange={(event) =>
+                      setSettings((current) => ({
+                        ...current,
+                        labels: { ...current.labels, [key]: event.target.value },
+                      }))
+                    }
+                  />
+                )}
+              </Field>
+            </div>
+          ))}
         </div>
 
         <h2 className="invoice-section-title mt-4">{tr('settings.texts')}</h2>

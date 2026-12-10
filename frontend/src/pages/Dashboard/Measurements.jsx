@@ -228,7 +228,8 @@ function LineHint({ missing, invalid, transportType }) {
  * @param {{ lines: object[], onChange: (lines: object[]) => void,
  *           freight: string, declaredWeight: string|null, disabled: boolean,
  *           pieces?: boolean, invalid?: Record<number, string[]>,
- *           onPrint?: (index: number|null) => void, printing?: boolean }} props
+ *           onPrint?: (index: number|null) => void, printing?: boolean,
+ *           assigned?: Set<string> }} props
  */
 export default function Measurements({
   lines,
@@ -240,6 +241,7 @@ export default function Measurements({
   invalid = {},
   onPrint,
   printing = false,
+  assigned = new Set(),
 }) {
   const d = usePageText('measurements');
   const intake = usePageText('intake');
@@ -282,7 +284,10 @@ export default function Measurements({
         const warnings = warningsFor(line, d);
         // Fields the last print attempt found missing or invalid on this piece.
         const flagged = new Set(invalid[index] ?? []);
-        const mark = (field) => (flagged.has(field) ? ` ${styles.measureInvalid}` : '');
+        // Boxes filled from a scanned label stay highlighted until edited.
+        const mark = (field) =>
+          (flagged.has(field) ? ` ${styles.measureInvalid}` : '') +
+          (assigned.has(`m${index}:${field}`) ? ` ${styles.intakeInputAssigned}` : '');
         const options = pieces ? PIECE_PACKAGING : INTAKE_PACKAGING;
 
         return (

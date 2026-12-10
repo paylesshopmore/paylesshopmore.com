@@ -702,6 +702,42 @@ class ConfigTests(EditorTestCase):
         self.assertIn(b"NL00TEST0000000000", render_invoice_pdf(Invoice.objects.get()))
 
 
+class PrintedLabelTests(EditorTestCase):
+    """The words around the data ("Ordernummer", "Stuks", ...) are settings."""
+
+    def put(self, body, user=None):
+        self.client.force_authenticate(user or self.admin)
+        return self.client.put(reverse("staff-invoice-settings"), body, format="json")
+
+    def test_the_defaults_are_what_always_printed(self):
+        data = self.client.get(reverse("staff-invoice-settings")).data["settings"]
+
+        self.assertEqual(data["labels"]["order_number"], "Ordernummer")
+        self.assertEqual(data["label_defaults"]["shipment_number"], "Zendingsnummer")
+
+    def test_an_admin_renames_a_label_and_the_next_pdf_uses_it(self):
+        response = self.put({"labels": {"pieces": "Aantal colli", "subtotal": "Subtotaal vracht"}})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual(response.data["settings"]["labels"]["pieces"], "Aantal colli")
+        self.client.force_authenticate(self.staff)
+        self.compose()
+        pdf = render_invoice_pdf(Invoice.objects.get())
+        self.assertIn(b"Aantal colli", pdf)
+        self.assertIn(b"Subtotaal vracht", pdf)
+        self.assertNotIn(b"(Stuks", pdf)
+
+    def test_a_blank_label_goes_back_to_its_default(self):
+        self.put({"labels": {"pieces": "Aantal colli"}})
+        response = self.put({"labels": {"pieces": "  "}})
+
+        self.assertEqual(response.data["settings"]["labels"]["pieces"], "Stuks")
+
+    def test_only_an_admin_can_change_labels_and_unknown_ones_are_refused(self):
+        self.assertEqual(self.put({"labels": {"pieces": "X"}}, user=self.staff).status_code, 403)
+        self.assertEqual(self.put({"labels": {"nope": "X"}}).status_code, 400)
+
+
 class CompanyDetailsTests(EditorTestCase):
     """KVK, BTW, IBAN and the rest, changed on the dashboard's settings page."""
 

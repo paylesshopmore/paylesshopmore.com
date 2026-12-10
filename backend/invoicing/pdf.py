@@ -321,6 +321,10 @@ class _Pen:
     def __init__(self, pdf, number_text, title="Factuur"):
         self.pdf = pdf
         self.number = number_text
+        # The printed words (invoicing/labels.py), as set on the settings page.
+        from . import labels
+
+        self.labels = labels.current()
         # What the document is called; offers (offers/pdf.py) use "Offerte".
         self.title = title
         self.y = PAGE_HEIGHT - TOP_MARGIN
@@ -341,7 +345,7 @@ class _Pen:
         self.pdf.showPage()
         self.y = PAGE_HEIGHT - TOP_MARGIN
         self.font(BODY_SIZE, italic=True)
-        self.pdf.drawString(MARGIN, self.y, f"{self.title} {self.number} (vervolg)")
+        self.pdf.drawString(MARGIN, self.y, f"{self.title} {self.number} {self.labels['continued']}")
         self.y -= LINE * 2.5
 
     def rule(self, y, double=False, left=MARGIN, right=RIGHT, colour=YELLOW):
@@ -358,13 +362,14 @@ def _fit(text, font, size, width):
     return simpleSplit(text or "", font, size, width) or [""]
 
 
-def _draw_header(pen, doc, company, heading="FACTUUR"):
+def _draw_header(pen, doc, company, heading=None):
     """The heading, the logo, the customer and our own details."""
     pdf = pen.pdf
     top = PAGE_HEIGHT - TOP_MARGIN
+    L = pen.labels
 
     pen.font(22, bold=True, colour=BLUE)
-    pdf.drawString(MARGIN + 12 * mm, top - 16 * mm, heading)
+    pdf.drawString(MARGIN + 12 * mm, top - 16 * mm, heading or L["title"])
 
     # The logo, top right. The numbers 173/189 are the image's own height and
     # width in pixels, so it is never stretched.
@@ -410,13 +415,13 @@ def _draw_header(pen, doc, company, heading="FACTUUR"):
         pdf.drawRightString(RIGHT, y, value)
         y -= 3.6 * mm
 
-    fact("KVK", company.company_kvk)
-    fact("BTW", company.company_vat)
-    fact("IBAN", company.company_iban)
+    fact(L["kvk"], company.company_kvk)
+    fact(L["vat_number"], company.company_vat)
+    fact(L["iban"], company.company_iban)
     y -= 2 * mm
-    fact("E-mail", company.company_email)
-    fact("Website", company.company_website)
-    fact("Telefoonnummer", company.company_phone)
+    fact(L["email"], company.company_email)
+    fact(L["website"], company.company_website)
+    fact(L["phone"], company.company_phone)
 
     pen.y = min(y, cursor) - 6 * mm
 
@@ -445,8 +450,8 @@ def _draw_shipment(pen, doc, first_row=None):
         *(
             first_row
             or (
-                ("Factuurnummer", "Factuurdatum", "Zendingsnummer", "Relatienummer"),
-                (doc.number, f"{doc.dated:%d-%m-%Y}", doc.shipment_number, doc.relation_number),
+                (pen.labels["invoice_number"], pen.labels["invoice_date"], pen.labels["order_number"]),
+                (doc.number, f"{doc.dated:%d-%m-%Y}", doc.order_number),
             )
         )
     )
@@ -455,10 +460,10 @@ def _draw_shipment(pen, doc, first_row=None):
     # Laadhaven and Loshaven centred like the row above; the goods get the
     # whole right half, because a description is longer than a port name.
     pen.font(10.5, bold=True, colour=BLUE)
-    pdf.drawCentredString(centres[0], pen.y, "Laadhaven")
-    pdf.drawCentredString(centres[1], pen.y, "Loshaven")
+    pdf.drawCentredString(centres[0], pen.y, pen.labels["loading_port"])
+    pdf.drawCentredString(centres[1], pen.y, pen.labels["discharge_port"])
     goods_x = MARGIN + quarter * 2 + 4 * mm
-    pdf.drawString(goods_x, pen.y, "Goederen omschrijving")
+    pdf.drawString(goods_x, pen.y, pen.labels["goods"])
     pen.y -= 4.4 * mm
     pen.font(BODY_SIZE - 0.5)
     pdf.drawCentredString(centres[0], pen.y, doc.port_of_loading[:34])
@@ -474,8 +479,8 @@ def _draw_shipment(pen, doc, first_row=None):
     pen.y -= 4.2 * mm
 
     row(
-        ("Stuks", "Gewicht", "Volume", "Ordernummer"),
-        (doc.pieces, doc.weight, doc.volume, doc.order_number),
+        (pen.labels["pieces"], pen.labels["weight"], pen.labels["volume"], pen.labels["shipment_number"]),
+        (doc.pieces, doc.weight, doc.volume, doc.shipment_number),
         colour=BLACK,
         size=BODY_SIZE,
     )
@@ -484,7 +489,7 @@ def _draw_shipment(pen, doc, first_row=None):
         # the other: the scale says one thing, the tape measure another.
         pen.y -= 3.6 * mm
         pen.font(SMALL_SIZE + 0.5, italic=True)
-        pdf.drawCentredString(centres[1], pen.y, f"Volumegewicht: {doc.volume_weight}")
+        pdf.drawCentredString(centres[1], pen.y, f"{pen.labels['volume_weight']}: {doc.volume_weight}")
     pen.y -= 2.2 * mm
     pen.rule(pen.y, double=True)
     pen.y -= 7 * mm
@@ -508,7 +513,7 @@ def _draw_lines(pen, doc):
             pen.y -= CHARGE_LINE
 
 
-def _draw_totals(pen, doc, total_label="Totaal te betalen:"):
+def _draw_totals(pen, doc, total_label=None):
     """Subtotal, adjustments, VAT and the amount to pay."""
     pdf = pen.pdf
     totals = doc.totals() or {}
@@ -516,7 +521,7 @@ def _draw_totals(pen, doc, total_label="Totaal te betalen:"):
     pen.y -= 4 * mm
     pen.rule(pen.y + 4.6 * mm, left=RIGHT - 52 * mm, colour=BLUE)
     pen.font(BODY_SIZE + 0.5, bold=True)
-    pdf.drawString(MARGIN, pen.y - 1 * mm, "Subtotaal dienstverlening")
+    pdf.drawString(MARGIN, pen.y - 1 * mm, pen.labels["subtotal"])
     pdf.drawRightString(RIGHT, pen.y - 1 * mm, money(totals.get("subtotal")))
     pen.y -= 7 * mm
 
@@ -531,9 +536,10 @@ def _draw_totals(pen, doc, total_label="Totaal te betalen:"):
     pen.y -= 4 * mm
 
     labels_x = RIGHT - 52 * mm
-    vat_label = f"Totaal BTW ({percent(doc.vat_rate)}{' Export' if doc.export_verified else ''}):"
+    export_word = f" {pen.labels['vat_export']}" if doc.export_verified else ""
+    vat_label = f"{pen.labels['vat']} ({percent(doc.vat_rate)}{export_word}):"
     pen.font(BODY_SIZE)
-    pdf.drawRightString(labels_x, pen.y, "Totaal excl. BTW:")
+    pdf.drawRightString(labels_x, pen.y, pen.labels["total_excl"])
     pdf.drawRightString(RIGHT, pen.y, money(totals.get("total_excl")))
     pen.y -= LINE
     pdf.drawRightString(labels_x, pen.y, vat_label)
@@ -545,7 +551,7 @@ def _draw_totals(pen, doc, total_label="Totaal te betalen:"):
     credit = is_credit(totals.get("total"))
     pen.font(BODY_SIZE + 0.5, bold=True)
     pdf.drawRightString(
-        labels_x, pen.y, "Creditbedrag (te ontvangen):" if credit else total_label
+        labels_x, pen.y, pen.labels["credit"] if credit else (total_label or pen.labels["total"])
     )
     pdf.drawRightString(RIGHT, pen.y, money(totals.get("total")))
     pen.y -= LINE * 1.5

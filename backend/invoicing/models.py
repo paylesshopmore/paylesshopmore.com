@@ -1037,6 +1037,11 @@ class InvoiceSettings(models.Model):
         help_text="The small print at the bottom of the page. One paragraph per line.",
     )
 
+    # ---- printed labels ----
+    # The words around the data ("Factuurnummer", "Stuks", ...), by key; see
+    # invoicing/labels.py. Missing or blank keys print the default word.
+    labels = models.JSONField(default=dict, blank=True)
+
     #: The wording copied onto each invoice when it is written (Invoice.texts).
     TEXT_FIELDS = (
         "payment_instructions",

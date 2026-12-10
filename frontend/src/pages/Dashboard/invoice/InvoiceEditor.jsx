@@ -576,7 +576,7 @@ export default function InvoiceEditor() {
                   marginBottom: `calc((${scale} - 1) * 297mm)`,
                 }}
               >
-                <InvoiceTemplate doc={doc} />
+                <InvoiceTemplate doc={doc} labels={config.settings.labels} />
               </div>
             </div>
           </div>

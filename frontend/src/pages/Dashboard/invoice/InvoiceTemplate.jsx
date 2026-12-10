@@ -17,6 +17,7 @@
 // instructions and the conditions. Labels are Dutch, as on the paper invoice.
 
 import logo from '../../../images/logo.png';
+import { mergeLabels } from './invoiceLabels';
 import { formatEuro, formatNumber, formatPercent } from './invoiceMath';
 import './InvoiceTemplate.css';
 
@@ -28,17 +29,19 @@ function dutchDate(iso) {
 }
 
 /**
- * @param {{ doc: object }} props  `doc` comes from buildDocument().
+ * @param {{ doc: object, labels?: object }} props  `doc` comes from buildDocument();
+ * `labels` are the printed words from the invoice settings (default: the standard ones).
  */
-export default function InvoiceTemplate({ doc }) {
+export default function InvoiceTemplate({ doc, labels }) {
   const { company, totals } = doc;
-  const vatLabel = `Totaal BTW (${formatPercent(doc.vatRate)}${doc.exportVerified ? ' Export' : ''}):`;
+  const L = mergeLabels(labels);
+  const vatLabel = `${L.vat} (${formatPercent(doc.vatRate)}${doc.exportVerified ? ` ${L.vat_export}` : ''}):`;
 
   return (
     <article className="pls-sheet" aria-label={`Factuur ${doc.number}`}>
       {/* ---- FACTUUR and the logo ---- */}
       <div className="pls-sheet__top">
-        <h1 className="pls-sheet__title">FACTUUR</h1>
+        <h1 className="pls-sheet__title">{L.title}</h1>
         <img className="pls-sheet__logo" src={logo} alt="Pay Less Shop More" />
       </div>
 
@@ -58,20 +61,20 @@ export default function InvoiceTemplate({ doc }) {
             <p>{company.postcode_city}</p>
           </div>
           <dl className="pls-sheet__facts">
-            <dt>KVK</dt>
+            <dt>{L.kvk}</dt>
             <dd>{company.kvk}</dd>
-            <dt>BTW</dt>
+            <dt>{L.vat_number}</dt>
             <dd>{company.vat}</dd>
-            <dt>IBAN</dt>
+            <dt>{L.iban}</dt>
             <dd>{company.iban}</dd>
             <div className="gap" />
-            <dt>E-mail</dt>
+            <dt>{L.email}</dt>
             <dd>{company.email}</dd>
-            <dt>Website</dt>
+            <dt>{L.website}</dt>
             <dd>{company.website}</dd>
             {company.phone && (
               <>
-                <dt>Telefoonnummer</dt>
+                <dt>{L.phone}</dt>
                 <dd>{company.phone}</dd>
               </>
             )}
@@ -82,31 +85,27 @@ export default function InvoiceTemplate({ doc }) {
       {/* ---- the shipment, in blue-headed columns ---- */}
       <dl className="pls-sheet__grid">
         <div>
-          <dt>Factuurnummer</dt>
+          <dt>{L.invoice_number}</dt>
           <dd>{doc.number}</dd>
         </div>
         <div>
-          <dt>Factuurdatum</dt>
+          <dt>{L.invoice_date}</dt>
           <dd>{dutchDate(doc.dated)}</dd>
         </div>
         <div>
-          <dt>Zendingsnummer</dt>
-          <dd>{doc.shipmentNumber}</dd>
+          <dt>{L.order_number}</dt>
+          <dd>{doc.orderNumber}</dd>
         </div>
         <div>
-          <dt>Relatienummer</dt>
-          <dd>{doc.relationNumber}</dd>
-        </div>
-        <div>
-          <dt>Laadhaven</dt>
+          <dt>{L.loading_port}</dt>
           <dd>{doc.portOfLoading}</dd>
         </div>
         <div>
-          <dt>Loshaven</dt>
+          <dt>{L.discharge_port}</dt>
           <dd>{doc.portOfDischarge}</dd>
         </div>
         <div className="pls-sheet__goods">
-          <dt>Goederen omschrijving</dt>
+          <dt>{L.goods}</dt>
           <dd>{doc.goodsDescription}</dd>
         </div>
       </dl>
@@ -114,27 +113,27 @@ export default function InvoiceTemplate({ doc }) {
       <hr className="pls-sheet__double" />
       <dl className="pls-sheet__measures">
         <div>
-          <dt>Stuks</dt>
+          <dt>{L.pieces}</dt>
           <dd>{doc.pieces}</dd>
         </div>
         <div>
-          <dt>Gewicht</dt>
+          <dt>{L.weight}</dt>
           <dd>
             {formatNumber(doc.weightKg, 'kg')}
             {doc.volumeWeightKg && (
               <span className="pls-sheet__volume-weight">
-                Volumegewicht: {formatNumber(doc.volumeWeightKg, 'kg')}
+                {L.volume_weight}: {formatNumber(doc.volumeWeightKg, 'kg')}
               </span>
             )}
           </dd>
         </div>
         <div>
-          <dt>Volume</dt>
+          <dt>{L.volume}</dt>
           <dd>{formatNumber(doc.volumeM3, 'm³')}</dd>
         </div>
         <div>
-          <dt>Ordernummer</dt>
-          <dd>{doc.orderNumber}</dd>
+          <dt>{L.shipment_number}</dt>
+          <dd>{doc.shipmentNumber}</dd>
         </div>
       </dl>
       <hr className="pls-sheet__double" />
@@ -149,7 +148,7 @@ export default function InvoiceTemplate({ doc }) {
             </tr>
           ))}
           <tr className="pls-sheet__subtotal">
-            <td>Subtotaal dienstverlening</td>
+            <td>{L.subtotal}</td>
             <td className="pls-sheet__amount" data-testid="sheet-subtotal">
               {formatEuro(totals?.subtotal)}
             </td>
@@ -167,13 +166,13 @@ export default function InvoiceTemplate({ doc }) {
 
       {/* ---- the totals ---- */}
       <dl className="pls-sheet__totals">
-        <dt>Totaal excl. BTW:</dt>
+        <dt>{L.total_excl}</dt>
         <dd data-testid="sheet-total-excl">{formatEuro(totals?.totalExcl)}</dd>
         <dt>{vatLabel}</dt>
         <dd data-testid="sheet-vat">{formatEuro(totals?.vat)}</dd>
         {/* A negative total is money we owe the customer - say so in words. */}
         <dt className="pls-sheet__due">
-          {doc.credit ? 'Creditbedrag (te ontvangen):' : 'Totaal te betalen:'}
+          {doc.credit ? L.credit : L.total}
         </dt>
         <dd className="pls-sheet__due" data-testid="sheet-total">
           {formatEuro(totals?.total)}

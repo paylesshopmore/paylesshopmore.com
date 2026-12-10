@@ -132,3 +132,32 @@ describe('InvoiceSettingsPage - the invoice counter', () => {
     expect(await screen.findByLabelText('Next number in the series')).toBeDisabled();
   });
 });
+
+describe('InvoiceSettingsPage - printed words', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('lets an admin rename a printed word and sends untouched ones blank', async () => {
+    const user = userEvent.setup();
+    api.getInvoiceConfig.mockResolvedValue(config(true));
+    api.saveInvoiceSettings.mockResolvedValue(config(true));
+    renderWithProviders(<InvoiceSettingsPage />);
+
+    const order = await screen.findByLabelText('Ordernummer');
+    await user.type(order, 'Bestelnummer');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() => expect(api.saveInvoiceSettings).toHaveBeenCalled());
+    const sent = api.saveInvoiceSettings.mock.calls[0][0].labels;
+    expect(sent.order_number).toBe('Bestelnummer');
+    expect(sent.shipment_number).toBe('');
+  });
+
+  it('shows the printed words but does not allow editing them for a non-admin', async () => {
+    api.getInvoiceConfig.mockResolvedValue(config(false));
+    renderWithProviders(<InvoiceSettingsPage />);
+
+    expect(await screen.findByLabelText('Ordernummer')).toBeDisabled();
+  });
+});

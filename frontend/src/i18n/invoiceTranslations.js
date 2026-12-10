@@ -255,6 +255,8 @@ export const invoiceTranslations = {
       rate: 'Premie (% van de verzekerde waarde)',
       rateHint: 'Leeg laten: de premie wordt per factuur met de hand ingevuld.',
       minimum: 'Minimale premie (€)',
+      labelsTitle: 'Woorden op de factuur',
+      labelsHint: 'De woorden die om de gegevens heen worden gedrukt. Pas ze aan; leeg laten betekent het standaardwoord.',
       texts: 'Teksten op de factuur',
       textsHint: 'Deze teksten worden in het Nederlands op de factuur gedrukt.',
       text: {
@@ -529,6 +531,8 @@ export const invoiceTranslations = {
       rate: 'Premium (% of the insured value)',
       rateHint: 'Leave empty: the premium is entered by hand on each invoice.',
       minimum: 'Minimum premium (€)',
+      labelsTitle: 'Words on the invoice',
+      labelsHint: 'The words printed around the data. Change any of them; leaving one empty uses the standard word.',
       texts: 'Texts on the invoice',
       textsHint: 'These texts are printed on the invoice in Dutch.',
       text: {
@@ -803,6 +807,8 @@ export const invoiceTranslations = {
       rate: 'Premie (% di e balor asegurá)',
       rateHint: 'Laga’é bashí: e premie ta wòrdu yená na man pa kada factura.',
       minimum: 'Premie mínimo (€)',
+      labelsTitle: 'Palabranan riba e factura',
+      labelsHint: 'E palabranan ku ta wòrdu imprimí rònt di e datonan. Kambia nan; laga bashí ta usa e palabra estándar.',
       texts: 'Tekstonan riba e factura',
       textsHint: 'E tekstonan aki ta wòrdu imprimí na Hulandes riba e factura.',
       text: {

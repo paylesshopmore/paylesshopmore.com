@@ -24,6 +24,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import SiteSettings
+from invoicing import labels as printed_labels
 from invoicing.models import ChargeType, InvoiceNumberSequence, InvoiceSettings, Port
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,13 @@ class InvoiceSettingsSerializer(serializers.ModelSerializer):
     # (Not a column of InvoiceSettings: the counter is InvoiceNumberSequence,
     # so reading and writing it are handled by hand below.)
     next_sequence = serializers.IntegerField(required=False, min_value=1, max_value=99_999_999)
+    # The printed words (invoicing/labels.py): { key: text }. Read: the words
+    # as they print now. Write: only the keys sent change; a blank word goes
+    # back to its default.
+    labels = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, max_length=printed_labels.MAX_LENGTH),
+        required=False,
+    )
 
     class Meta:
         model = InvoiceSettings
@@ -56,6 +64,7 @@ class InvoiceSettingsSerializer(serializers.ModelSerializer):
             "number_prefix", "number_include_year", "number_digits", "next_number", "next_sequence",
             "standard_vat_rate", "export_vat_rate",
             "insurance_rate_percent", "insurance_minimum",
+            "labels",
             *InvoiceSettings.TEXT_FIELDS,
         ]
         read_only_fields = ["next_number"]
@@ -70,7 +79,15 @@ class InvoiceSettingsSerializer(serializers.ModelSerializer):
         from django.utils import timezone
 
         data["next_sequence"] = InvoiceNumberSequence.next_value(timezone.localdate().year)
+        data["labels"] = printed_labels.merged(instance.labels)
+        data["label_defaults"] = printed_labels.DEFAULTS
         return data
+
+    def validate_labels(self, value):
+        unknown = sorted(set(value) - set(printed_labels.DEFAULTS))
+        if unknown:
+            raise serializers.ValidationError(f"Unknown label: {', '.join(unknown)}.")
+        return value
 
     def update(self, instance, validated_data):
         """Save the settings, and move the counter when an admin set it.
@@ -82,6 +99,10 @@ class InvoiceSettingsSerializer(serializers.ModelSerializer):
         from django.utils import timezone
 
         wanted = validated_data.pop("next_sequence", None)
+        if "labels" in validated_data:
+            # Layered over what is stored; blank means "the default word".
+            stored = {**(instance.labels or {}), **validated_data["labels"]}
+            validated_data["labels"] = {k: v.strip() for k, v in stored.items() if v.strip()}
         instance = super().update(instance, validated_data)
         year = timezone.localdate().year
         if wanted is not None and wanted != InvoiceNumberSequence.next_value(year):

@@ -35,7 +35,6 @@ import ConnectionError from '../../components/ConnectionError/ConnectionError';
 import {
   INTAKE_CHECKS,
   INTAKE_FREIGHT,
-  INTAKE_PACKAGING,
   INTAKE_STATUSES,
   assignIntakeFreight,
   createIntakeSheet,
@@ -54,7 +53,7 @@ import IntakePhotos from './IntakePhotos';
 import PackagePhotos from '../Warehouse/PackagePhotos';
 import IntakeProducts from './IntakeProducts';
 import { SHIPMENT_DETAILS } from '../../ocr/labelFields';
-import LabelMeasurement from './LabelMeasurement';
+import IntakeSummary from './IntakeSummary';
 import LabelReader from './LabelReader';
 import DuplicateWarning from '../Warehouse/DuplicateWarning';
 import LabelPreview from './labels/LabelPreview';
@@ -168,9 +167,9 @@ function toPayload(draft) {
 const STEPS = [
   { key: 'shipment', required: ['destination'] },
   { key: 'checks', required: ['packed_well', 'damage_present', 'address_label_present'] },
-  // Not freight: the office assigns it, the floor only sees it.
-  { key: 'goods', required: ['colli_count'] },
-  { key: 'measure', required: [] },
+  // Colli: what arrived, piece by piece (kind, size, weight). The count and
+  // the sheet's Packaging follow from them. Not freight: the office assigns it.
+  { key: 'measure', required: ['colli_count'] },
   { key: 'send', required: [] },
 ];
 
@@ -191,7 +190,7 @@ function missingInStep(step, draft, d) {
     )
     .map((field) => d(`field.${field}`));
 
-  if (step.key === 'goods') {
+  if (step.key === 'measure') {
     // Verpakking counts as answered either by a choice or, for "anders", by
     // the words written on the line after it.
     if (!draft.packaging) missing.push(d('field.packaging'));
@@ -465,8 +464,10 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
       (field) => JSON.stringify(draft[field]) !== JSON.stringify(saved[field]),
     );
 
-  // Which package the Measurement box (and the label reader) fills in.
-  const [measureIndex, setMeasureIndex] = useState(0);
+  // Which Colli a scanned label fills in: the first one with no weight yet,
+  // else the first.
+  const firstOpen = draft.measurements.findIndex((line) => String(line.weight_kg).trim() === '');
+  const measureIndex = firstOpen === -1 ? 0 : firstOpen;
   // The boxes filled from a label, highlighted until somebody edits them:
   // "supplier", "m0:weight_kg", "d:tracking_number".
   const [fromLabel, setFromLabel] = useState(() => new Set());
@@ -665,13 +666,6 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
     markFromLabel([`d:${key}`], false);
   }
 
-  // The weight_kg / length_cm ... of the package shown in the Measurement
-  // box that came from a label.
-  const assignedMeasure = new Set(
-    [...fromLabel]
-      .filter((key) => key.startsWith(`m${measureIndex}:`))
-      .map((key) => key.slice(key.indexOf(':') + 1)),
-  );
   const assignedClass = (key) => (fromLabel.has(key) ? ` ${styles.intakeInputAssigned}` : '');
 
   // Label printing. `labelView` holds the labels being previewed;
@@ -1172,25 +1166,6 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
             </Field>
           </div>
 
-          {/* The weights and sizes a label (or a tape measure) gives. The
-              same lines as the Measurements step, one package at a time. */}
-          <p className={styles.intakeSubHead}>{d('measureSection')}</p>
-          <LabelMeasurement
-            lines={draft.measurements}
-            index={Math.min(measureIndex, Math.max(draft.measurements.length - 1, 0))}
-            onIndexChange={setMeasureIndex}
-            onChange={(lines) => {
-              setDraft((current) => ({ ...current, measurements: lines }));
-              setNote('');
-              setFromLabel(
-                (current) => new Set([...current].filter((key) => !key.startsWith(`m${measureIndex}:`))),
-              );
-            }}
-            freight={sheet.freight}
-            assigned={assignedMeasure}
-            disabled={locked}
-          />
-
           {/* The courier's numbers and dates. */}
           <p className={styles.intakeSubHead}>{d('detailsSection')}</p>
           <div className={styles.intakeGrid}>
@@ -1223,65 +1198,6 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
         </div>
         )}
 
-        {show('goods') && (
-        <div className={styles.intakeSection}>
-          <p className={styles.intakeSectionHead}>{d('goods')}</p>
-          <div className={styles.intakeGrid}>
-            <Field label={measured ? d('colliMeasured') : d('field.colli_count')}>
-              <input
-                type="number"
-                min="0"
-                className={styles.intakeInput}
-                value={measured ? totals.colli : draft.colli_count}
-                readOnly={measured}
-                onChange={(event) => set('colli_count', event.target.value)}
-              />
-            </Field>
-            <Field label={d('field.packaging')}>
-              <select
-                className={styles.intakeInput}
-                value={shown.packaging}
-                // Follows the Colli once one has a kind; change it there.
-                disabled={Boolean(dominantPackaging(draft.measurements))}
-                onChange={(event) => set('packaging', event.target.value)}
-              >
-                <option value="">—</option>
-                {INTAKE_PACKAGING.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {labelFor(d, 'packaging', option.value, option.label)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {/* The blank line the paper form leaves after "kist /". Shown
-                only when it has been chosen, because an input nobody should
-                fill in is an input somebody will. */}
-            {shown.packaging === 'other' && (
-              <Field label={d('field.packaging_other')}>
-                <input
-                  className={styles.intakeInput}
-                  value={draft.packaging_other}
-                  onChange={(event) => set('packaging_other', event.target.value)}
-                />
-              </Field>
-            )}
-            {/* Transportwijze is not chosen here: the office assigns it
-                (FreightControl, at the top of the sheet). */}
-            {/* The old free-text box, kept for what does not fit a line -
-                and for the sheets written before there were lines. */}
-            <Field label={d('extraNotes')} wide>
-              <textarea
-                className={styles.intakeTextarea}
-                rows={2}
-                value={draft.dimensions_weight}
-                onChange={(event) => set('dimensions_weight', event.target.value)}
-                placeholder={d('extraPlaceholder')}
-              />
-            </Field>
-          </div>
-        </div>
-        )}
-
         {show('measure') && (
         <div className={styles.intakeSection}>
           <p className={styles.intakeSectionHead}>{dm('colliSection')}</p>
@@ -1299,7 +1215,38 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
             invalid={invalidPieces}
             onPrint={printLabels}
             printing={printing}
+            assigned={fromLabel}
           />
+
+          {/* What the Colli add up to, and the sheet's Packaging that follows
+              from them: read here, changed on the Colli above. */}
+          <p className={styles.intakeHint} data-testid="colli-summary">
+            {d('colliSummary', {
+              count: totals.colli,
+              kind: shown.packaging ? labelFor(d, 'packaging', shown.packaging, shown.packaging) : '—',
+            })}
+          </p>
+          {/* The blank line the paper form leaves after "kist /". */}
+          {shown.packaging === 'other' && (
+            <Field label={d('field.packaging_other')}>
+              <input
+                className={styles.intakeInput}
+                value={draft.packaging_other}
+                onChange={(event) => set('packaging_other', event.target.value)}
+              />
+            </Field>
+          )}
+          {/* The old free-text box, kept for what does not fit a Colli - and
+              for the sheets written before there were Colli. */}
+          <Field label={d('extraNotes')} wide>
+            <textarea
+              className={styles.intakeTextarea}
+              rows={2}
+              value={draft.dimensions_weight}
+              onChange={(event) => set('dimensions_weight', event.target.value)}
+              placeholder={d('extraPlaceholder')}
+            />
+          </Field>
           {labelView && (
             <LabelPreview
               labels={labelView.labels}
@@ -1318,25 +1265,14 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
         {wizard && show('send') && (
           <div className={styles.intakeSection}>
             <p className={styles.intakeSectionHead}>{d('step.send')}</p>
-            <ul className={styles.wizardSummary}>
-              {STEPS.filter((item) => item.key !== 'send').map((item) => {
-                const open = missingInStep(item, draft, d);
-                return (
-                  <li key={item.key}>
-                    <button
-                      type="button"
-                      className={styles.linkButton}
-                      onClick={() => goTo(STEPS.indexOf(item))}
-                    >
-                      {open.length === 0 ? '✓' : '•'} {d(`step.${item.key}`)}
-                    </button>
-                    {open.length > 0 && (
-                      <span className={styles.intakeHint}> {d('stillToFill', { fields: open.join(', ') })}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <IntakeSummary
+              draft={shown}
+              sheet={sheet}
+              totals={totals}
+              missingOf={(item) => missingInStep(item, shown, d)}
+              steps={STEPS.filter((item) => item.key !== 'send')}
+              onEdit={(item) => goTo(STEPS.indexOf(item))}
+            />
           </div>
         )}
       </fieldset>
@@ -1345,7 +1281,7 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
           fieldset above on purpose: boxes are often opened after the sheet
           was released, and a count must stay correctable (IntakeProducts.jsx).
           In the step-by-step form it sits with the goods step. */}
-      {show('goods') && (
+      {show('measure') && (
         <IntakeProducts
           sheetId={sheet.id}
           linked={Boolean(sheet.booking || sheet.package)}

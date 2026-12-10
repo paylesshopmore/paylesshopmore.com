@@ -94,9 +94,9 @@ describe('InvoiceTemplate layout', () => {
 
     const sheet = screen.getByRole('article', { name: 'Factuur PLSM20260012' });
     for (const text of [
-      'FACTUUR', 'Factuurnummer', 'Factuurdatum', 'Zendingsnummer', 'Relatienummer',
+      'FACTUUR', 'Factuurnummer', 'Factuurdatum', 'Ordernummer',
       'Laadhaven', 'Loshaven', 'Goederen omschrijving', 'Stuks', 'Gewicht', 'Volume',
-      'Ordernummer', 'Subtotaal dienstverlening', 'Totaal excl. BTW:', 'Totaal BTW (0% Export):',
+      'Zendingsnummer', 'Subtotaal dienstverlening', 'Totaal excl. BTW:', 'Totaal BTW (0% Export):',
       'Totaal te betalen:', 'PLSM20260012', '07-10-2026', 'CIT-SE-006648', 'Willemstad, CUR',
       'Dry Aging fridge and stove', '199 kg', '1,55 m³', 'Tel: +599 9 123 4567', 'NL79INGB0115158162',
     ]) {

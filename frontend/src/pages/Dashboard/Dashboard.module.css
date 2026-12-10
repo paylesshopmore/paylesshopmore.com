@@ -5873,3 +5873,69 @@ button.bkAction:disabled {
   font-size: 0.85em;
   opacity: 0.75;
 }
+
+/* The summary on the last step of the intake form (IntakeSummary.jsx). */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.summaryPart {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ground);
+}
+
+.summaryHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.summaryTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.summaryList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem 1.2rem;
+  margin: 0.6rem 0 0;
+}
+
+.summaryRow dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted, #64748b);
+}
+
+.summaryRow dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summaryTable {
+  width: 100%;
+  margin-top: 0.6rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryTable th,
+.summaryTable td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.summaryIncomplete td {
+  color: #b91c1c;
+}
+
+.summaryTotals {
+  margin: 0.6rem 0 0;
+}
