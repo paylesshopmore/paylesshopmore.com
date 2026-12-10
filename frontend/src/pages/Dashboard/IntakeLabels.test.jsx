@@ -46,6 +46,7 @@ const SHEET = {
   status_display: 'Draft',
   released: false,
   revision: 1,
+  packaging: 'doos',
   created_by_name: '',
   employee_name: '',
   measurements: [
@@ -220,5 +221,19 @@ describe('Package labels', () => {
     await screen.findByRole('dialog', { name: 'Labels' });
     expect(updateIntakeSheet).toHaveBeenCalledTimes(1);
     expect(updateIntakeSheet.mock.calls[0][1].measurements.map((m) => m.id)).toEqual([101, 102, 103]);
+  });
+
+  it('keeps the sheet Packaging in step with the Colli', async () => {
+    const user = userEvent.setup();
+    const dialog = await openForm(user);
+    // Pallet + two boxes: the boxes win.
+    const packaging = within(dialog).getByRole('combobox', { name: 'Packaging' });
+    expect(packaging).toHaveValue('doos');
+    expect(packaging).toBeDisabled();
+
+    // Make the first Colli a box too, then the second a pallet: still follows.
+    const kinds = within(dialog).getAllByRole('combobox', { name: 'Kind' });
+    await user.selectOptions(kinds[1], 'pallet');
+    expect(within(dialog).getByRole('combobox', { name: 'Packaging' })).toHaveValue('pallet');
   });
 });

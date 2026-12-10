@@ -480,6 +480,16 @@ class IntakeSheetSerializer(serializers.ModelSerializer):
         sheet.colli_count = totals["colli"]
         update = ["colli_count", "updated_at"]
 
+        # The sheet's Packaging follows its pieces: the kind most of them
+        # have (the first wins a tie), so the two never disagree.
+        kinds = {}
+        for row in sheet.measurements.all():
+            if row.packaging:
+                kinds[row.packaging] = kinds.get(row.packaging, 0) + row.quantity
+        if kinds:
+            sheet.packaging = max(kinds, key=kinds.get)
+            update.append("packaging")
+
         if totals["volume_m3"] is not None:
             sheet.volume_m3 = totals["volume_m3"]
             update.append("volume_m3")

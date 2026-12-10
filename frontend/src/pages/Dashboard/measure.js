@@ -22,6 +22,23 @@ export const EMPTY_LINE = {
   note: '',
 };
 
+/**
+ * The sheet's "Packaging" as the Colli say it: the kind most of them have
+ * (the first one wins a tie), or '' while no Colli has a kind yet. The sheet's
+ * Packaging box follows this, so the two can never disagree.
+ */
+export function dominantPackaging(lines) {
+  const counts = new Map();
+  for (const line of lines) {
+    if (line.packaging) counts.set(line.packaging, (counts.get(line.packaging) ?? 0) + (Number(line.quantity) || 1));
+  }
+  let best = '';
+  for (const [kind, count] of counts) {
+    if (best === '' || count > counts.get(best)) best = kind;
+  }
+  return best;
+}
+
 /** A line from the API, as the form holds it: numbers become strings. */
 export function toLine(line) {
   // `id` is the saved piece's own record: sent back so a save keeps it.

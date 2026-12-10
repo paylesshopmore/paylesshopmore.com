@@ -141,3 +141,14 @@ class LabelTests(IntakeSheetTestCase):
     def test_a_customer_cannot_read_labels(self):
         self.client.force_authenticate(self.customer)
         self.assertEqual(self.client.get(self.url).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_the_sheets_packaging_follows_its_pieces(self):
+        # Pallet + two boxes: boxes are the most common kind.
+        self.sheet.refresh_from_db()
+        self.assertEqual(self.sheet.packaging, "doos")
+
+        payload = [{**PIECES[0]}]
+        self.client.patch(self.detail_url, {"measurements": payload}, format="json")
+        self.sheet.refresh_from_db()
+        self.assertEqual(self.sheet.packaging, "pallet")
+

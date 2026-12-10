@@ -59,7 +59,7 @@ import LabelReader from './LabelReader';
 import DuplicateWarning from '../Warehouse/DuplicateWarning';
 import LabelPreview from './labels/LabelPreview';
 import Measurements from './Measurements';
-import { EMPTY_LINE, isComplete, toLine, toLinePayload, totalsFor } from './measure';
+import { EMPTY_LINE, dominantPackaging, isComplete, toLine, toLinePayload, totalsFor } from './measure';
 import { useCollection } from './useCollection';
 import { formatDate, formatDateTime } from './format';
 import {
@@ -136,13 +136,19 @@ function toDraft(sheet) {
   return draft;
 }
 
+/** The draft with "Packaging" taken from its Colli, when they have a kind. */
+function withPieceKind(draft) {
+  const kind = dominantPackaging(draft.measurements);
+  return kind ? { ...draft, packaging: kind } : draft;
+}
+
 /**
  * The form as the API wants it: the two numeric boxes go back as null when
  * they are empty, because "nobody has measured it" is not zero cubic metres.
  */
 function toPayload(draft) {
   return {
-    ...draft,
+    ...withPieceKind(draft),
     volume_m3: draft.volume_m3 === '' ? null : draft.volume_m3,
     colli_count: draft.colli_count === '' ? null : draft.colli_count,
     received_on: draft.received_on === '' ? null : draft.received_on,
@@ -449,11 +455,12 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
   // they typed. Release saves any unsaved boxes first anyway, so what is on
   // screen is what would be handed over, and it is what the button should
   // answer to.
-  const missing = missingFor(draft, d);
+  const missing = missingFor(withPieceKind(draft), d);
 
   const saved = toDraft(sheet);
+  const shown = withPieceKind(draft);
   const dirty =
-    Object.keys(EMPTY).some((field) => String(draft[field]) !== String(saved[field])) ||
+    Object.keys(EMPTY).some((field) => String(shown[field]) !== String(saved[field])) ||
     ['measurements', 'shipment_details', 'label_scans'].some(
       (field) => JSON.stringify(draft[field]) !== JSON.stringify(saved[field]),
     );
@@ -1233,7 +1240,9 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
             <Field label={d('field.packaging')}>
               <select
                 className={styles.intakeInput}
-                value={draft.packaging}
+                value={shown.packaging}
+                // Follows the Colli once one has a kind; change it there.
+                disabled={Boolean(dominantPackaging(draft.measurements))}
                 onChange={(event) => set('packaging', event.target.value)}
               >
                 <option value="">—</option>
@@ -1247,7 +1256,7 @@ export function SheetForm({ sheet, recipients, onSaved, onReleased, onDirtyChang
             {/* The blank line the paper form leaves after "kist /". Shown
                 only when it has been chosen, because an input nobody should
                 fill in is an input somebody will. */}
-            {draft.packaging === 'other' && (
+            {shown.packaging === 'other' && (
               <Field label={d('field.packaging_other')}>
                 <input
                   className={styles.intakeInput}
