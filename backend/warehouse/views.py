@@ -611,11 +611,18 @@ class IntakeSheetViewSet(mixins.CreateModelMixin, StaffViewSet):
     def destroy(self, request, pk=None):
         """DELETE: remove an EMPTY sheet and free its intake number.
 
+        `?force=true`: an ADMIN may delete a sheet that has information on it
+        (intake_numbers.delete_any); its numbers are not given back.
+
         403 for anybody but an admin or warehouse manager; 409 when the sheet
         holds anything at all (archive it instead). The deletion is recorded
         (IntakeDeletion). See warehouse/intake_numbers.py.
         """
-        intake_numbers.delete_empty(self.get_object(), request.user)
+        if request.query_params.get("force") == "true":
+            # The admin's override: also a sheet with information on it.
+            intake_numbers.delete_any(self.get_object(), request.user)
+        else:
+            intake_numbers.delete_empty(self.get_object(), request.user)
         return Response(status=http_status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"])

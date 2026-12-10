@@ -7,7 +7,7 @@ export const warehouseIntakes = {
   en: {
     title: 'Intakes',
     intro:
-      'Every intake sheet with its shipment number (PLSM-…). Empty intakes can be deleted - their number is then used again for the next new intake. An intake with anything on it can only be archived.',
+      'Every intake sheet with its shipment number (PLSM-…). Empty intakes can be deleted - their number is then used again for the next new intake. An intake with anything on it can be archived, or deleted by an admin.',
     number: 'Intake {number}',
     noNumber: 'Intake',
     view: {
@@ -46,6 +46,9 @@ export const warehouseIntakes = {
       'Delete intake {number}? It is empty, so nothing is lost. The number {number} will be used again for the next new intake. This is recorded.',
     deleted: 'Intake {number} was deleted. Its number is free again.',
     notEmpty: 'This intake is not empty any more, so it cannot be deleted. Archive it instead.',
+    deleteAnyConfirm:
+      'Delete intake {number} and EVERYTHING on it (its form, measurements and photos on the sheet)? This cannot be undone. Package photos already sent to a customer stay with the customer. The number {number} is NOT used again. This is recorded with your name.',
+    deletedAny: 'Intake {number} was deleted.',
     archive: 'Archive',
     archivePrompt: 'Why is intake {number} archived? (required)',
     archived: 'Intake {number} was archived.',
@@ -101,6 +104,9 @@ export const warehouseIntakes = {
       'Intake {number} verwijderen? Hij is leeg, er gaat dus niets verloren. Nummer {number} wordt opnieuw gebruikt voor de volgende nieuwe intake. Dit wordt vastgelegd.',
     deleted: 'Intake {number} is verwijderd. Het nummer is weer vrij.',
     notEmpty: 'Deze intake is niet meer leeg en kan dus niet worden verwijderd. Archiveer hem in plaats daarvan.',
+    deleteAnyConfirm:
+      'Intake {number} en ALLES erop verwijderen (het formulier, de metingen en de foto\'s op het formulier)? Dit kan niet ongedaan worden gemaakt. Pakketfoto\'s die al naar een klant zijn gestuurd blijven bij de klant. Het nummer {number} wordt NIET opnieuw gebruikt. Dit wordt met uw naam vastgelegd.',
+    deletedAny: 'Intake {number} is verwijderd.',
     archive: 'Archiveren',
     archivePrompt: 'Waarom wordt intake {number} gearchiveerd? (verplicht)',
     archived: 'Intake {number} is gearchiveerd.',
@@ -156,6 +162,9 @@ export const warehouseIntakes = {
       'Kita intake {number}? E ta bashí, p\'esei nada no ta perdé. Number {number} lo wòrdu usá atrobe pa e siguiente intake nobo. Esaki ta wòrdu registrá.',
     deleted: 'Intake {number} a wòrdu kitá. Su number ta liber atrobe.',
     notEmpty: 'E intake aki no ta bashí mas, p\'esei no por kit\'é. Arkiv\'é en bes.',
+    deleteAnyConfirm:
+      'Kita intake {number} i TUR kos riba dje (formulario, midimentu i potrèt riba e formulario)? Esaki no por wòrdu desasé. Potrèt di pakete ku kaba a manda pa un kliente ta keda ku e kliente. E number {number} NO ta wòrdu usá di nobo. Esaki ta wòrdu registrá ku bo nòmber.',
+    deletedAny: 'Intake {number} a wòrdu kitá.',
     archive: 'Arkivá',
     archivePrompt: 'Dikon intake {number} ta wòrdu arkivá? (obligatorio)',
     archived: 'Intake {number} a wòrdu arkivá.',

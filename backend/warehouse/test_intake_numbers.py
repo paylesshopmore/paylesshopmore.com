@@ -232,6 +232,63 @@ class DeletingTests(IntakeNumberTestCase):
         IntakeSheet.objects.filter(pk=sheet["id"]).update(revision=2)
         self.assert_not_deletable(sheet["id"])
 
+    # ---- the admin's override: delete an intake that has information on it
+
+    def force_delete(self, sheet_id, who):
+        self.client.force_authenticate(who)
+        return self.client.delete(detail_url(sheet_id) + "?force=true")
+
+    def full_intake(self):
+        """A released intake with text, a measurement and a package photo on it."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .models import PackagePhoto
+
+        sheet = self.new_intake()
+        row = IntakeSheet.objects.get(pk=sheet["id"])
+        IntakeSheet.objects.filter(pk=row.pk).update(supplier="Bol.com", notes="Two boxes", revision=2)
+        row.release(by=self.worker)
+        photo = PackagePhoto.objects.create(
+            sheet=row, worker=self.worker, status="approved", content_type="image/jpeg",
+            image=SimpleUploadedFile("p.jpg", b"x"),
+        )
+        return row, photo
+
+    def test_an_admin_can_delete_a_released_intake_with_information_on_it(self):
+        row, photo = self.full_intake()
+        self.assertEqual(self.force_delete(row.pk, self.admin).status_code, 204)
+
+        self.assertFalse(IntakeSheet.objects.filter(pk=row.pk).exists())
+        record = IntakeDeletion.objects.get()
+        self.assertEqual((record.sheet_id_was, record.deleted_by), (row.pk, self.admin))
+        # The photo stays (it may already be a customer's); only its link goes.
+        photo.refresh_from_db()
+        self.assertIsNone(photo.sheet)
+
+    def test_a_number_from_a_forced_deletion_is_never_given_out_again(self):
+        row, _ = self.full_intake()
+        self.force_delete(row.pk, self.admin)
+        self.assertFalse(IntakeNumber.objects.filter(state=IntakeNumber.State.AVAILABLE).exists())
+        self.assertEqual(self.new_intake()["number"], row.number + 1)
+
+    def test_only_an_admin_may_force_delete(self):
+        row, _ = self.full_intake()
+        for who in (self.manager, self.worker, self.office):
+            with self.subTest(who=who.username):
+                self.assertEqual(self.force_delete(row.pk, who).status_code, 403)
+        self.assertTrue(IntakeSheet.objects.filter(pk=row.pk).exists())
+
+    def test_without_force_a_full_intake_is_still_refused_even_to_an_admin(self):
+        row, _ = self.full_intake()
+        self.assertEqual(self.delete(row.pk, who=self.admin).status_code, 409)
+
+    def test_the_list_tells_only_an_admin_they_may_delete_anything(self):
+        row, _ = self.full_intake()
+        for who, expected in ((self.admin, True), (self.manager, False)):
+            self.client.force_authenticate(who)
+            data = self.client.get(detail_url(row.pk)).data
+            self.assertEqual(data["permissions"]["delete_any"], expected)
+
     def test_a_label_read_counts_as_information(self):
         sheet = self.new_intake()
         IntakeSheet.objects.filter(pk=sheet["id"]).update(label_scans=[{"lines": ["x"]}])

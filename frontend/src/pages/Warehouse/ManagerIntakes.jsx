@@ -91,6 +91,13 @@ function IntakeRow({ row, inEmptyView, onDone }) {
     run(() => deleteIntakeSheet(row.id), 'deleted');
   }
 
+  // An admin may delete an intake that has information on it. The page asks
+  // with a warning: it cannot be undone.
+  function removeAnyway() {
+    if (!window.confirm(t('deleteAnyConfirm', { number }))) return;
+    run(() => deleteIntakeSheet(row.id, { force: true }), 'deletedAny');
+  }
+
   function archive() {
     const reason = window.prompt(t('archivePrompt', { number }));
     // Cancelled, or nothing typed: the server needs a reason, so stop here.
@@ -138,6 +145,17 @@ function IntakeRow({ row, inEmptyView, onDone }) {
             anything else can be archived instead. */}
         {allowed.delete && (
           <button type="button" className={own.button} disabled={busy} onClick={remove}>
+            {t('delete')}
+          </button>
+        )}
+        {allowed.delete_any && !allowed.delete && (
+          <button
+            type="button"
+            className={own.button}
+            disabled={busy}
+            aria-label={t('deleteLabel', { number })}
+            onClick={removeAnyway}
+          >
             {t('delete')}
           </button>
         )}

@@ -270,6 +270,47 @@ def delete_empty(sheet, by):
     return record
 
 
+def delete_any(sheet, by):
+    """ADMIN ONLY: delete an intake sheet even though it holds information.
+
+    delete_empty() above is the everyday rule (managers, empty sheets only).
+    This is the admin's override, for a sheet that should never have existed
+    (a test, a double). What it does and does not do:
+
+      * the sheet, its measurements, damage photos and product lines go;
+      * package photos are KEPT (they only lose the link to the sheet), so
+        photos a customer already received stay theirs;
+      * the shipment, booking and customer are not touched;
+      * the intake number and PLSM shipment number are NOT given back: a
+        number that was written on goods, e-mails or a shipment is never
+        handed to a second sheet (see IntakeNumber);
+      * the deletion is recorded (IntakeDeletion, the activity log and the
+        server log) with who did it.
+
+    403 for anybody but an admin - a warehouse manager included.
+    """
+    if not getattr(by, "is_admin", False):
+        raise PermissionDenied("Only an admin can delete an intake that has information on it.")
+
+    with transaction.atomic():
+        locked = IntakeSheet.objects.select_for_update().get(pk=sheet.pk)
+        record = IntakeDeletion.objects.create(
+            number=locked.number,
+            sheet_id_was=locked.pk,
+            reference=locked.reference,
+            created_by=locked.created_by,
+            sheet_created_at=locked.created_at,
+            deleted_by=by,
+        )
+        intake_log.record(locked, by, intake_log.Action.DELETED)
+        locked.delete()
+
+    logger.warning(
+        "Intake %s (sheet %s) deleted WITH its contents by admin %s", record.number, record.sheet_id_was, by.pk
+    )
+    return record
+
+
 # ------------------------------------------------- PLSM shipment numbers
 
 

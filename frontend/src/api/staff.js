@@ -1053,10 +1053,14 @@ export async function reopenIntakeSheet(id) {
  * anybody else); 409 when the sheet holds anything - archive it instead.
  * See backend warehouse/intake_numbers.py.
  *
+ * `{ force: true }` is the ADMIN's override: delete the sheet even though it
+ * holds information (403 for anybody else). Its numbers are not given back.
+ *
  * @param {number} id
+ * @param {{ force?: boolean }} [options]
  */
-export async function deleteIntakeSheet(id) {
-  return request(`/staff/intake/${id}/`, { method: 'DELETE' });
+export async function deleteIntakeSheet(id, { force = false } = {}) {
+  return request(`/staff/intake/${id}/${force ? '?force=true' : ''}`, { method: 'DELETE' });
 }
 
 /**

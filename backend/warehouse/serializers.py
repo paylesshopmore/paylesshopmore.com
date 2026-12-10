@@ -358,6 +358,8 @@ class IntakeSheetSerializer(serializers.ModelSerializer):
             # Delete: managers only, and only an EMPTY sheet (nothing on it).
             # The server checks again at the moment of deleting.
             "delete": manager and not obj.released and not obj.archived and is_empty(obj),
+            # Delete a sheet WITH information on it: admins only, with a warning.
+            "delete_any": bool(getattr(user, "is_admin", False)),
             "archive": manager and not obj.archived,
             "unarchive": manager and obj.archived,
         }

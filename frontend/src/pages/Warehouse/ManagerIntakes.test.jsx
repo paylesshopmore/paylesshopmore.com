@@ -136,6 +136,29 @@ describe('deleting and archiving', () => {
     expect(await screen.findByText('Intake PLSM-00031 was deleted. Its number is free again.')).toBeInTheDocument();
   });
 
+  it('lets only an admin delete an intake that has information on it, after a warning', async () => {
+    const user = userEvent.setup();
+    const full = (admin) =>
+      sheet({
+        released: true,
+        permissions: { edit: false, reopen: true, delete: false, delete_any: admin, archive: true, unarchive: false },
+      });
+
+    // A manager: Archive, no Delete.
+    listIntakeSheets.mockResolvedValue(page([full(false)]));
+    const { unmount } = renderAt();
+    await screen.findByText('Intake PLSM-00031');
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    unmount();
+
+    // An admin: Delete, which asks first and then deletes with the override.
+    listIntakeSheets.mockResolvedValue(page([full(true)]));
+    renderAt();
+    await user.click(await screen.findByRole('button', { name: /Delete intake/ }));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('EVERYTHING'));
+    expect(deleteIntakeSheet).toHaveBeenCalledWith(7, { force: true });
+  });
+
   it('does nothing when the manager cancels', async () => {
     window.confirm.mockReturnValue(false);
     const user = userEvent.setup();
