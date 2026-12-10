@@ -16,6 +16,7 @@ from warehouse import manager as warehouse_manager
 from warehouse import records as warehouse_records
 from warehouse import review as warehouse_review
 from warehouse import shipments as warehouse_shipments
+from warehouse import submissions as warehouse_submissions
 from warehouse import views as warehouse_views
 from warehouse.photo_views import PhotoReviewViewSet
 
@@ -173,6 +174,8 @@ urlpatterns = [
         warehouse_manager.ManagerStatsView.as_view(),
         name="staff-warehouse-manager-stats",
     ),
+    # Submitted intakes and what is left to do, for the admin and worker dashboards.
+    path("submissions/", warehouse_submissions.SubmissionsView.as_view(), name="staff-submissions"),
     # Released sheets for the manager to approve or send back.
     path(
         "warehouse/manager/review/",

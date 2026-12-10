@@ -1144,6 +1144,9 @@ class PackagePhoto(KeepsNames, models.Model):
     )
     rejected_at = models.DateTimeField(null=True, blank=True)
     rejection_reason = models.CharField(max_length=300, blank=True)
+    # What the photo was before it was rejected ("pending" or "approved"), so a
+    # rejection made by mistake can be put back exactly as it was.
+    rejected_from = models.CharField(max_length=10, blank=True)
 
     # The names as they were when each thing happened (accounts/identity.py).
     NAMES = {
@@ -1163,6 +1166,48 @@ class PackagePhoto(KeepsNames, models.Model):
 
     def __str__(self):
         return f"Photo {self.pk} ({self.get_status_display()})"
+
+
+class PackagePhotoEvent(models.Model):
+    """One line in a photo's history: who did what, when, and for whom.
+
+    Append-only, and it outlives the people and the photo it names: the name
+    and e-mail are copied as they were, and the photo is kept by number too.
+    Sending records the RECIPIENT, so "who got this photo?" always has an
+    answer, even after the customer account is changed or erased.
+    """
+
+    class Action(models.TextChoices):
+        ASSIGNED = "assigned", "Customer chosen"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        REJECTION_REVERSED = "rejection_reversed", "Rejection reversed"
+        SENT = "sent", "Sent to the customer"
+
+    photo = models.ForeignKey(
+        PackagePhoto, on_delete=models.SET_NULL, null=True, blank=True, related_name="events"
+    )
+    photo_number = models.PositiveIntegerField(db_index=True)
+    action = models.CharField(max_length=20, choices=Action.choices)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    user_name = models.CharField(max_length=300, blank=True)
+    # The recipient, for "sent" and "assigned".
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    customer_name = models.CharField(max_length=300, blank=True)
+    customer_email = models.CharField(max_length=254, blank=True)
+    detail = models.CharField(max_length=300, blank=True)
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        db_table = "package_photo_events"
+        ordering = ["at", "id"]
+
+    def __str__(self):
+        return f"Photo {self.photo_number}: {self.get_action_display()}"
 
 
 def intake_photo_path(instance, filename):

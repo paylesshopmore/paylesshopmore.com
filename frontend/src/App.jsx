@@ -122,6 +122,7 @@ const Reports = lazy(() => import('./pages/Dashboard/Reports'));
 const SystemStatus = lazy(() => import('./pages/Dashboard/SystemStatus'));
 const DocumentReview = lazy(() => import('./pages/Dashboard/DocumentReview'));
 const PhotoReview = lazy(() => import('./pages/Dashboard/PhotoReview'));
+const WarehouseSubmissions = lazy(() => import('./pages/Dashboard/WarehouseSubmissions'));
 
 // The warehouse dashboard. Scan and Intake above are shared with it.
 const WarehouseLayout = lazy(() => import('./pages/Warehouse/WarehouseLayout'));
@@ -136,6 +137,7 @@ const ManagerOverview = lazy(() => import('./pages/Warehouse/ManagerOverview'));
 const ManagerActivity = lazy(() => import('./pages/Warehouse/ManagerActivity'));
 const WarehouseChecks = lazy(() => import('./pages/Warehouse/WarehouseChecks'));
 const UnassignedQueue = lazy(() => import('./pages/Warehouse/UnassignedQueue'));
+const MySubmissions = lazy(() => import('./pages/Warehouse/MySubmissions'));
 const AssignCustomer = lazy(() => import('./pages/Warehouse/AssignCustomer'));
 const ManagerReview = lazy(() => import('./pages/Warehouse/ManagerReview'));
 const ManagerIntakes = lazy(() => import('./pages/Warehouse/ManagerIntakes'));
@@ -438,6 +440,8 @@ export default function App() {
               {/* Documents read by AI, and the queue a person checks. */}
               <Route path="document-review" element={<DocumentReview />} />
               <Route path="photo-review" element={<PhotoReview />} />
+              {/* Intakes the warehouse submitted, and what is left to do. */}
+              <Route path="submissions" element={<WarehouseSubmissions />} />
             </Route>
 
             {/* The warehouse dashboard: warehouse workers, and office staff
@@ -475,6 +479,8 @@ export default function App() {
               <Route path="pin" element={<SetPinPage />} />
               {/* Goods without a customer, and finding whose they are. */}
               <Route path="unassigned" element={<UnassignedQueue />} />
+              {/* The worker's own submissions and their progress. */}
+              <Route path="submissions" element={<MySubmissions />} />
               {/* Duplicates, unassigned, missing measurements, needs invoice. */}
               <Route path="checks" element={<WarehouseChecks />} />
               <Route path="assign/:sheetId" element={<AssignCustomer />} />

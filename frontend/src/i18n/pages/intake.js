@@ -72,7 +72,7 @@ export const intake = {
     modeLabel: 'How the form is shown',
     mode: { wizard: 'Step by step', form: 'Whole form' },
     sending: 'Sending…',
-    release: 'Release and e-mail the team',
+    release: 'Submit intake',
     nobody:
       'Ready to send, but nobody would receive it. Staff accounts need a work e-mail address and warehouse notifications switched on.',
     correctionTo: 'Sends a correction, marked as version {number}, to {who}.',
@@ -203,7 +203,7 @@ export const intake = {
     modeLabel: 'Hoe het formulier wordt getoond',
     mode: { wizard: 'Stap voor stap', form: 'Hele formulier' },
     sending: 'Bezig met versturen…',
-    release: 'Vrijgeven en het team mailen',
+    release: 'Intake indienen',
     nobody:
       'Klaar om te versturen, maar niemand zou het ontvangen. Personeelsaccounts hebben een werk-e-mailadres nodig en magazijnmeldingen moeten aan staan.',
     correctionTo: 'Stuurt een correctie, gemarkeerd als versie {number}, naar {who}.',
@@ -333,7 +333,7 @@ export const intake = {
     modeLabel: 'Kon pa mustra e formulario',
     mode: { wizard: 'Paso pa paso', form: 'Formulario kompleto' },
     sending: 'Mandando…',
-    release: 'Libra i manda e-mail na e tim',
+    release: 'Entregá intake',
     nobody:
       'Kla pa manda, pero ningun hende lo no risibí e. Kuentanan di personal mester tin un adrès di e-mail di trabou i notifikashonnan di pakus mester ta habrí.',
     correctionTo: 'Ta manda un korekshon, marká komo versha {number}, na {who}.',

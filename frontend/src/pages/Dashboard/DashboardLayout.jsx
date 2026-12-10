@@ -128,6 +128,8 @@ const GROUPS = [
       // The warehouse's photos waiting to be sent to customers. Admins and
       // warehouse managers only - see PhotoReview.jsx.
       { to: '/dashboard/photo-review', labelKey: 'dashboard.office.nav.photoReview', icon: BoxIcon, floorManagers: true },
+      // The intakes the warehouse submitted, and what is left to do - see WarehouseSubmissions.jsx.
+      { to: '/dashboard/submissions', labelKey: 'dashboard.office.nav.submissions', icon: BoxIcon, floorManagers: true },
       // What warehouse workers may see in their app (admins change it).
       { to: '/dashboard/warehouse-access', labelKey: 'dashboard.office.nav.warehouseAccess', icon: BoxIcon },
       // Shared floor devices that may sign a worker in with a PIN, and who

@@ -141,9 +141,15 @@ export async function deleteSheetPhoto(sheetId, photoId) {
 
 // ---- Package Photo Review (admins and warehouse managers) -------------------
 
-/** Photos grouped per shipment or intake: { results, count, page, has_next }. */
-export async function listPhotoReview({ status = '', search = '', page = 1 } = {}) {
-  const query = new URLSearchParams({ status, search, page: String(page) });
+/**
+ * Photos grouped per shipment or intake: { results, count, page, has_next }.
+ * `state`: needs_action, needs_review, needs_customer, ready_to_send,
+ * needs_replacement, sent - or '' for every package.
+ */
+export async function listPhotoReview({ state = '', search = '', page = 1, sheet = null } = {}) {
+  const query = new URLSearchParams({ state, search, page: String(page) });
+  // One intake sheet's card only (the Warehouse submissions review panel).
+  if (sheet) query.set('sheet', String(sheet));
   return request(`/staff/package-photos/?${query}`);
 }
 
@@ -151,8 +157,15 @@ export async function searchPhotoCustomers(q) {
   return request(`/staff/package-photos/customers/?${new URLSearchParams({ q })}`);
 }
 
-export async function assignPhotos(photos, customer) {
-  return request('/staff/package-photos/assign/', { method: 'POST', body: { photos, customer } });
+/** `matchedBy`: how staff recognised the customer ("label scan: ..."), for the intake's record. */
+export async function assignPhotos(photos, customer, matchedBy = '') {
+  const body = matchedBy ? { photos, customer, matched_by: matchedBy } : { photos, customer };
+  return request('/staff/package-photos/assign/', { method: 'POST', body });
+}
+
+/** Put a rejection made a moment ago back as it was (the server says when it is too late). */
+export async function undoRejectPhotos(photos) {
+  return request('/staff/package-photos/undo-reject/', { method: 'POST', body: { photos } });
 }
 
 export async function approvePhotos(photos) {
@@ -166,6 +179,19 @@ export async function rejectPhotos(photos, reason) {
 /** Call only after the person confirmed: `customer` is who they confirmed. */
 export async function sendPhotos(photos, customer) {
   return request('/staff/package-photos/send/', { method: 'POST', body: { photos, customer, confirm: true } });
+}
+
+// ---- Warehouse submissions (released intakes and what is left to do) --------
+
+/**
+ * Submitted intakes: { results, count, page, has_next, summary, corrections? }.
+ * `status`: needs_action (default), needs_review, needs_customer,
+ * ready_to_send, sent or all. A warehouse worker gets only their own, plus
+ * `corrections` (sheets sent back to them); managers and admins get all.
+ */
+export async function listSubmissions({ status = 'needs_action', search = '', page = 1 } = {}) {
+  const query = new URLSearchParams({ status, search, page: String(page) });
+  return request(`/staff/submissions/?${query}`);
 }
 
 // ---- The customer's own photos ----------------------------------------------

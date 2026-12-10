@@ -39,7 +39,7 @@ export const warehouseProfile = {
       { title: 'The shipment number', text: 'It is given automatically and cannot be changed, not even by a manager.' },
       { title: 'Measure only once', text: 'The measurements on the intake sheet count for the package, so the package page skips "Measure". Measured on the package page first? Then the sheet is filled in for you.' },
       { title: 'Ready for shipping', text: 'There is no packaging step any more. On the package page, once it is measured, press "Mark Ready for Shipping".' },
-      { title: 'Send it', text: 'On the last step, press "Release and e-mail the team" once every step has a tick. "Save draft" keeps your work without sending anything.' },
+      { title: 'Send it', text: 'On the last step, press "Submit intake" once every step has a tick. "Save draft" keeps your work without sending anything.' },
     ],
     calculator: 'Volume & weight calculator',
     calculatorBefore:
@@ -91,7 +91,7 @@ export const warehouseProfile = {
       { title: 'Het zendingnummer', text: 'Wordt automatisch gegeven en kan niet gewijzigd worden, ook niet door een manager.' },
       { title: 'Maar één keer meten', text: 'De maten op het intakeformulier tellen voor het pakket, dus de pakketpagina slaat "Meten" over. Eerst op de pakketpagina gemeten? Dan wordt het formulier voor je ingevuld.' },
       { title: 'Klaar voor verzending', text: 'Er is geen verpakkingsstap meer. Druk op de pakketpagina, als het gemeten is, op "Markeer als klaar voor verzending".' },
-      { title: 'Versturen', text: 'Druk bij de laatste stap op "Vrijgeven en het team mailen" als elke stap een vinkje heeft. "Concept opslaan" bewaart je werk zonder iets te versturen.' },
+      { title: 'Versturen', text: 'Druk bij de laatste stap op "Intake indienen" als elke stap een vinkje heeft. "Concept opslaan" bewaart je werk zonder iets te versturen.' },
     ],
     calculator: 'Volume- en gewichtcalculator',
     calculatorBefore:
@@ -143,7 +143,7 @@ export const warehouseProfile = {
       { title: 'E number di envio', text: 'E ta wòrdu duná outomátikamente i no por kambi\'é, ni dor di un gerente.' },
       { title: 'Midi un biaha so', text: 'E midínan riba e formulario di intake ta konta pa e pakete, p\'esei e página di pakete ta salta "Midi". A midi na e página di pakete promé? Anto e formulario ta wòrdu yená pa bo.' },
       { title: 'Kla pa manda', text: 'No tin paso di empake mas. Riba e página di pakete, ora e ta midí, primi "Marka komo kla pa manda".' },
-      { title: 'Manda e', text: 'Na e último paso, primi "Libra i manda e team un e-mail" ora tur paso tin un mark. "Warda konsepto" ta warda bo trabou sin manda nada.' },
+      { title: 'Manda e', text: 'Na e último paso, primi "Entregá intake" ora tur paso tin un mark. "Warda konsepto" ta warda bo trabou sin manda nada.' },
     ],
     calculator: 'Kalkuladó di volumen i peso',
     calculatorBefore:

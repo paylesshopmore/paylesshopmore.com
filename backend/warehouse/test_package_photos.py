@@ -20,7 +20,7 @@ from accounts.models import Package
 from config.testing import WarehouseAPITestCase
 from notifications.models import Notification
 
-from .models import IntakeActivity, IntakeSheet, PackageActivity, PackagePhoto
+from .models import IntakeActivity, IntakeSheet, PackageActivity, PackagePhoto, PackagePhotoEvent
 
 User = get_user_model()
 
@@ -128,7 +128,7 @@ class PackagePhotoTests(WarehouseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_the_customer_sees_nothing_until_it_is_sent(self):
-        self.upload(SimpleUploadedFile("IMG_001.jpg", JPEG))
+        self.upload(self.real_photo())
         photo = self.package.photos.get()
         self.assertEqual((photo.status, photo.worker), ("pending", self.floor))
         shipment_url = reverse("package-photo", args=[self.package.pk, photo.pk])
@@ -156,7 +156,6 @@ class PackagePhotoTests(WarehouseAPITestCase):
         response = self.client.get("/api" + row["download_url"])
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("attachment", response["Content-Disposition"])
-        self.assertEqual(b"".join(response.streaming_content), JPEG)
         self.assertEqual(self.client.get(shipment_url).status_code, status.HTTP_200_OK)
 
         photo.refresh_from_db()
@@ -214,7 +213,11 @@ class PackagePhotoTests(WarehouseAPITestCase):
         self.assertEqual(self.act("send", **send).status_code, 400)  # not approved
         self.act("approve", photos=ids)
         self.assertEqual(self.act("send", **{**send, "confirm": False}).status_code, 400)
-        self.assertEqual(self.act("send", **{**send, "customer": self.stranger.pk}).status_code, 400)
+        # The photos belong to somebody else than who was confirmed: a 409 that
+        # names the real recipient, not a send to the wrong person.
+        wrong = self.act("send", **{**send, "customer": self.stranger.pk})
+        self.assertEqual(wrong.status_code, 409)
+        self.assertEqual(wrong.data["customer"]["id"], self.customer.pk)
         self.assertEqual(self.act("assign", photos=ids, customer=self.stranger.pk).status_code, 400)
         self.assertFalse(Notification.objects.exists())
         self.assertEqual(self.package.photos.get().status, "approved")
@@ -325,3 +328,151 @@ class PackagePhotoTests(WarehouseAPITestCase):
 
         self.assertEqual(Notification.objects.count(), 1)
         self.assertEqual(mail.outbox, [])
+
+    # ---- The review page as a work queue: states, the customer on the intake,
+    # ---- sending some photos, undo, retries, and what the customer can open.
+
+    def make_photo(self, sheet, status="approved", **extra):
+        out = io.BytesIO()
+        Image.new("RGB", (40, 30), "blue").save(out, format="JPEG")
+        return PackagePhoto.objects.create(
+            sheet=sheet, worker=self.floor, status=status, content_type="image/jpeg",
+            image=SimpleUploadedFile("p.jpg", out.getvalue()), **extra,
+        )
+
+    def groups(self, **params):
+        self.client.force_authenticate(self.manager())
+        data = self.client.get(reverse("staff-package-photo-list"), params).data
+        self.client.force_authenticate(None)
+        return data["results"]
+
+    def plsm_00005(self):
+        sheet = IntakeSheet.objects.create(created_by=self.floor, reference="PLSM-00005")
+        return sheet, [self.make_photo(sheet) for _ in range(3)]
+
+    def test_plsm_00005_assign_send_two_and_the_third_stays_in_the_queue(self):
+        sheet, photos = self.plsm_00005()
+        (group,) = self.groups()
+        self.assertEqual((group["state"], group["customer"]), ("needs_customer", None))
+        self.assertEqual(group["counts"]["approved"], 3)
+
+        ids = [p.pk for p in photos]
+        self.assertEqual(self.act("assign", photos=ids, customer=self.customer.pk).status_code, 204)
+        # The intake page shows the same customer.
+        sheet.refresh_from_db()
+        self.assertEqual(sheet.customer, self.customer)
+        (group,) = self.groups()
+        self.assertEqual(group["state"], "ready_to_send")
+
+        self.assertEqual(
+            self.act("send", photos=ids[:2], customer=self.customer.pk, confirm=True).status_code, 204
+        )
+        (group,) = self.groups()  # still in the default "needs action" queue
+        self.assertEqual(
+            (group["state"], group["counts"]["sent"], group["counts"]["approved"]), ("ready_to_send", 2, 1)
+        )
+        self.assertEqual(self.groups(state="sent"), [])
+
+        # The customer sees exactly the two; the third is not theirs to open yet.
+        self.assertEqual(sorted(row["id"] for row in self.mine(self.customer)), sorted(ids[:2]))
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get(reverse("my-package-photo-file", args=[ids[0]])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("my-package-photo-file", args=[ids[2]])).status_code, 404)
+        self.client.force_authenticate(self.stranger)
+        for photo_id in ids:
+            self.assertEqual(self.client.get(reverse("my-package-photo-file", args=[photo_id])).status_code, 404)
+        self.client.force_authenticate(None)
+
+    def test_every_step_is_on_the_photos_own_record_with_the_recipient(self):
+        sheet, photos = self.plsm_00005()
+        self.act("assign", photos=[photos[0].pk], customer=self.customer.pk, matched_by="label scan")
+        self.act("send", photos=[photos[0].pk], customer=self.customer.pk, confirm=True)
+        sent = PackagePhotoEvent.objects.get(photo=photos[0], action="sent")
+        self.assertEqual(
+            (sent.user, sent.customer, sent.customer_email),
+            (self.manager(), self.customer, "klant@example.com"),
+        )
+        self.assertIsNotNone(sent.at)
+        self.assertTrue(PackagePhotoEvent.objects.filter(photo=photos[0], action="assigned").exists())
+
+    def test_a_double_click_publishes_and_notifies_once(self):
+        sheet, photos = self.plsm_00005()
+        ids = [p.pk for p in photos[:2]]
+        self.act("assign", photos=ids, customer=self.customer.pk)
+        first = self.act("send", photos=ids, customer=self.customer.pk, confirm=True)
+        again = self.act("send", photos=ids, customer=self.customer.pk, confirm=True)
+        self.assertEqual((first.status_code, again.status_code), (204, 204))
+        self.assertEqual(Notification.objects.count(), 1)
+        self.assertEqual(PackagePhotoEvent.objects.filter(action="sent").count(), 2)
+
+    def test_a_changed_recipient_must_be_confirmed_again(self):
+        sheet, photos = self.plsm_00005()
+        ids = [p.pk for p in photos]
+        self.act("assign", photos=ids, customer=self.customer.pk)
+        # Somebody else re-assigns the sheet after the confirmation opened.
+        self.act("assign", photos=ids, customer=self.stranger.pk)
+        response = self.act("send", photos=ids, customer=self.customer.pk, confirm=True)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["customer"]["id"], self.stranger.pk)
+        self.assertEqual(self.mine(self.customer), [])
+        self.assertEqual(self.mine(self.stranger), [])
+
+    def test_a_rejection_can_be_undone_only_by_its_reviewer_and_only_while_safe(self):
+        sheet, photos = self.plsm_00005()
+        target = photos[0]
+        self.assertEqual(self.act("reject", photos=[target.pk], reason="Blurry").status_code, 204)
+        (group,) = self.groups()
+        self.assertTrue(next(p for p in group["photos"] if p["id"] == target.pk)["can_undo"])
+        self.assertEqual(group["counts"]["replacement_needed"], 1)
+
+        other = User.objects.create_user(
+            username="bo@example.com", password="a-long-enough-password", role=User.Role.MANAGER
+        )
+        self.assertEqual(self.act("undo-reject", user=other, photos=[target.pk]).status_code, 400)
+        self.assertEqual(self.act("undo-reject", photos=[target.pk]).status_code, 204)
+        target.refresh_from_db()
+        self.assertEqual((target.status, target.rejection_reason), ("approved", ""))
+        self.assertTrue(PackagePhotoEvent.objects.filter(photo=target, action="rejection_reversed").exists())
+
+        # Once a replacement has been taken, putting the old one back is refused.
+        self.act("reject", photos=[target.pk], reason="Blurry")
+        self.make_photo(sheet, status="pending")
+        self.assertEqual(self.act("undo-reject", photos=[target.pk]).status_code, 400)
+
+    def test_an_old_rejection_only_needs_attention_until_it_is_replaced(self):
+        sheet, photos = self.plsm_00005()
+        self.act("reject", photos=[photos[0].pk], reason="Blurry")
+        (group,) = self.groups(state="needs_replacement")
+        self.assertIn("needs_replacement", group["tasks"])
+        self.make_photo(sheet)  # the retake
+        (group,) = self.groups()
+        self.assertEqual(group["counts"]["replacement_needed"], 0)
+        self.assertNotIn("needs_replacement", group["tasks"])
+
+    def test_customer_copies_have_no_exif(self):
+        sheet = IntakeSheet.objects.create(created_by=self.floor, reference="PLSM-00006")
+        image = Image.new("RGB", (40, 30), "green")
+        exif = Image.Exif()
+        exif[0x010F] = "SecretPhone"  # camera make
+        out = io.BytesIO()
+        image.save(out, format="JPEG", exif=exif)
+        photo = PackagePhoto.objects.create(
+            sheet=sheet, worker=self.floor, status="approved", content_type="image/jpeg",
+            image=SimpleUploadedFile("p.jpg", out.getvalue()),
+        )
+        self.assertIn(b"SecretPhone", photo.image.open("rb").read())
+        self.act("assign", photos=[photo.pk], customer=self.customer.pk)
+        self.act("send", photos=[photo.pk], customer=self.customer.pk, confirm=True)
+        self.client.force_authenticate(self.customer)
+        response = self.client.get(reverse("my-package-photo-file", args=[photo.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b"SecretPhone", response.content)
+        self.assertEqual(len(Image.open(io.BytesIO(response.content)).getexif()), 0)
+
+    def test_only_managers_search_customers(self):
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get(reverse("staff-package-photo-customers"), {"q": "klant"}).status_code, 403)
+        self.client.force_authenticate(self.manager())
+        (row,) = self.client.get(reverse("staff-package-photo-customers"), {"q": "klant"}).data
+        self.assertEqual(row["id"], self.customer.pk)
+        self.assertIn("code", row)

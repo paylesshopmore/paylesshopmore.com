@@ -272,7 +272,7 @@ class AccessMatrixTests(ThrottleFreeAPITestCase):
         # gets back only the new job's id); reading the queue stays refused -
         # docreview/tests.py AccessTests checks that half.
         allowed = re.compile(
-            CUSTOMER_ROUTES.pattern + r"|^api/staff/(warehouse|intake)|^api/staff/document-jobs/$"
+            CUSTOMER_ROUTES.pattern + r"|^api/staff/(warehouse|intake|submissions)|^api/staff/document-jobs/$"
         )
         self.run_matrix("warehouse", self.warehouse, allowed, self.contact_details())
 

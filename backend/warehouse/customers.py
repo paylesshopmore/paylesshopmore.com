@@ -303,7 +303,9 @@ def _the_booking(booking_id, customer):
     return booking
 
 
-def assign(sheet, user, *, customer_id, package_id=None, booking_id=None, matched_by="", reason=""):
+def assign(
+    sheet, user, *, customer_id, package_id=None, booking_id=None, matched_by="", reason="", allow_released=False
+):
     """Put the goods on `sheet` under an existing customer, and record it.
 
     Optionally with one of that customer's open shipments or bookings, which
@@ -311,8 +313,11 @@ def assign(sheet, user, *, customer_id, package_id=None, booking_id=None, matche
     no customer yet; moving goods that already have one to somebody else is
     for admins and warehouse managers, and needs a reason.
 
-    A released sheet has gone to the office and is refused (reopen it first).
-    Returns the sheet.
+    A released sheet has gone to the office and is refused (reopen it first) -
+    except for admins and warehouse managers who pass `allow_released=True`:
+    reviewing a SUBMITTED intake means saying whose goods it is, and that must
+    not need a reopen. Only the customer is touched, never what was handed over,
+    and the assignment is recorded like any other. Returns the sheet.
     """
     customer = _the_customer(customer_id)
     package = _the_package(package_id, customer)
@@ -322,7 +327,7 @@ def assign(sheet, user, *, customer_id, package_id=None, booking_id=None, matche
 
     with transaction.atomic():
         sheet = IntakeSheet.objects.select_for_update().get(pk=sheet.pk)
-        if sheet.released:
+        if sheet.released and not (allow_released and user.can_manage_warehouse):
             raise WarehouseConflict("This sheet has gone to the office. Reopen it before changing the customer.")
 
         previous = sheet.customer_id

@@ -118,10 +118,10 @@ describe('Intake sheets', () => {
     await user.click(await screen.findByRole('button', { name: 'Open sheet' }));
     const dialog = screen.getByRole('dialog');
 
-    expect(within(dialog).queryByRole('button', { name: /release/i })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /submit intake/i })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: /Review and send/ }));
 
-    expect(within(dialog).getByRole('button', { name: /release/i })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: /submit intake/i })).toBeDisabled();
     expect(within(dialog).getAllByText(/Still to fill in/).length).toBeGreaterThan(0);
   });
 
@@ -137,7 +137,7 @@ describe('Intake sheets', () => {
     // Release without going through the steps.
     expect(within(dialog).getByRole('textbox', { name: 'Supplier' })).toBeInTheDocument();
     expect(within(dialog).getAllByRole('radio', { name: 'Yes' })).toHaveLength(3);
-    expect(within(dialog).getByRole('button', { name: /release/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /submit intake/i })).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Next' })).toBeNull();
     expect(window.localStorage.getItem('plsm.intakeMode')).toBe('form');
   });

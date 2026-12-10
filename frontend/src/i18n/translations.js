@@ -5703,7 +5703,7 @@ export const translations = {
               'Shipment: the shipment number is fixed; scan the label and tap the names into Afzender, Ontvanger, ...',
               'Schade aanwezig? Ja: take photos of the damage',
               'Measure: one line per size of box. It counts for the package too, so you measure only once',
-              'Release and e-mail the team when it is complete',
+              'Submit the intake when it is complete',
             ],
             note: 'Save draft keeps your work; nothing is sent until you release it.',
           },

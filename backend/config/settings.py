@@ -472,6 +472,10 @@ REST_FRAMEWORK = {
         # what enumerating the API would take.
         'user': '1000/hour',
         'login': '10/hour',
+        # Package Photo Review's customer picker (warehouse/photo_views.py),
+        # per account. Typed one letter at a time, so far above what a person
+        # needs, far below what copying the customer list would take.
+        'photo_customer_search': '600/hour',
         # Starting an online invoice payment (payments/views.py), per IP
         # address. A customer needs a try or two; somebody guessing invoice
         # numbers needs thousands, so this is what makes guessing pointless.

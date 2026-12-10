@@ -46,6 +46,8 @@ const NAV = [
   // Goods nobody has tied to a customer yet (UnassignedQueue.jsx). Part of
   // the intake sheets, so switched off with them.
   { to: '/warehouse/unassigned', labelKey: 'unassigned', icon: AlertIcon, section: 'intake' },
+  // The intakes this worker submitted and their progress (MySubmissions.jsx).
+  { to: '/warehouse/submissions', labelKey: 'submissions', icon: SheetIcon, section: 'intake' },
   { to: '/warehouse/profile', labelKey: 'profile', icon: UserIcon },
   // Warehouse management (ManagerLayout): admins and warehouse managers only.
   { to: '/warehouse/manager', labelKey: 'management', icon: ClockIcon, managers: true },
