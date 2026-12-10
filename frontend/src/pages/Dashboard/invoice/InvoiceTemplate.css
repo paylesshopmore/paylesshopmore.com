@@ -128,6 +128,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Laadhaven always starts the second row, right next to Loshaven. */
+.pls-sheet .pls-sheet__loading {
+  grid-column: 1;
+}
+
 /* "Goederen omschrijving" spans the right half, left-aligned. */
 .pls-sheet .pls-sheet__goods {
   grid-column: 3 / 5;

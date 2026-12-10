@@ -96,7 +96,7 @@ export default function InvoiceTemplate({ doc, labels }) {
           <dt>{L.order_number}</dt>
           <dd>{doc.orderNumber}</dd>
         </div>
-        <div>
+        <div className="pls-sheet__loading">
           <dt>{L.loading_port}</dt>
           <dd>{doc.portOfLoading}</dd>
         </div>
