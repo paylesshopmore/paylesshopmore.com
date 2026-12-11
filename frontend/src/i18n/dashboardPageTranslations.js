@@ -37,6 +37,7 @@ import { prealerts } from './pages/prealerts';
 import { reports } from './pages/reports';
 import { system } from './pages/system';
 import { documentReview } from './pages/documentReview';
+import { supplierInvoices } from './pages/supplierInvoices';
 import { photoReview } from './pages/photoReview';
 import { submissions } from './pages/submissions';
 import { notifications } from './pages/notifications';
@@ -53,7 +54,7 @@ import { helpdesk } from './pages/helpdesk';
 import { warehouseChecks } from './pages/warehouseChecks';
 import { dailyReport } from './pages/dailyReport';
 
-const PAGES = { common, floorDevices, mailbox, workers, bookingWarehouse, documents, intakeCamera, quotes, packages, bookings, invoices, addInvoice, shops, customers, intake, measurements, measurementsList, warehouseAccess, messages, blog, warehouseProfile, security, courierTracking, prealerts, reports, system, documentReview, photoReview, submissions, website, notifications, warehouseManager, warehouseCustomers, warehouseReview, warehouseIntakes, feedbackStaff, productReceipts, loginActivity, offers, helpdesk, warehouseChecks, dailyReport };
+const PAGES = { common, floorDevices, mailbox, workers, bookingWarehouse, documents, intakeCamera, quotes, packages, bookings, invoices, addInvoice, shops, customers, intake, measurements, measurementsList, warehouseAccess, messages, blog, warehouseProfile, security, courierTracking, prealerts, reports, system, documentReview, supplierInvoices, photoReview, submissions, website, notifications, warehouseManager, warehouseCustomers, warehouseReview, warehouseIntakes, feedbackStaff, productReceipts, loginActivity, offers, helpdesk, warehouseChecks, dailyReport };
 
 function forLanguage(language) {
   return Object.fromEntries(Object.entries(PAGES).map(([name, page]) => [name, page[language]]));

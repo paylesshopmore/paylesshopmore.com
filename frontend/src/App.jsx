@@ -122,6 +122,7 @@ const NotificationSettings = lazy(() => import('./pages/Dashboard/NotificationSe
 const Reports = lazy(() => import('./pages/Dashboard/Reports'));
 const SystemStatus = lazy(() => import('./pages/Dashboard/SystemStatus'));
 const DocumentReview = lazy(() => import('./pages/Dashboard/DocumentReview'));
+const SupplierInvoices = lazy(() => import('./pages/Dashboard/SupplierInvoices'));
 const PhotoReview = lazy(() => import('./pages/Dashboard/PhotoReview'));
 const WarehouseSubmissions = lazy(() => import('./pages/Dashboard/WarehouseSubmissions'));
 
@@ -442,6 +443,8 @@ export default function App() {
               <Route path="system" element={<SystemStatus />} />
               {/* Documents read by AI, and the queue a person checks. */}
               <Route path="document-review" element={<DocumentReview />} />
+              {/* Supplier invoices: the VAT review, and the order and quarter totals. */}
+              <Route path="supplier-invoices" element={<SupplierInvoices />} />
               <Route path="photo-review" element={<PhotoReview />} />
               {/* Intakes the warehouse submitted, and what is left to do. */}
               <Route path="submissions" element={<WarehouseSubmissions />} />

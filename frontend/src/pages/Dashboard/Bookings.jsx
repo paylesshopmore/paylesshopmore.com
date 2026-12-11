@@ -18,6 +18,7 @@ import BookingWarehouseMeasurements from './BookingWarehouseMeasurements';
 import OrderPaperwork from './OrderPaperwork';
 import ReceivedButton from './ReceivedButton';
 import { bookingReference } from '../../utils/bookingReference';
+import BookingSupplierInvoices from './supplierInvoice/BookingSupplierInvoices';
 import { useLanguage } from '../../i18n/useLanguage';
 import { warehouseSummary } from './bookingMeasurements';
 import { Chip, Field, Group, Progress } from './sheet';
@@ -626,6 +627,9 @@ function BookingSheet({ booking, busy, onSave, onSend, onBookingChanged }) {
           </Field>
         )}
       </Group>
+
+      {/* Documents: the supplier invoices (add one received by e-mail, share it with the customer). */}
+      <BookingSupplierInvoices booking={booking} />
 
       {/* What the warehouse measured: intake sheets and scanner measurements. */}
       <BookingWarehouseMeasurements warehouse={booking.warehouse} />

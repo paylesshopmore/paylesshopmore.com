@@ -36,6 +36,7 @@ import {
   setOrderNumber as saveOrderNumber,
   setOrderTracking,
 } from '../../api/booking';
+import { getMySupplierInvoices, mySupplierInvoiceFileUrl } from '../../api/supplierInvoices';
 import { getCarriers } from '../../api/tracking';
 import { useLanguage } from '../../i18n/useLanguage';
 import styles from './Profile.module.css';
@@ -55,6 +56,80 @@ function reasonFrom(caught, fallback) {
   const reason =
     fields.file ?? fields.kind ?? fields.tracking_code ?? fields.order_number ?? fields.carrier ?? fields.detail;
   return reason ? String(Array.isArray(reason) ? reason[0] : reason) : fallback;
+}
+
+/**
+ * "Status of your invoice": for each supplier invoice PDF the customer
+ * uploaded on THIS store, whether it is received, being checked or processed.
+ * Only the status: the amounts and the VAT work are the office's, and the
+ * server sends none of that to a customer (backend supplierinvoices/).
+ */
+function SupplierInvoiceStatus({ bookingId, orderId, uploadedCount, d }) {
+  const [rows, setRows] = useState([]);
+
+  useEffect(() => {
+    let live = true;
+    getMySupplierInvoices(bookingId)
+      .then((data) => live && setRows(Array.isArray(data) ? data.filter((row) => row.order_id === orderId && !row.added_by_office) : []))
+      // The status is a courtesy: if it cannot be loaded, show nothing.
+      .catch(() => live && setRows([]));
+    return () => {
+      live = false;
+    };
+  }, [bookingId, orderId, uploadedCount]);
+
+  if (rows.length === 0) return null;
+  return (
+    <div className={styles.docRowMeta} data-testid="supplier-invoice-status">
+      <p className={styles.docRowTitle}>{d('supplierStatusTitle')}</p>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.id}>
+            {row.original_name}: <strong>{d(`supplierStatus.${row.status}`)}</strong>
+          </li>
+        ))}
+      </ul>
+      <p>{d('supplierStatusNote')}</p>
+    </div>
+  );
+}
+
+/**
+ * The supplier invoices OUR TEAM added to this booking (for example one a
+ * supplier e-mailed to us) and then chose to show the customer. Only the PDF:
+ * no amounts, no notes, no VAT review. Nothing is drawn when there are none.
+ */
+export function SharedSupplierInvoices({ bookingId }) {
+  const { t } = useLanguage();
+  const d = (key) => t(`profile.bookings.documents.${key}`);
+  const [rows, setRows] = useState([]);
+
+  useEffect(() => {
+    let live = true;
+    getMySupplierInvoices(bookingId)
+      .then((data) => live && setRows(Array.isArray(data) ? data.filter((row) => row.added_by_office) : []))
+      .catch(() => live && setRows([]));
+    return () => {
+      live = false;
+    };
+  }, [bookingId]);
+
+  if (rows.length === 0) return null;
+  return (
+    <div className={styles.docRowMeta} data-testid="shared-supplier-invoices">
+      <p className={styles.docRowTitle}>{d('sharedInvoicesTitle')}</p>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.id}>
+            <a href={mySupplierInvoiceFileUrl(bookingId, row.id)} target="_blank" rel="noopener noreferrer">
+              {d('openSharedInvoice')}: {row.original_name}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p>{d('sharedInvoicesNote')}</p>
+    </div>
+  );
 }
 
 /**
@@ -279,6 +354,8 @@ export default function AddOrderDocument({ bookingId, order, onUpdated, tourTarg
           />
         ))}
       </ol>
+
+      <SupplierInvoiceStatus bookingId={bookingId} orderId={order.id} uploadedCount={documents.length} d={d} />
 
       {/* Everything that is not one of the two documents above. */}
       {!more ? (

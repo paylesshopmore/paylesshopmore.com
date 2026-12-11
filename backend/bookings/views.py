@@ -494,6 +494,15 @@ class MyOrderDocumentView(APIView):
             content_type=content_type,
             size_bytes=uploaded.size,
         )
+        # A supplier invoice PDF goes to the supplier invoice scanner: it is
+        # read, checked against the booking and put in Document review for the
+        # VAT review (supplierinvoices/). It is made FIRST, so the general
+        # reader below finds that document already has its job and leaves it.
+        if kind == BookingAttachment.Kind.INVOICE and content_type == "application/pdf":
+            from supplierinvoices.services import create_from_attachment
+
+            create_from_attachment(attachment)
+
         # Read it with AI and match it (docreview/). Does nothing unless
         # automatic document reading is switched on.
         from docreview.pipeline import job_for_booking_attachment

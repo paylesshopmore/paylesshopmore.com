@@ -66,7 +66,7 @@ class DocumentJobViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
         return [IsStaff()]
 
     def get_queryset(self):
-        jobs = DocumentJob.objects.select_related("customer", "package", "booking_order", "invoice")
+        jobs = DocumentJob.objects.select_related("customer", "package", "booking_order", "invoice", "supplier_invoice")
         if self.action == "retrieve":
             jobs = jobs.prefetch_related("attempts__requested_by", "events__actor").select_related(
                 "uploaded_by", "resolved_by", "package_document", "booking_attachment"

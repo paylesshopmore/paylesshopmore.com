@@ -73,7 +73,7 @@ React Router 7 `<Routes>` in `src/App.jsx`. Most pages are loaded with
 | Tracking | `/tracking` | signed in |
 | Auth | `/login`, `/signup` (redirect if already signed in), `/two-factor`, `/forgot-password`, `/reset-password/:uid/:token` | — |
 | Customer | `/profile`, `/prealert` | `RequireAuth` |
-| Office dashboard | `/dashboard` (+ `quotes`, `messages`, `feedback`, `packages`, `bookings`, `invoices`, `invoices/new`, `invoices/:id/edit`, `invoices/settings`, `documents`, `measurements`, `customers`, `workers`, `warehouse-access`, `floor-devices`, `shops`, `courier-tracking`, `prealerts`, `blog`, `security`, `login-activity`, `website`, `reports`, `system`, `document-review`) | `RequireStaff` |
+| Office dashboard | `/dashboard` (+ `quotes`, `messages`, `feedback`, `packages`, `bookings`, `invoices`, `invoices/new`, `invoices/:id/edit`, `invoices/settings`, `documents`, `measurements`, `customers`, `workers`, `warehouse-access`, `floor-devices`, `shops`, `courier-tracking`, `prealerts`, `blog`, `security`, `login-activity`, `website`, `reports`, `system`, `document-review`, `supplier-invoices`) | `RequireStaff` |
 | Warehouse | `/warehouse/login` (open), `/warehouse` (+ `scan`, `packages/:id`, `profile`, `pin`, `unassigned`, `assign/:sheetId`, `intake`, `manager` → `workers`, `activity`, `packages`, `intakes`), `/warehouse/shipments/:id/label` | `RequireWarehouse` |
 | Driver | `/driver` | `RequireDriver` |
 | Redirects | `/dashboard/intake`, `/dashboard/scan` → warehouse; old `/warehouse/packages`, `measurements`, `packaging`, `damage`, `activity`, `shipments` → new places | — |

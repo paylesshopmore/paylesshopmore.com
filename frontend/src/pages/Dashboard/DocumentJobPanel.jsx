@@ -39,6 +39,7 @@ import { Chip, Field, Group } from './sheet';
 import { DOCUMENT_JOB_TONES } from './statuses';
 import { Banner, StatusBadge } from './ui';
 import { usePageText } from './usePageText';
+import SupplierInvoicePanel from './supplierInvoice/SupplierInvoicePanel';
 import styles from './Dashboard.module.css';
 
 const ENTITIES = ['customer', 'package', 'order', 'invoice'];
@@ -420,7 +421,12 @@ export default function DocumentJobPanel({ jobId, onClose, onChanged }) {
     <HelpDialog open extraWide onClose={onClose} title={title} closeLabel={d('close')} doneLabel={d('close')}>
       {failed && <Banner tone="error">{d('loadFailed')}</Banner>}
       {!job && !failed && <Loading inline />}
-      {job && (
+      {/* A supplier invoice has its own review screen: the PDF next to the
+          extracted fields, the maths checks and the VAT review. */}
+      {job && job.supplier_invoice_id && (
+        <SupplierInvoicePanel invoiceId={job.supplier_invoice_id} onChanged={onChanged} />
+      )}
+      {job && !job.supplier_invoice_id && (
         <div className={styles.docLayout}>
           <div className={styles.docPreview}>
             <Preview job={job} d={d} />

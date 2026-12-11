@@ -33,7 +33,7 @@ import { hasSeenTour, markTourSeen } from '../../components/GuidedTour/tourStora
 import HelpDialog from '../../components/HelpDialog/HelpDialog';
 import { ChevronRightIcon } from '../../components/Icons/icons';
 import { useLanguage } from '../../i18n/useLanguage';
-import AddOrderDocument from './OrderDocuments';
+import AddOrderDocument, { SharedSupplierInvoices } from './OrderDocuments';
 import { BOOKING_DOCUMENTS_TOUR_KEY, bookingDocumentsSteps } from './bookingDocumentsTour';
 import { bookingReference } from '../../utils/bookingReference';
 import styles from './Profile.module.css';
@@ -281,6 +281,9 @@ function BookingDetails({ booking, onOrderUpdated }) {
           />
         </section>
       )}
+
+      {/* Supplier invoices our team added and shared with the customer. */}
+      <SharedSupplierInvoices bookingId={booking.id} />
 
       {booking.emigration && (
         <Block title={b('sections.emigration')}>

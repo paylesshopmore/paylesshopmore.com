@@ -27,6 +27,8 @@ urlpatterns = [
     path('api/', include('accounts.urls')),
     path('api/', include('enquiries.urls')),
     path('api/', include('bookings.urls')),
+    # The customer's own supplier-invoice uploads: status and their PDF.
+    path('api/', include('supplierinvoices.urls')),
     path('api/', include('notifications.urls')),
     path('api/', include('invoicing.urls')),
     # A customer's own offers ("My offers" on the profile page).

@@ -114,6 +114,8 @@ INSTALLED_APPS = [
     'ops',
     # AI document reading with human review (docreview/models.py).
     'docreview',
+    # Supplier invoice scanner and VAT review (supplierinvoices/models.py).
+    'supplierinvoices',
     # The chat assistant on the website (assistant/ai.py).
     'assistant',
     # Support tickets, the AI's knowledge base and opening hours (helpdesk/models.py).
@@ -1206,6 +1208,50 @@ DOCUMENT_AI_MODEL = os.environ.get("DOCUMENT_AI_MODEL", "gpt-5.5")
 # itself. On by default when a key is set; set to 0 to only read documents
 # that staff upload or that arrive by e-mail.
 DOCUMENT_AI_AUTO = env_flag("DOCUMENT_AI_AUTO", default=bool(OPENAI_API_KEY))
+
+# Supplier invoice scanner and VAT review (supplierinvoices/rules.py).
+#
+# The rules that turn a supplier invoice into a SUGGESTED recoverable VAT
+# amount. They must come from the accountant - nobody in IT decides tax
+# treatment - so they ship switched OFF: with "approved": False every invoice
+# is routed to manual review and no amount is ever suggested.
+#
+# When the accountant has approved a rule set, fill it in here (or in the
+# environment as JSON in SUPPLIER_VAT_RULES) and set "approved": True:
+#
+#   version                  a name for the approved version, shown to staff
+#   approved_by/approved_on  who approved it and when (shown to staff)
+#   eligible_destinations    booking destination codes the rule covers, e.g. ["AW", "CW"]
+#   eligible_roles           which VAT roles may be suggested: "buyer", "freight_forwarder"
+#   requires_sea_shipped     sea freight must already be shipped
+#   requires_export_evidence at least one linked export (customs) document
+#   amount_rule              "full_invoice_vat": suggest the VAT printed on the invoice
+#
+# Even then the number is only a SUGGESTION: a reviewer must confirm it.
+def _vat_rules():
+    import json
+
+    default = {
+        "approved": False,
+        "version": "",
+        "approved_by": "",
+        "approved_on": "",
+        "eligible_destinations": [],
+        "eligible_roles": ["buyer"],
+        "requires_sea_shipped": True,
+        "requires_export_evidence": True,
+        "amount_rule": "full_invoice_vat",
+    }
+    raw = os.environ.get("SUPPLIER_VAT_RULES", "").strip()
+    if raw:
+        try:
+            default.update(json.loads(raw))
+        except ValueError:
+            pass  # unreadable JSON: stay on the safe default (everything manual)
+    return default
+
+
+SUPPLIER_VAT_RULES = _vat_rules()
 
 # The chat assistant on the website (assistant/ai.py). Uses the same key.
 # On by default when a key is set; ASSISTANT_ENABLED=0 hides the chat button.

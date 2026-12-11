@@ -10,6 +10,7 @@ from feedback.views import StaffFeedbackViewSet
 from offers.views import OfferViewSet
 from ops import views as ops_views
 from shops.views import ShopViewSet
+from supplierinvoices.views import StaffSupplierInvoiceViewSet
 from warehouse import access as warehouse_access
 from warehouse import checks as warehouse_checks
 from warehouse import manager as warehouse_manager
@@ -29,6 +30,8 @@ router.register("messages", views.ContactMessageViewSet, basename="staff-message
 router.register("feedback", StaffFeedbackViewSet, basename="staff-feedback")
 # AI document reading with human review (docreview/views.py).
 router.register("document-jobs", DocumentJobViewSet, basename="staff-document-job")
+# Supplier invoice scanner and VAT review (supplierinvoices/views.py).
+router.register("supplier-invoices", StaffSupplierInvoiceViewSet, basename="staff-supplier-invoice")
 # Package Photo Review: admins and warehouse managers (warehouse/photo_views.py).
 router.register("package-photos", PhotoReviewViewSet, basename="staff-package-photo")
 router.register("packages", views.PackageViewSet, basename="staff-package")

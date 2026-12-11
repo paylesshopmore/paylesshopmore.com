@@ -115,6 +115,12 @@ const GROUPS = [
         icon: FileIcon,
         pill: (o) => o?.document_review?.needs_review,
       },
+      // Supplier invoices and the VAT review - see SupplierInvoices.jsx.
+      {
+        to: '/dashboard/supplier-invoices',
+        labelKey: 'dashboard.office.nav.supplierInvoices',
+        icon: ReceiptIcon,
+      },
     ],
   },
   {

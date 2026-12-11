@@ -23,12 +23,16 @@ class DocumentJobListSerializer(serializers.ModelSerializer):
     package_label = serializers.SerializerMethodField()
     # Whether the list offers a Delete button (the server checks again).
     can_delete = serializers.BooleanField(read_only=True)
+    # Set when this document is a supplier invoice: the page then shows the
+    # supplier invoice panel (supplierinvoices/) instead of the general one.
+    supplier_invoice_id = serializers.SerializerMethodField()
 
     class Meta:
         model = DocumentJob
         fields = [
             "id",
             "can_delete",
+            "supplier_invoice_id",
             "source",
             "source_display",
             "status",
@@ -49,6 +53,10 @@ class DocumentJobListSerializer(serializers.ModelSerializer):
 
     def get_document_type(self, job):
         return (job.extracted or {}).get("document_type", "")
+
+    def get_supplier_invoice_id(self, job):
+        invoice = getattr(job, "supplier_invoice", None)
+        return invoice.pk if invoice is not None else None
 
     def get_summary(self, job):
         return (job.extracted or {}).get("summary", "")
