@@ -246,6 +246,18 @@ describe('what needs checking', () => {
   });
 });
 
+describe('opened with the Edit button in the list', () => {
+  it('starts in the edit form, filled in, and Cancel leaves it closed', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SupplierInvoicePanel invoiceId={5} startEditing />);
+
+    expect(await screen.findByDisplayValue('ORD-555')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByDisplayValue('ORD-555')).not.toBeInTheDocument();
+  });
+});
+
 describe('the PDF', () => {
   it('jumps to the page an amount was read from', async () => {
     const user = userEvent.setup();

@@ -112,9 +112,13 @@ function Preview({ job, d }) {
 }
 
 /** The fields that were read, and the form to correct them. */
-function Fields({ job, busy, onSave, d }) {
-  const [editing, setEditing] = useState(false);
-  const [values, setValues] = useState({});
+function Fields({ job, startEditing, busy, onSave, d }) {
+  // Opened with the list's Edit button: begin in the form, filled in.
+  const beginInForm = startEditing && OPEN_STATUSES.has(job.status);
+  const [editing, setEditing] = useState(beginInForm);
+  const [values, setValues] = useState(() =>
+    beginInForm ? Object.fromEntries(FIELDS.map((field) => [field, show(job.extracted?.[field])])) : {},
+  );
   const [reason, setReason] = useState('');
   const extracted = job.extracted ?? {};
   const issuesByField = {};
@@ -360,7 +364,7 @@ function History({ job, d }) {
   );
 }
 
-export default function DocumentJobPanel({ jobId, onClose, onChanged }) {
+export default function DocumentJobPanel({ jobId, startEditing = false, onClose, onChanged }) {
   const d = usePageText('documentReview');
   const [job, setJob] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -424,7 +428,7 @@ export default function DocumentJobPanel({ jobId, onClose, onChanged }) {
       {/* A supplier invoice has its own review screen: the PDF next to the
           extracted fields, the maths checks and the VAT review. */}
       {job && job.supplier_invoice_id && (
-        <SupplierInvoicePanel invoiceId={job.supplier_invoice_id} onChanged={onChanged} />
+        <SupplierInvoicePanel invoiceId={job.supplier_invoice_id} startEditing={startEditing} onChanged={onChanged} />
       )}
       {job && !job.supplier_invoice_id && (
         <div className={styles.docLayout}>
@@ -477,6 +481,7 @@ export default function DocumentJobPanel({ jobId, onClose, onChanged }) {
 
             <Fields
               job={job}
+              startEditing={startEditing}
               busy={busy}
               d={d}
               onSave={(changes, why) => run(() => editDocumentFields(job.id, changes, why), d('fieldsSaved'))}

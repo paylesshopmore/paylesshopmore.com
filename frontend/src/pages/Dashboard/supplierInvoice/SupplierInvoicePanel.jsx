@@ -25,7 +25,7 @@
 // The page decides nothing itself. Each button calls the server, which checks
 // the rules again and answers with the whole invoice, which is then shown.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiUrl } from '../../../api/client';
 import {
   acknowledgeSupplierInvoiceFlag,
@@ -203,7 +203,7 @@ function flaggedFields(invoice) {
 }
 
 /** The extracted values, the form to correct them, and the lines. */
-function Extraction({ invoice, busy, onSave, onPage, d }) {
+function Extraction({ invoice, startEditing, busy, onSave, onPage, d }) {
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState({});
   const [lines, setLines] = useState([]);
@@ -224,6 +224,20 @@ function Extraction({ invoice, busy, onSave, onPage, d }) {
     setReason('');
     setEditing(true);
   }
+
+  // Opened with the Edit button in the Document review list: open the form
+  // straight away and scroll to it (it sits below the points to check). Once
+  // only, so pressing Cancel or Save does not bring the form back.
+  const formTop = useRef(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startEditing || started.current) return;
+    started.current = true;
+    start();
+  });
+  useEffect(() => {
+    if (startEditing && editing) formTop.current?.scrollIntoView?.({ block: 'start' });
+  }, [startEditing, editing]);
 
   async function save() {
     const changes = {};
@@ -263,7 +277,7 @@ function Extraction({ invoice, busy, onSave, onPage, d }) {
 
   if (editing) {
     return (
-      <div className={styles.section}>
+      <div className={styles.section} ref={formTop}>
         <h3>{d('editTitle')}</h3>
         <div className={styles.formGrid}>
           {TEXT_FIELDS.map((name) => (
@@ -988,7 +1002,7 @@ function Tools({ invoice, busy, run, d }) {
   );
 }
 
-export default function SupplierInvoicePanel({ invoiceId, onChanged }) {
+export default function SupplierInvoicePanel({ invoiceId, startEditing = false, onChanged }) {
   const d = usePageText('supplierInvoices');
   const [invoice, setInvoice] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -1095,6 +1109,7 @@ export default function SupplierInvoicePanel({ invoiceId, onChanged }) {
 
         <Extraction
           invoice={invoice}
+          startEditing={startEditing && !reading}
           busy={busy}
           onPage={setPage}
           d={d}

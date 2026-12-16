@@ -40,6 +40,11 @@ import styles from './Dashboard.module.css';
 const STATUSES = ['needs_review', 'failed', 'linked', 'resolved', 'queued', 'processing'];
 const SOURCES = ['customer_document', 'booking_attachment', 'email', 'staff_upload', 'warehouse_photo'];
 
+/** Can what was read from this document still be corrected? Then the row gets an Edit button. */
+function canEdit(job) {
+  return Boolean(job.supplier_invoice_id) || ['needs_review', 'failed', 'linked'].includes(job.status);
+}
+
 /** Upload a document to be read: a file and an optional note. */
 function UploadForm({ onUploaded, d }) {
   const input = useRef(null);
@@ -118,6 +123,14 @@ export default function DocumentReview() {
     params.get('search') ?? '',
   );
   const [openId, setOpenId] = useState(params.get('open') ? Number(params.get('open')) : null);
+  // True when the job was opened with the row's Edit button: the panel then
+  // starts with the edit form open instead of making the person look for it.
+  const [startEditing, setStartEditing] = useState(false);
+
+  function openJob(id, { edit = false } = {}) {
+    setStartEditing(edit);
+    setOpenId(id);
+  }
 
   function afterChange() {
     list.reload();
@@ -153,7 +166,7 @@ export default function DocumentReview() {
         d={d}
         onUploaded={(job) => {
           afterChange();
-          setOpenId(job.id);
+          openJob(job.id);
         }}
       />
 
@@ -208,7 +221,7 @@ export default function DocumentReview() {
                     key={job.id}
                     className={styles.rowOpens}
                     onClick={(event) => {
-                      if (!event.target.closest('button, a')) setOpenId(job.id);
+                      if (!event.target.closest('button, a')) openJob(job.id);
                     }}
                   >
                     <td className={styles.dateCell}>{formatDateTime(job.created_at)}</td>
@@ -232,9 +245,18 @@ export default function DocumentReview() {
                     </td>
                     <td>
                       <div className={styles.docRowActions}>
-                        <button type="button" className={styles.rowButton} onClick={() => setOpenId(job.id)}>
+                        <button type="button" className={styles.rowButton} onClick={() => openJob(job.id)}>
                           {d('open')}
                         </button>
+                        {canEdit(job) && (
+                          <button
+                            type="button"
+                            className={styles.rowButton}
+                            onClick={() => openJob(job.id, { edit: true })}
+                          >
+                            {d('edit')}
+                          </button>
+                        )}
                         {job.can_delete && (
                           <button
                             type="button"
@@ -262,7 +284,7 @@ export default function DocumentReview() {
         onChange={list.setPage}
       />
 
-      {openId && <DocumentJobPanel jobId={openId} onClose={() => setOpenId(null)} onChanged={afterChange} />}
+      {openId && <DocumentJobPanel jobId={openId} startEditing={startEditing} onClose={() => setOpenId(null)} onChanged={afterChange} />}
     </>
   );
 }

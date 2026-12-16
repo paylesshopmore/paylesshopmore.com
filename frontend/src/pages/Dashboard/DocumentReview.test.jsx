@@ -160,6 +160,23 @@ describe('the document review queue', () => {
     expect(editDocumentFields).toHaveBeenCalledWith(7, { customer_email: 'ana@example.com' }, 'from the e-mail');
   });
 
+  it('opens straight into the edit form from the Edit button in the list', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DocumentReview />);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'invoice.pdf' });
+    expect(within(dialog).getByRole('button', { name: 'Save corrections' })).toBeInTheDocument();
+  });
+
+  it('offers no edit for a resolved document', async () => {
+    listDocumentJobs.mockResolvedValue({ results: [{ ...ROW, status: 'resolved' }], count: 1 });
+    renderWithProviders(<DocumentReview />);
+    await screen.findByText('invoice.pdf');
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
   it('rejects a match only with a reason', async () => {
     const user = userEvent.setup();
     const dialog = await openJob(user);
