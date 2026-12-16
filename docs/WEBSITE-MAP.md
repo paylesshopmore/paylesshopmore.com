@@ -162,6 +162,7 @@ All pages use `api/staff.js` unless noted.
 | `/dashboard/packages` | `Packages.jsx` | All shipments; links to a package's warehouse page and its label |
 | `/dashboard/bookings` | `Bookings.jsx` | Booking forms; links to the customer and the package |
 | `/dashboard/invoices` | `Invoices.jsx` + `InvoiceDetail.jsx` | Invoices, with the PDF shown in place |
+| `/dashboard/invoice-drafts` | `InvoiceDrafts.jsx` | Invoices not sent yet, to edit by hand |
 | `/dashboard/documents` | `Documents.jsx` | Uploaded documents |
 | `/dashboard/measurements` | `MeasurementsList.jsx` | Measurements from intake sheets; opens the sheet |
 | `/dashboard/customers`, `/workers` | `Customers.jsx`, `Workers.jsx` | Accounts (they link to each other) |

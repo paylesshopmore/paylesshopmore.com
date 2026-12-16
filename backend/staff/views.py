@@ -79,6 +79,7 @@ from invoicing.pdf import invoice_number, render_invoice_pdf
 from invoicing.serializers import (
     InvoiceCreateSerializer,
     InvoiceDocumentSerializer,
+    InvoiceEditorReadSerializer,
     InvoiceRejectSerializer,
     StaffInvoiceSerializer,
 )
@@ -1117,6 +1118,14 @@ class InvoiceViewSet(
         wanted = self.request.query_params.get("status", self.DEFAULT_STATUS)
         if wanted == "all":
             pass
+        elif wanted == "drafts":
+            # The Drafts page: everything that can still be opened in the
+            # invoice editor. Not sent or approved, and not an invoice that
+            # was uploaded as a PDF (there is nothing to edit in those).
+            queryset = queryset.filter(
+                Q(composed=True) | Q(pdf=""),
+                status__in=InvoiceEditorReadSerializer.EDITABLE,
+            )
         elif wanted in Invoice.Status.values:
             queryset = queryset.filter(status=wanted)
         else:

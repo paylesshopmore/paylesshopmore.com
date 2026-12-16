@@ -4,6 +4,9 @@
 
 export const invoices = {
   en: {
+    draftsTitle: 'Drafts',
+    draftsSubtitle: 'Invoices you have not sent yet. Press Edit to change one by hand and send it.',
+    draftsEmpty: 'No drafts. An invoice you save without sending it appears here.',
     edit: 'Edit',
     upload: {
       pending_review: 'Upload & send',
@@ -89,6 +92,9 @@ export const invoices = {
     noDocument: 'There is no document on this invoice yet. Upload one from the table above to send it.',
   },
   nl: {
+    draftsTitle: 'Concepten',
+    draftsSubtitle: 'Facturen die u nog niet heeft verstuurd. Druk op Bewerken om er een zelf aan te passen en te versturen.',
+    draftsEmpty: 'Geen concepten. Een factuur die u opslaat zonder te versturen, komt hier te staan.',
     edit: 'Bewerken',
     upload: {
       pending_review: 'Uploaden en versturen',
@@ -175,6 +181,9 @@ export const invoices = {
     noDocument: 'Er staat nog geen document op deze factuur. Upload er een vanuit de tabel hierboven om hem te versturen.',
   },
   pap: {
+    draftsTitle: 'Konseptonan',
+    draftsSubtitle: 'Fakturanan ku bo no a manda ainda. Primi riba Editá pa kambia un bo mes i mand’é.',
+    draftsEmpty: 'No tin konsepto. Un faktura ku bo warda sin mand’é ta aparesé akinan.',
     edit: 'Edita',
     upload: {
       pending_review: 'Subi i manda',

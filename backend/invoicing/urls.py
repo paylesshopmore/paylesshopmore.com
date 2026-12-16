@@ -7,7 +7,7 @@ office and is routed by staff/urls.py, under /api/staff/, behind IsStaff.
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from . import pricing_views, views
+from . import pricing_views, public_link, views
 
 router = DefaultRouter()
 # basename, because get_queryset is overridden and there is no .queryset for
@@ -18,5 +18,7 @@ router.register("invoices", views.InvoiceViewSet, basename="invoice")
 urlpatterns = [
     # The handling-cost rules, for the shipping calculator (public).
     path("pricing/handling/", pricing_views.HandlingFeeView.as_view(), name="pricing-handling"),
+    # The link in the invoice e-mail of a customer without an account.
+    path("invoice-link/<str:token>/", public_link.open_invoice, name="invoice-public-link"),
     *router.urls,
 ]

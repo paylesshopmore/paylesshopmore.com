@@ -258,16 +258,26 @@ describe('opened with the Edit button in the list', () => {
   });
 });
 
+describe('an invoice stuck on "Being read"', () => {
+  it('can still be read again', async () => {
+    getSupplierInvoice.mockResolvedValue({ ...INVOICE, status: 'reading' });
+    renderWithProviders(<SupplierInvoicePanel invoiceId={5} />);
+
+    expect(await screen.findByRole('button', { name: /read again/i })).toBeEnabled();
+  });
+});
+
 describe('the PDF', () => {
   it('jumps to the page an amount was read from', async () => {
     const user = userEvent.setup();
     await open();
-    const frame = () => document.querySelector('object');
+    // Must be an iframe: index.html's policy (object-src 'none') blocks an <object>.
+    const frame = () => document.querySelector('iframe');
     // The PDF is fetched first; the frame appears when it has arrived.
     await waitFor(() => expect(frame()).not.toBeNull());
-    expect(frame().getAttribute('data')).toBe('blob:invoice#page=1');
+    expect(frame().getAttribute('src')).toBe('blob:invoice#page=1');
 
     await user.click(screen.getAllByRole('button', { name: 'Show page 2' })[0]);
-    expect(frame().getAttribute('data')).toBe('blob:invoice#page=2');
+    expect(frame().getAttribute('src')).toBe('blob:invoice#page=2');
   });
 });

@@ -97,6 +97,7 @@ const FloorDevices = lazy(() => import('./pages/Dashboard/FloorDevices'));
 const Mailbox = lazy(() => import('./pages/Dashboard/Mailbox'));
 const Bookings = lazy(() => import('./pages/Dashboard/Bookings'));
 const Invoices = lazy(() => import('./pages/Dashboard/Invoices'));
+const InvoiceDrafts = lazy(() => import('./pages/Dashboard/InvoiceDrafts'));
 // The invoice editor and its settings page carry Bootstrap (scoped to them),
 // so they are their own lazy chunks and nobody else downloads it.
 const InvoiceEditor = lazy(() => import('./pages/Dashboard/invoice/InvoiceEditor'));
@@ -414,6 +415,7 @@ export default function App() {
               <Route path="packages" element={<Packages />} />
               <Route path="bookings" element={<Bookings />} />
               <Route path="invoices" element={<Invoices />} />
+              <Route path="invoice-drafts" element={<InvoiceDrafts />} />
               <Route path="invoices/new" element={<InvoiceEditor />} />
               <Route path="invoices/:id/edit" element={<InvoiceEditor />} />
               <Route path="invoices/settings" element={<InvoiceSettingsPage />} />

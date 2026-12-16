@@ -106,7 +106,9 @@ function Preview({ job, d }) {
   if (state.failed) return <Banner tone="error">{d('previewFailed')}</Banner>;
   if (!state.url) return <Loading inline />;
   if (job.content_type === 'application/pdf') {
-    return <object className={styles.docPreviewFrame} data={state.url} type="application/pdf" aria-label={d('preview')} />;
+    // An <iframe>, not an <object>: the site's Content-Security-Policy
+    // (index.html) has object-src 'none', which leaves an <object> blank.
+    return <iframe className={styles.docPreviewFrame} src={state.url} title={d('preview')} />;
   }
   return <img className={styles.docPreviewImage} src={state.url} alt={d('preview')} />;
 }

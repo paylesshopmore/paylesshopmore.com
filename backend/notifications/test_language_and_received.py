@@ -1,3 +1,4 @@
+from django.test import SimpleTestCase
 """Shipment e-mails in the customer's language, and the "received" notice.
 
 Notifications are e-mailed from a transaction.on_commit hook, so each test
@@ -87,7 +88,7 @@ class ShipmentMailLanguageTests(TestCase):
             context={"invoice_number": "2026-0042", "tracking_number": "PLSM-1001"},
         )
         self.assertEqual(subject_for(notification), "Factuur 2026-0042")
-        self.assertIn("Uw factuur 2026-0042 staat klaar.", body_for(notification))
+        self.assertIn("Uw factuur 2026-0042 staat klaar", body_for(notification))
 
 
 class ReceivedNotificationTests(TestCase):
@@ -143,3 +144,37 @@ class ProfileLanguageTests(ThrottleFreeAPITestCase):
     def test_only_supported_languages(self):
         response = self.client.patch("/api/profile/", {"language": "de"}, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class InvoiceLetterTests(SimpleTestCase):
+    """The words of the e-mail that goes with a sent invoice."""
+
+    def body(self, **context):
+        user = User(first_name="Jan", last_name="Jansen", language="nl")
+        user.set_password("a-usable-password")
+        return body_for(
+            Notification(
+                user=user,
+                kind=Notification.Kind.INVOICE_SENT,
+                context={"invoice_number": "2026-0042", "tracking_number": "PLSM-77", **context},
+            )
+        )
+
+    def test_it_is_the_offices_letter_signed_by_the_employee(self):
+        self.assertTrue(
+            self.body(employee="Chris Molina").startswith(
+                "Geachte Jan Jansen,\n\n"
+                "Bedankt voor het verschepen met Pay Less Shop More.\n\n"
+                "Uw factuur 2026-0042 staat klaar, deze hoort bij zending PLSM-77.\n\n"
+                "Gelieve bij betaling ons zendingsnummer te vermelden.\n\n"
+                "Bij voorbaat dank.\n\n"
+                "Met vriendelijke groet,\n\n"
+                "Chris Molina\n"
+            )
+        )
+
+    def test_without_an_employee_name_the_team_signs(self):
+        self.assertIn("Team Pay Less Shop More", self.body())
+
+    def test_the_customer_is_still_told_where_to_find_the_invoice(self):
+        self.assertIn("/profile#invoices", self.body())

@@ -105,11 +105,19 @@ MESSAGES = {
         "tracking": "Tracking number: {tracking}",
         "invoice_subject": "Invoice {number}",
         "invoice_subject_unnumbered": "Invoice for your shipment",
+        "invoice_hello": "Dear {name},",
+        "invoice_hello_anonymous": "Dear customer,",
+        "invoice_thanks": "Thank you for shipping with Pay Less Shop More.",
         "invoice_ready": "Your invoice {number} is ready.",
         "invoice_ready_unnumbered": "Your invoice is ready.",
-        "invoice_covers": "It covers shipment {tracking}.",
+        "invoice_ready_for": "Your invoice {number} is ready. It belongs to shipment {tracking}.",
+        "invoice_ready_for_unnumbered": "Your invoice is ready. It belongs to shipment {tracking}.",
+        "invoice_mention": "Please mention our shipment number with your payment.",
+        "invoice_in_advance": "Thank you in advance.",
+        "invoice_regards": "Kind regards,",
         "invoice_download": "You can download it from your profile page:",
         "invoice_attached": "You will find it attached to this e-mail.",
+        "invoice_link": "You can also always open it with this link:",
         "invoice_upload": "You can add it to your booking on your profile page:",
         "confirmation_booking": "Booking Number: {booking}",
         "confirmation_upload": "You can upload the document through your Pay Less Shop More account:",
@@ -198,11 +206,19 @@ MESSAGES = {
         "tracking": "Trackingnummer: {tracking}",
         "invoice_subject": "Factuur {number}",
         "invoice_subject_unnumbered": "Factuur voor uw zending",
+        "invoice_hello": "Geachte {name},",
+        "invoice_hello_anonymous": "Geachte klant,",
+        "invoice_thanks": "Bedankt voor het verschepen met Pay Less Shop More.",
         "invoice_ready": "Uw factuur {number} staat klaar.",
         "invoice_ready_unnumbered": "Uw factuur staat klaar.",
-        "invoice_covers": "Deze hoort bij zending {tracking}.",
+        "invoice_ready_for": "Uw factuur {number} staat klaar, deze hoort bij zending {tracking}.",
+        "invoice_ready_for_unnumbered": "Uw factuur staat klaar, deze hoort bij zending {tracking}.",
+        "invoice_mention": "Gelieve bij betaling ons zendingsnummer te vermelden.",
+        "invoice_in_advance": "Bij voorbaat dank.",
+        "invoice_regards": "Met vriendelijke groet,",
         "invoice_download": "U kunt de factuur downloaden op uw profielpagina:",
         "invoice_attached": "U vindt de factuur als bijlage bij deze e-mail.",
+        "invoice_link": "U kunt de factuur ook altijd openen via deze link:",
         "invoice_upload": "U kunt de factuur toevoegen bij uw boeking op uw profielpagina:",
         "confirmation_booking": "Boekingsnummer: {booking}",
         "confirmation_upload": "U kunt het document uploaden via uw Pay Less Shop More-account:",
@@ -282,11 +298,19 @@ MESSAGES = {
         "tracking": "Number di track & trace: {tracking}",
         "invoice_subject": "Faktura {number}",
         "invoice_subject_unnumbered": "Faktura pa bo enbio",
+        "invoice_hello": "Stimá {name},",
+        "invoice_hello_anonymous": "Stimá kliente,",
+        "invoice_thanks": "Danki pa manda ku Pay Less Shop More.",
         "invoice_ready": "Bo faktura {number} ta kla.",
         "invoice_ready_unnumbered": "Bo faktura ta kla.",
-        "invoice_covers": "E ta pa enbio {tracking}.",
+        "invoice_ready_for": "Bo faktura {number} ta kla, e ta pa enbio {tracking}.",
+        "invoice_ready_for_unnumbered": "Bo faktura ta kla, e ta pa enbio {tracking}.",
+        "invoice_mention": "Por fabor menshoná nos number di enbio ora di paga.",
+        "invoice_in_advance": "Danki di antemano.",
+        "invoice_regards": "Ku saludo kordial,",
         "invoice_download": "Bo por baha e faktura for di bo página di perfil:",
         "invoice_attached": "Bo ta haña e faktura aneksá na e e-mail aki.",
+        "invoice_link": "Bo por habri e faktura tambe semper ku e link aki:",
         "invoice_upload": "Bo por agregá e faktura na bo reservashon riba bo página di perfil:",
         "confirmation_booking": "Number di reservashon: {booking}",
         "confirmation_upload": "Bo por karga e dokumento via bo kuenta di Pay Less Shop More:",
@@ -361,48 +385,37 @@ def body_for(notification):
     tracking = _tracking(context)
 
     name = notification.user.get_full_name().strip()
+
+    # The invoice e-mail is the office's own letter, from top to bottom.
+    if notification.kind == Notification.Kind.INVOICE_SENT:
+        return _invoice_body(notification, name)
+
     lines = [copy["hello"].format(name=name) if name else copy["hello_anonymous"], ""]
 
-    if notification.kind == Notification.Kind.INVOICE_SENT:
-        number = context.get("invoice_number")
-        lines.append(
-            copy["invoice_ready"].format(number=number) if number else copy["invoice_ready_unnumbered"]
-        )
-        if tracking:
-            lines.append(copy["invoice_covers"].format(tracking=tracking))
-        if notification.user.has_usable_password():
-            lines += ["", copy["invoice_download"], f"{settings.FRONTEND_URL}/profile#invoices"]
-        else:
-            # They cannot sign in, so a profile link is no use to them: the PDF
-            # is attached (tasks.invoice_attachments), and there is no
-            # preferences page to point at either.
-            lines += ["", copy["invoice_attached"], "", "PayLesShopMore.com"]
-            return "\n".join(lines)
-    else:
-        line = copy["lines"].get(context.get("status"), copy["default_line"])
-        lines.append(_fill(line, context))
-        if context.get("status") == "confirmation_requested":
-            # "Please upload your order confirmation" - which booking it is, where
-            # to upload it, and a polite closing.
-            lines += [
-                "",
-                _fill(copy["confirmation_booking"], context),
-                "",
-                copy["confirmation_upload"],
-                f"{settings.FRONTEND_URL}/profile#bookings",
-                "",
-                copy["confirmation_thanks"],
-                copy["confirmation_team"],
-            ]
-        elif context.get("status") == "invoice_requested":
-            # Not a tracking page: the place to add the invoice is the booking.
-            lines += ["", copy["invoice_upload"], f"{settings.FRONTEND_URL}/profile#bookings"]
-        elif tracking:
-            lines += [
-                "",
-                copy["tracking"].format(tracking=tracking),
-                f"{settings.FRONTEND_URL}/tracking?number={tracking}",
-            ]
+    line = copy["lines"].get(context.get("status"), copy["default_line"])
+    lines.append(_fill(line, context))
+    if context.get("status") == "confirmation_requested":
+        # "Please upload your order confirmation" - which booking it is, where
+        # to upload it, and a polite closing.
+        lines += [
+            "",
+            _fill(copy["confirmation_booking"], context),
+            "",
+            copy["confirmation_upload"],
+            f"{settings.FRONTEND_URL}/profile#bookings",
+            "",
+            copy["confirmation_thanks"],
+            copy["confirmation_team"],
+        ]
+    elif context.get("status") == "invoice_requested":
+        # Not a tracking page: the place to add the invoice is the booking.
+        lines += ["", copy["invoice_upload"], f"{settings.FRONTEND_URL}/profile#bookings"]
+    elif tracking:
+        lines += [
+            "",
+            copy["tracking"].format(tracking=tracking),
+            f"{settings.FRONTEND_URL}/tracking?number={tracking}",
+        ]
 
     lines += [
         "",
@@ -411,5 +424,54 @@ def body_for(notification):
         "",
         "PayLesShopMore.com",
     ]
+
+    return "\n".join(lines)
+
+
+def _invoice_body(notification, name):
+    """The e-mail that goes with a sent invoice, in the office's own words.
+
+    Signed by the member of staff who made the invoice. Under the signature
+    comes the one thing the letter itself does not say: where the invoice is.
+    """
+    copy = _copy(notification)
+    context = notification.context or {}
+    tracking = _tracking(context)
+    number = context.get("invoice_number")
+
+    key = "invoice_ready_for" if tracking else "invoice_ready"
+    if not number:
+        key += "_unnumbered"
+
+    lines = [
+        copy["invoice_hello"].format(name=name) if name else copy["invoice_hello_anonymous"],
+        "",
+        copy["invoice_thanks"],
+        "",
+        copy[key].format(number=number, tracking=tracking),
+        "",
+    ]
+    if tracking:
+        lines += [copy["invoice_mention"], ""]
+    lines += [
+        copy["invoice_in_advance"],
+        "",
+        copy["invoice_regards"],
+        "",
+        # Older notifications, and staff accounts without a name, have no employee.
+        context.get("employee") or copy["confirmation_team"],
+        "",
+    ]
+
+    if notification.user.has_usable_password():
+        lines += [copy["invoice_download"], f"{settings.FRONTEND_URL}/profile#invoices"]
+    else:
+        # They cannot sign in, so the PDF is attached (tasks.invoice_attachments).
+        lines.append(copy["invoice_attached"])
+        if notification.invoice_id:
+            # Imported here: it pulls in the PDF code, which the other e-mails do not need.
+            from invoicing.public_link import link_for
+
+            lines += ["", copy["invoice_link"], link_for(notification.invoice_id)]
 
     return "\n".join(lines)

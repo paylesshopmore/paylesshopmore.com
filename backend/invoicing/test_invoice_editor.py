@@ -23,6 +23,11 @@ from datetime import date
 from decimal import Decimal
 
 from django.core import mail
+from unittest import mock
+from django.core.files.base import ContentFile
+from invoicing.public_link import link_for
+from notifications.messages import body_for
+from notifications.models import Notification
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -1088,3 +1093,76 @@ class WalkInTests(EditorTestCase):
 
         self.assertEqual(invoice.status, Invoice.Status.SENT)
         self.assertFalse([m for m in mail.outbox if "no-email.invalid" in " ".join(m.to)])
+
+
+class DraftsListTests(EditorTestCase):
+    """?status=drafts: what the dashboard's Drafts page lists."""
+
+    def drafts(self):
+        response = self.client.get(reverse("staff-invoice-list"), {"status": "drafts"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return [row["id"] for row in response.data["results"]]
+
+    def test_an_invoice_waiting_for_review_is_a_draft(self):
+        saved = self.compose()
+
+        self.assertEqual(self.drafts(), [saved.data["id"]])
+
+    def test_a_rejected_one_is_a_draft_again(self):
+        saved = self.compose()
+        Invoice.objects.get(pk=saved.data["id"]).reject(self.staff, "Wrong amount.")
+
+        self.assertEqual(self.drafts(), [saved.data["id"]])
+
+    def test_a_sent_one_is_not(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.compose(status="sent")
+
+        self.assertEqual(self.drafts(), [])
+
+    def test_an_uploaded_pdf_is_not(self):
+        saved = self.compose()
+        Invoice.objects.filter(pk=saved.data["id"]).update(composed=False, pdf="invoices/theirs.pdf")
+
+        self.assertEqual(self.drafts(), [])
+
+
+class PublicInvoiceLinkTests(EditorTestCase):
+    """The link in the e-mail of a customer without an account."""
+
+    def setUp(self):
+        super().setUp()
+        with self.captureOnCommitCallbacks(execute=True):
+            saved = self.compose(status="sent")
+        self.invoice = Invoice.objects.get(pk=saved.data["id"])
+        self.invoice.pdf.save("link-test.pdf", ContentFile(b"%PDF-1.4 test"))
+        self.addCleanup(self.invoice.pdf.delete, save=False)
+        self.client.logout()
+        self.client.force_authenticate(user=None)
+
+    def test_it_opens_without_signing_in(self):
+        response = self.client.get(link_for(self.invoice.pk))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.4 test")
+
+    def test_a_made_up_link_opens_nothing(self):
+        url = reverse("invoice-public-link", args=[f"{self.invoice.pk}:made-up"])
+
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_an_invoice_that_is_not_sent_stays_closed(self):
+        Invoice.objects.filter(pk=self.invoice.pk).update(status=Invoice.Status.APPROVED)
+
+        response = self.client.get(link_for(self.invoice.pk))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_the_email_contains_the_link(self):
+        user = self.invoice.package.user
+        user.set_unusable_password()
+        notification = Notification(
+            user=user, invoice=self.invoice, kind=Notification.Kind.INVOICE_SENT, context={}
+        )
+
+        self.assertIn(link_for(self.invoice.pk), body_for(notification))

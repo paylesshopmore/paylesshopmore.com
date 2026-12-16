@@ -70,6 +70,8 @@ def notify_invoice_sent(invoice):
         context={
             "invoice_number": invoice_number(invoice),
             "tracking_number": package.tracking_number,
+            # Signs the e-mail: the member of staff who made the invoice.
+            "employee": invoice.created_by.get_full_name().strip() if invoice.created_by else "",
         },
     )
 

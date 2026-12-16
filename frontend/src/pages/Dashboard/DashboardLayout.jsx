@@ -101,6 +101,8 @@ const GROUPS = [
         icon: ReceiptIcon,
         pill: (o) => o?.invoices?.pending_review,
       },
+      // Our own invoices that are not sent yet, to finish by hand.
+      { to: '/dashboard/invoice-drafts', labelKey: 'dashboard.office.nav.invoiceDrafts', icon: ReceiptIcon },
       {
         to: '/dashboard/documents',
         labelKey: 'dashboard.office.nav.documents',

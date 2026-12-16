@@ -110,14 +110,10 @@ function Preview({ invoice, page, onPage, d }) {
           ))}
         </div>
       )}
-      {/* The page is part of the address, so a click on "p.2" shows page 2. */}
-      <object
-        key={page}
-        className={styles.frame}
-        data={`${state.url}#page=${page}`}
-        type="application/pdf"
-        aria-label={d('preview')}
-      />
+      {/* The page is part of the address, so a click on "p.2" shows page 2.
+          An <iframe>, not an <object>: the site's Content-Security-Policy
+          (index.html) has object-src 'none', which leaves an <object> blank. */}
+      <iframe key={page} className={styles.frame} src={`${state.url}#page=${page}`} title={d('preview')} />
       {invoice.is_scanned && <p className={styles.muted}>{d('scannedNote')}</p>}
     </div>
   );
@@ -1092,7 +1088,10 @@ export default function SupplierInvoicePanel({ invoiceId, startEditing = false, 
             <button
               type="button"
               className={dash.rowButton}
-              disabled={busy || reading || invoice.confirmation.confirmed}
+              // Not disabled while "Being read": a reading that died halfway
+              // stays on that status, and this button is the way out. The
+              // server refuses it while a reading is really still going.
+              disabled={busy || invoice.confirmation.confirmed}
               onClick={() => {
                 if (window.confirm(d('rereadConfirm'))) run(() => rereadSupplierInvoice(invoice.id), d('rereadStarted'));
               }}
