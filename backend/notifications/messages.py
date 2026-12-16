@@ -109,6 +109,7 @@ MESSAGES = {
         "invoice_ready_unnumbered": "Your invoice is ready.",
         "invoice_covers": "It covers shipment {tracking}.",
         "invoice_download": "You can download it from your profile page:",
+        "invoice_attached": "You will find it attached to this e-mail.",
         "invoice_upload": "You can add it to your booking on your profile page:",
         "confirmation_booking": "Booking Number: {booking}",
         "confirmation_upload": "You can upload the document through your Pay Less Shop More account:",
@@ -201,6 +202,7 @@ MESSAGES = {
         "invoice_ready_unnumbered": "Uw factuur staat klaar.",
         "invoice_covers": "Deze hoort bij zending {tracking}.",
         "invoice_download": "U kunt de factuur downloaden op uw profielpagina:",
+        "invoice_attached": "U vindt de factuur als bijlage bij deze e-mail.",
         "invoice_upload": "U kunt de factuur toevoegen bij uw boeking op uw profielpagina:",
         "confirmation_booking": "Boekingsnummer: {booking}",
         "confirmation_upload": "U kunt het document uploaden via uw Pay Less Shop More-account:",
@@ -284,6 +286,7 @@ MESSAGES = {
         "invoice_ready_unnumbered": "Bo faktura ta kla.",
         "invoice_covers": "E ta pa enbio {tracking}.",
         "invoice_download": "Bo por baha e faktura for di bo página di perfil:",
+        "invoice_attached": "Bo ta haña e faktura aneksá na e e-mail aki.",
         "invoice_upload": "Bo por agregá e faktura na bo reservashon riba bo página di perfil:",
         "confirmation_booking": "Number di reservashon: {booking}",
         "confirmation_upload": "Bo por karga e dokumento via bo kuenta di Pay Less Shop More:",
@@ -367,11 +370,14 @@ def body_for(notification):
         )
         if tracking:
             lines.append(copy["invoice_covers"].format(tracking=tracking))
-        lines += [
-            "",
-            copy["invoice_download"],
-            f"{settings.FRONTEND_URL}/profile#invoices",
-        ]
+        if notification.user.has_usable_password():
+            lines += ["", copy["invoice_download"], f"{settings.FRONTEND_URL}/profile#invoices"]
+        else:
+            # They cannot sign in, so a profile link is no use to them: the PDF
+            # is attached (tasks.invoice_attachments), and there is no
+            # preferences page to point at either.
+            lines += ["", copy["invoice_attached"], "", "PayLesShopMore.com"]
+            return "\n".join(lines)
     else:
         line = copy["lines"].get(context.get("status"), copy["default_line"])
         lines.append(_fill(line, context))

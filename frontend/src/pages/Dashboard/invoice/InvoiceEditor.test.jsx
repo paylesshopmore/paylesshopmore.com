@@ -18,6 +18,7 @@ vi.mock('../../../api/invoiceEditor', async (importOriginal) => ({
   ...(await importOriginal()),
   getInvoiceConfig: vi.fn(),
   getShipmentDefaults: vi.fn(),
+  createWalkInShipment: vi.fn(),
   getInvoiceForEditing: vi.fn(),
   getInvoiceHistory: vi.fn(),
   calculateInvoice: vi.fn(),
@@ -124,6 +125,19 @@ describe('InvoiceEditor', () => {
     expect(api.getShipmentDefaults).toHaveBeenCalledWith(100);
     expect(screen.getByText(/from the warehouse’s measurements/)).toBeInTheDocument();
     expect(screen.getByDisplayValue('225,0')).toBeInTheDocument();
+  });
+
+  it('can start an invoice for somebody without an account', async () => {
+    const user = userEvent.setup();
+    api.createWalkInShipment.mockResolvedValue({ id: 555 });
+    renderEditor();
+
+    await user.click(await screen.findByRole('button', { name: '+ Customer without an account' }));
+    await user.type(screen.getByLabelText('Name'), 'Maria');
+    await user.click(screen.getByRole('button', { name: 'Continue to the invoice' }));
+
+    expect(api.createWalkInShipment).toHaveBeenCalledWith(expect.objectContaining({ name: 'Maria' }));
+    await waitFor(() => expect(api.getShipmentDefaults).toHaveBeenCalledWith(555));
   });
 
   it('fills the form from the chosen shipment', async () => {

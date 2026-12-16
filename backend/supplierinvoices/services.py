@@ -28,10 +28,12 @@ NotAllowed = "you are not allowed" (HTTP 403).
 import hashlib
 import logging
 import re
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from docreview import ai
@@ -46,6 +48,11 @@ Action = SupplierInvoiceEvent.Action
 Status = SupplierInvoice.Status
 
 MAX_AUTOMATIC_ATTEMPTS = 3
+# A "Being read" invoice that nobody has touched for this long was abandoned:
+# its worker was restarted or crashed mid-reading (a deploy, a lost database
+# connection). Reading is then allowed to start again, so an invoice can never
+# be stuck for good. The AI call itself times out after 4 minutes.
+READING_STALE_AFTER = timedelta(minutes=10)
 TAX_PERIOD = re.compile(r"^\d{4}-Q[1-4]$")
 
 
@@ -316,7 +323,11 @@ def read(invoice_id, requested_by=None):
     Claimed with a conditional UPDATE so two workers never read the same
     invoice at once.
     """
-    claimed = SupplierInvoice.objects.filter(pk=invoice_id, status=Status.QUEUED).update(status=Status.READING)
+    claimable = Q(status=Status.QUEUED) | Q(status=Status.READING, updated_at__lt=timezone.now() - READING_STALE_AFTER)
+    # updated_at is set by hand: a queryset update() does not touch auto_now fields.
+    claimed = SupplierInvoice.objects.filter(claimable, pk=invoice_id).update(
+        status=Status.READING, updated_at=timezone.now()
+    )
     if not claimed:
         return "skipped"
     invoice = SupplierInvoice.objects.select_related("booking", "order", "customer").get(pk=invoice_id)
@@ -327,16 +338,22 @@ def read(invoice_id, requested_by=None):
             data = handle.read()
         page_texts, page_count = extraction.look_at_pdf(data)
         raw, info = extraction.read_invoice(data, page_texts)
-    except (ai.ExtractionError, OSError) as error:
-        retryable = isinstance(error, ai.ExtractionError) and error.retryable
+        values = extraction.normalise(raw, page_count)
+    except Exception as error:  # noqa: BLE001 - whatever went wrong, never leave it on "Being read"
+        known = isinstance(error, (ai.ExtractionError, OSError))
+        if not known:
+            logger.exception("Supplier invoice %s could not be read.", invoice_id)
+        retryable = (isinstance(error, ai.ExtractionError) and error.retryable) or not known
         will_retry = retryable and invoice.read_attempts < MAX_AUTOMATIC_ATTEMPTS
+        message = (
+            str(error) if known else f"Unexpected problem while reading ({type(error).__name__}). Press Read again."
+        )
         invoice.status = Status.QUEUED if will_retry else Status.FAILED
-        invoice.last_error = str(error)
+        invoice.last_error = message
         invoice.save(update_fields=["status", "last_error", "read_attempts", "updated_at"])
-        record(invoice, Action.READ_FAILED, reason=str(error))
+        record(invoice, Action.READ_FAILED, reason=message)
         return "retry" if will_retry else "done"
 
-    values = extraction.normalise(raw, page_count)
     ocr_text = values.pop("ocr_text")
     values.pop("document_type")
     page_texts = extraction.merge_ocr(page_texts, ocr_text)
@@ -394,7 +411,11 @@ def request_read(invoice_id, actor):
         invoice = _lock(invoice_id)
         if invoice.vat_confirmed:
             raise ReviewError("The recoverable VAT is already confirmed. Withdraw the confirmation first.")
-        if invoice.status in (Status.READING, Status.QUEUED):
+        abandoned = (
+            invoice.status in (Status.READING, Status.QUEUED)
+            and invoice.updated_at < timezone.now() - READING_STALE_AFTER
+        )
+        if invoice.status in (Status.READING, Status.QUEUED) and not abandoned:
             raise ReviewError("The invoice is being read. Try again in a moment.")
         invoice.status = Status.QUEUED
         invoice.save(update_fields=["status", "updated_at"])

@@ -22,6 +22,7 @@ import re
 from datetime import date
 from decimal import Decimal
 
+from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -1004,3 +1005,86 @@ class CounterSettingTests(EditorTestCase):
         with self.assertLogs("staff.invoice_config", level="INFO") as logged:
             self.client.put(reverse(self.URL), {"next_sequence": 40}, format="json")
         self.assertIn("changed from 1 to 40", logged.output[0])
+
+
+class WalkInTests(EditorTestCase):
+    """Invoicing somebody who has no account (invoicing/walk_in.py)."""
+
+    def walk_in(self, **body):
+        body = {"name": "Maria van der Berg", **body}
+        return self.client.post(reverse("staff-invoice-walk-in"), body, format="json")
+
+    def invoice_and_send(self, package):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.compose(customer=package.user_id, package=package.pk, status="sent")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        return Invoice.objects.get(package=package)
+
+    def test_a_name_is_enough(self):
+        response = self.walk_in()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        package = Package.objects.get(pk=response.data["id"])
+        self.assertEqual(package.user.get_full_name(), "Maria van der Berg")
+        self.assertEqual(package.user.role, User.Role.CUSTOMER)
+        self.assertFalse(package.user.has_usable_password())
+
+    def test_the_address_is_on_the_invoice_form(self):
+        package_id = self.walk_in(address="Kaya Grandi 5\nWillemstad").data["id"]
+
+        response = self.client.get(reverse("staff-invoice-compose-defaults"), {"package": package_id})
+
+        self.assertEqual(response.data["bill_to"], "Maria van der Berg\nKaya Grandi 5\nWillemstad")
+
+    def test_two_people_without_an_address_do_not_clash(self):
+        first, second = self.walk_in(), self.walk_in()
+
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED, second.data)
+        users = {Package.objects.get(pk=r.data["id"]).user_id for r in (first, second)}
+        self.assertEqual(len(users), 2)
+
+    def test_a_known_address_uses_the_account_that_is_there(self):
+        response = self.walk_in(email=self.john.email.upper())
+
+        self.assertEqual(Package.objects.get(pk=response.data["id"]).user, self.john)
+
+    def test_a_staff_address_is_refused(self):
+        before = Package.objects.count()
+
+        response = self.walk_in(email=self.admin.email)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Package.objects.count(), before)
+
+    def test_a_name_is_required(self):
+        response = self.walk_in(name="  ")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("name", response.data)
+
+    def test_a_customer_cannot_use_it(self):
+        self.client.force_authenticate(self.john)
+
+        self.assertEqual(self.walk_in().status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_with_an_email_they_get_the_pdf_attached(self):
+        package = Package.objects.get(pk=self.walk_in(email="maria@example.com", language="en").data["id"])
+        mail.outbox.clear()
+
+        self.invoice_and_send(package)
+
+        (message,) = [m for m in mail.outbox if m.to == ["maria@example.com"]]
+        ((filename, content, content_type),) = message.attachments
+        self.assertTrue(filename.endswith(".pdf"))
+        self.assertTrue(content.startswith(b"%PDF"))
+        self.assertIn("attached", message.body)
+        self.assertNotIn("/profile", message.body)
+
+    def test_without_an_email_nothing_is_mailed(self):
+        package = Package.objects.get(pk=self.walk_in().data["id"])
+        mail.outbox.clear()
+
+        invoice = self.invoice_and_send(package)
+
+        self.assertEqual(invoice.status, Invoice.Status.SENT)
+        self.assertFalse([m for m in mail.outbox if "no-email.invalid" in " ".join(m.to)])

@@ -17,6 +17,7 @@ import { request } from '../../../api/client';
 import { listCustomers, listPackages } from '../../../api/staff';
 import { SearchSelect } from './ui';
 import { useInvoiceText } from './useInvoiceText';
+import WalkInForm from './WalkInForm';
 
 // Relation numbers are written PLSM + the customer's number: PLSM0012 -> 12.
 const RELATION_NUMBER = /^PLSM0*(\d{1,9})$/i;
@@ -124,6 +125,7 @@ export default function LookupSection({ form, onPickCustomer, onPickShipment, di
           </div>
         </div>
       )}
+      {!form.invoiceId && <WalkInForm onCreated={onPickShipment} disabled={disabled} />}
     </section>
   );
 }

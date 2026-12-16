@@ -53,6 +53,15 @@ export function getShipmentDefaults(packageId) {
   return request(`/staff/invoices/compose-defaults/?package=${encodeURIComponent(packageId)}`);
 }
 
+/**
+ * A customer and shipment for somebody with no account, so they can be
+ * invoiced. `person` is { name, email, phone, address, language }; only the
+ * name is required. Answers { id } - the new shipment's id.
+ */
+export function createWalkInShipment(person) {
+  return request('/staff/invoices/walk-in/', { method: 'POST', body: person });
+}
+
 /** A saved invoice, in the shape the form uses (does NOT take a new number). */
 export function getInvoiceForEditing(id) {
   return request(`/staff/invoices/${id}/edit/`);

@@ -125,6 +125,12 @@ class SendToWarehouseTests(ThrottleFreeAPITestCase):
         Package.objects.filter(pk=package.pk).update(warehouse_stage=Package.WarehouseStage.MEASURED)
         self.assertTrue(self.patch(booking).json()["shipment"]["ready_to_invoice"])
 
+    def test_ready_to_invoice_without_declared_value_or_package_count(self):
+        booking, package = self.sent_package()
+        Booking.objects.filter(pk=booking.pk).update(value_eur=None, quantity=None)
+        Package.objects.filter(pk=package.pk).update(warehouse_stage=Package.WarehouseStage.MEASURED)
+        self.assertTrue(self.patch(booking).json()["shipment"]["ready_to_invoice"])
+
     def test_the_invoice_starts_from_the_intake_sheet(self):
         booking, package = self.sent_package()
         sheet = IntakeSheet.objects.create(package=package, status=IntakeSheet.Status.RELEASED)

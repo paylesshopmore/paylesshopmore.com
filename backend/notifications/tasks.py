@@ -13,6 +13,8 @@ from celery import shared_task
 from django.core.mail import EmailMessage
 from django.utils import timezone
 
+from invoicing.walk_in import has_real_email
+
 from .messages import body_for, subject_for
 from .models import Notification
 
@@ -65,6 +67,25 @@ def photo_attachments(notification):
     return attachments
 
 
+def invoice_attachments(notification):
+    """The invoice PDF, for a customer who cannot sign in to download it.
+
+    Everybody else gets a link to their profile and no attachment. A PDF that
+    cannot be read raises, so the task fails and is retried: an e-mail saying
+    "your invoice is attached" must not go out without it.
+    """
+    invoice = notification.invoice
+    if notification.kind != Notification.Kind.INVOICE_SENT or invoice is None:
+        return []
+    if notification.user.has_usable_password():
+        return []
+
+    from invoicing.pdf import invoice_number
+
+    with invoice.pdf.open("rb") as handle:
+        return [(f"{invoice_number(invoice)}.pdf", handle.read(), "application/pdf")]
+
+
 def should_email(notification):
     """Whether this notification is one the customer should get mail about.
 
@@ -80,10 +101,12 @@ def should_email(notification):
 
     Invoices are the exception to the preference: an invoice is a document about
     money that the customer is owed a copy of, and "do not send me shipping
-    updates" is not a request to be kept from a bill. They still control it —
-    the e-mail only ever points at the profile page, never attaches the PDF.
+    updates" is not a request to be kept from a bill. The e-mail points at the
+    profile page; only somebody who cannot sign in gets the PDF attached
+    (invoice_attachments above).
     """
-    if not notification.user.email:
+    # Also False for the placeholder address of somebody invoiced without one.
+    if not has_real_email(notification.user):
         return False
 
     if notification.kind == Notification.Kind.INVOICE_SENT:
@@ -149,7 +172,7 @@ def send_notification_email(self, notification_id):
             from_email=None,  # DEFAULT_FROM_EMAIL
             to=[notification.user.email],
         )
-        for attachment in photo_attachments(notification):
+        for attachment in photo_attachments(notification) + invoice_attachments(notification):
             message.attach(*attachment)
         # Failures are raised so the retry above can see them. Without this
         # a dead mail server is silently successful.

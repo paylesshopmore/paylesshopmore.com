@@ -20,12 +20,14 @@ Plus: the money maths on its own, the rules for who may confirm, ownership
 """
 
 import io
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
@@ -1225,3 +1227,40 @@ class EmailUploadTests(InvoiceCase):
         services.set_visibility(invoice.pk, self.admin, True)
         invoice.refresh_from_db()
         self.assertIsNone(invoice.confirmed_recoverable)
+
+
+# ------------------------------------------------ an invoice is never stuck "Being read"
+
+
+class StuckReadingTests(InvoiceCase):
+    def test_an_unexpected_error_marks_it_failed_instead_of_leaving_it_on_being_read(self):
+        self.client.force_authenticate(self.customer)
+        with mock.patch.object(extraction, "read_invoice", side_effect=RuntimeError("boom")):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(
+                    reverse("my-order-documents", args=[self.booking.pk, self.order.pk]),
+                    {"kind": "invoice", "file": SimpleUploadedFile("a.pdf", text_pdf(INVOICE_LINES))},
+                    format="multipart",
+                )
+        invoice = SupplierInvoice.objects.get()
+        self.assertNotEqual(invoice.status, SupplierInvoice.Status.READING)
+        self.assertIn("Unexpected problem", invoice.last_error)
+        self.assertTrue(invoice.events.filter(action="read_failed").exists())
+
+    def test_an_abandoned_reading_can_be_started_again(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES))
+        stale = timezone.now() - timedelta(minutes=30)
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.READING, updated_at=stale)
+
+        with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)):
+            with self.captureOnCommitCallbacks(execute=True):
+                services.request_read(invoice.pk, self.office)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, SupplierInvoice.Status.NEEDS_REVIEW)
+        self.assertEqual(invoice.supplier_name, "Acme BV")
+
+    def test_a_reading_in_progress_is_not_started_twice(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES))
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.READING)
+        with self.assertRaises(services.ReviewError):
+            services.request_read(invoice.pk, self.office)

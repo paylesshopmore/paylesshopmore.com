@@ -4,6 +4,7 @@ Mixed into staff.views.InvoiceViewSet, so every route below lives under
 /api/staff/invoices/ and is behind IsStaff (admins and office workers) like
 the rest of the invoice queue. Deleting is narrower: admins only.
 
+    POST   walk-in/                         a shipment for somebody with no account
     GET    compose-defaults/?package=<id>  what the form starts with
     POST   calculate/                       "Bereken factuur": the server's totals
     POST   preview/                         the PDF, drawn without saving
@@ -52,6 +53,7 @@ from invoicing.serializers import (
     StaffInvoiceSerializer,
 )
 from invoicing.services import ensure_invoice_for_package
+from invoicing.walk_in import WalkInSerializer
 
 # The fields of a composed invoice that come from its shipment, filled in when
 # an automatically raised invoice is first opened in the editor (adoptable).
@@ -146,6 +148,18 @@ class InvoiceEditorMixin:
             self.base_queryset().get(pk=invoice.pk),
             context=self.get_serializer_context(),
         ).data
+
+    # ---- somebody without an account ----------------------------------------
+
+    @action(detail=False, methods=["post"], url_path="walk-in")
+    def walk_in(self, request):
+        """Make the customer and the shipment an invoice needs, for a person
+        who has no account (invoicing/walk_in.py). Answers with the shipment's
+        id; the editor then picks it like any other shipment."""
+        body = WalkInSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        package = body.save()
+        return Response({"id": package.pk}, status=http_status.HTTP_201_CREATED)
 
     # ---- reading -----------------------------------------------------------
 
