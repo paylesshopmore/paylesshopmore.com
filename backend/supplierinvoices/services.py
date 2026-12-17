@@ -79,8 +79,17 @@ def record(invoice, action, actor=None, *, field="", before=None, after=None, re
     )
 
 
+def _lock_queryset():
+    # of=("self",): lock the invoice row only. booking, order and customer are optional
+    # (nullable) links, so they are joined with LEFT JOINs, and PostgreSQL refuses
+    # "FOR UPDATE" on the nullable side of an outer join ("FOR UPDATE cannot be applied
+    # to the nullable side of an outer join"). SQLite, which the tests use, has no row
+    # locks and never complains - so this only ever failed on the real database.
+    return SupplierInvoice.objects.select_for_update(of=("self",)).select_related("booking", "order", "customer")
+
+
 def _lock(invoice_id):
-    return SupplierInvoice.objects.select_for_update().select_related("booking", "order", "customer").get(pk=invoice_id)
+    return _lock_queryset().get(pk=invoice_id)
 
 
 def can_confirm_vat(user):

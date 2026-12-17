@@ -1508,6 +1508,29 @@ class ReadingReliabilityTests(InvoiceCase):
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
 
+    def test_the_row_lock_covers_only_the_invoice_not_its_optional_links(self):
+        # PostgreSQL: "FOR UPDATE cannot be applied to the nullable side of an outer join".
+        # SQLite cannot show that error, so check what we ask for: the lock is limited to
+        # the invoice, while the optional links (booking, order, customer) are still joined.
+        query = services._lock_queryset().query
+        self.assertEqual(query.select_for_update_of, ("self",))
+        nullable = {name for name in query.select_related if SupplierInvoice._meta.get_field(name).null}
+        self.assertEqual(nullable, {"booking", "order", "customer"})
+
+    def test_read_again_works_on_an_invoice_without_booking_order_or_customer(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(order=None)
+        self.client.force_authenticate(self.office)
+        with self.captureOnCommitCallbacks(execute=True):
+            with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)):
+                response = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/", {}, format="json")
+        self.assertEqual(response.status_code, 202, response.data)
+        invoice.refresh_from_db()
+        self.assertEqual(
+            (invoice.status, invoice.supplier_name, invoice.invoice_number), (SupplierInvoice.Status.NEEDS_REVIEW, "Acme BV", invoice.invoice_number)
+        )
+        self.assertTrue(invoice.invoice_number and invoice.total_incl is not None and invoice.invoice_date)
+
     def test_two_readings_of_one_invoice_never_run_at_once(self):
         invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
         SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.QUEUED, read_attempts=0)
