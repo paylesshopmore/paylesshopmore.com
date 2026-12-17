@@ -16,6 +16,7 @@ import { renderWithProviders } from '../../../test/utils';
 import {
   acknowledgeSupplierInvoiceFlag,
   confirmSupplierVat,
+  editSupplierInvoiceFields,
   getSupplierEvidenceCandidates,
   getSupplierInvoice,
   rereadSupplierInvoice,
@@ -364,6 +365,17 @@ describe('customer and booking', () => {
     getSupplierInvoice.mockResolvedValue({ ...INVOICE, can_confirm_vat: false });
     await open();
     expect(screen.queryByRole('button', { name: 'Assign or move' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the currency', () => {
+  it('offers one click to set a missing currency to euro', async () => {
+    const user = userEvent.setup();
+    getSupplierInvoice.mockResolvedValue({ ...INVOICE, currency: '', status: 'needs_review', confirmation: { ...INVOICE.confirmation, confirmed: false } });
+    editSupplierInvoiceFields.mockResolvedValue({ ...INVOICE, currency: 'EUR' });
+    await open();
+    await user.click(await screen.findByRole('button', { name: 'Set to € EUR' }));
+    expect(editSupplierInvoiceFields).toHaveBeenCalledWith(5, { currency: 'EUR' }, '');
   });
 });
 

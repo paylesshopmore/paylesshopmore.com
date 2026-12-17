@@ -2243,3 +2243,20 @@ class OverviewTests(InvoiceCase):
         for user in (self.customer, None):
             self.client.force_authenticate(user)
             self.assertIn(self.client.get("/api/staff/supplier-invoices/totals/").status_code, (401, 403))
+
+
+class CurrencyEditTests(InvoiceCase):
+    def test_staff_can_set_the_currency_by_code_or_by_symbol_and_it_is_logged(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), fake=answer(currency=""))
+        self.assertEqual(invoice.currency, "")
+        for typed, stored in (("€", "EUR"), ("usd", "USD"), ("£", "GBP"), ("", "")):
+            response = self.staff_post(f"{invoice.pk}/fields/", {"changes": {"currency": typed}})
+            self.assertEqual(response.status_code, 200, response.data)
+            invoice.refresh_from_db()
+            self.assertEqual(invoice.currency, stored)
+        self.assertIn("field_edited", event_actions(invoice))
+
+    def test_something_that_is_not_a_currency_is_refused(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES))
+        for typed in ("euro", "¥¥", "12"):
+            self.assertEqual(self.staff_post(f"{invoice.pk}/fields/", {"changes": {"currency": typed}}).status_code, 400)

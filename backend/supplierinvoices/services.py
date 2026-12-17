@@ -693,6 +693,7 @@ TEXT_FIELDS = {
     "order_reference": 100,
 }
 # Changing any of these changes the money, so it is not allowed once VAT is confirmed.
+CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "US$": "USD", "£": "GBP"}
 MONEY_AFFECTING = (*MONEY_FIELDS, "lines", "vat_breakdown", "kind", "currency")
 EDITABLE = (*TEXT_FIELDS, *MONEY_FIELDS, "invoice_date", "currency", "kind", "lines", "vat_breakdown", "amount_pages")
 
@@ -722,6 +723,8 @@ def _clean_value(name, value, invoice):
             raise ReviewError("invoice_date: use the form YYYY-MM-DD.") from None
     if name == "currency":
         text = (value or "").strip().upper() if isinstance(value, str) else ""
+        # A person may type the symbol: it is turned into its code. Anything unclear stays refused below.
+        text = CURRENCY_SYMBOLS.get(text, text)
         if text and not re.fullmatch(r"[A-Z]{3}", text):
             raise ReviewError("currency: use a three-letter code such as EUR.")
         return text

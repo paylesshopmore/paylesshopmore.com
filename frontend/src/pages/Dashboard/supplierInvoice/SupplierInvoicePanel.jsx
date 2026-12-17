@@ -78,6 +78,15 @@ function StatusTag({ info, d }) {
     </span>
   );
 }
+// The currencies offered in the form. The invoice's own value is always kept, even when it is not in this list.
+const CURRENCIES = [
+  ['EUR', '€'],
+  ['USD', '$'],
+  ['GBP', '£'],
+  ['ANG', 'ƒ'],
+  ['AWG', 'ƒ'],
+  ['SRD', '$'],
+];
 const AMOUNTS = [
   ['total_excl', 'amountExcl'],
   ['total_vat', 'amountVat'],
@@ -379,7 +388,25 @@ function Extraction({ invoice, startEditing, busy, onSave, onPage, d }) {
       <div className={styles.section} ref={formTop}>
         <h3>{d('editTitle')}</h3>
         <div className={styles.formGrid}>
-          {TEXT_FIELDS.map((name) => (
+          {TEXT_FIELDS.map((name) =>
+            name === 'currency' ? (
+              <label key={name}>
+                {d(`field.${name}`)}
+                <select
+                  className={dash.docInput}
+                  value={values.currency}
+                  onChange={(event) => setValues({ ...values, currency: event.target.value })}
+                >
+                  <option value="">{d('currencyNotSet')}</option>
+                  {values.currency && !CURRENCIES.some(([code]) => code === values.currency) && (
+                    <option value={values.currency}>{values.currency}</option>
+                  )}
+                  {CURRENCIES.map(([code, symbol]) => (
+                    <option key={code} value={code}>{`${symbol} ${code}`}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
             <label key={name}>
               {d(`field.${name}`)}
               <input
@@ -389,7 +416,8 @@ function Extraction({ invoice, startEditing, busy, onSave, onPage, d }) {
                 onChange={(event) => setValues({ ...values, [name]: event.target.value })}
               />
             </label>
-          ))}
+            ),
+          )}
           <label>
             {d('field.kind')}
             <select
@@ -551,6 +579,20 @@ function Extraction({ invoice, startEditing, busy, onSave, onPage, d }) {
               <td>
                 {invoice[name] || <span className={styles.waiting}>{d('missing')}</span>}
                 {invoice[name] ? <StatusTag info={invoice.field_status?.[name]} d={d} /> : null}
+                {name === 'currency' && !invoice[name] && !locked && (
+                  <>
+                    {' '}
+                    {/* The usual case in one click: the invoice is in euros. The change is logged like any edit. */}
+                    <button
+                      type="button"
+                      className={dash.linkButton}
+                      disabled={busy}
+                      onClick={() => onSave({ currency: 'EUR' }, '')}
+                    >
+                      {d('setEuro')}
+                    </button>
+                  </>
+                )}
               </td>
             </tr>
           ))}
