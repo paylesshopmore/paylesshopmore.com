@@ -1471,6 +1471,43 @@ class ReadingReliabilityTests(InvoiceCase):
                 again = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/", {}, format="json")
         self.assertEqual(again.status_code, 202)
 
+    def test_read_again_on_a_failed_invoice_is_accepted_and_the_history_shows_it(self):
+        # Regression: pressing Read again on "Reading failed" returned a 500 on the server.
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
+        self.client.force_authenticate(self.office)
+        with self.captureOnCommitCallbacks(execute=True):
+            with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)):
+                response = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/", {}, format="json")
+        self.assertEqual(response.status_code, 202, response.data)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, SupplierInvoice.Status.NEEDS_REVIEW)
+        self.assertEqual(event_actions(invoice)[-2:], ["read_started", "read"])
+
+    def test_a_crash_while_starting_a_reading_is_a_clear_500_and_is_in_the_history(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        before = event_actions(invoice).count("read_failed")
+        self.client.force_authenticate(self.office)
+        with self.assertLogs("supplierinvoices.views", level="ERROR") as logged:
+            with mock.patch.object(services, "_lock", side_effect=RuntimeError("boom")):
+                response = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/", {}, format="json")
+        self.assertEqual(response.status_code, 500)
+        self.assertIn("did not do this", response.data["detail"])
+        self.assertNotIn("boom", str(response.data))
+        self.assertIn("RuntimeError", "\n".join(logged.output))  # the traceback is in the log
+        self.assertEqual(event_actions(invoice).count("read_failed"), before + 1)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)  # unchanged
+
+    def test_the_extraction_cannot_be_called_correct_while_the_reading_has_failed(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        self.client.force_authenticate(self.office)
+        response = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/review/", {}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("no extraction to confirm", response.data["detail"])
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
+
     def test_two_readings_of_one_invoice_never_run_at_once(self):
         invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
         SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.QUEUED, read_attempts=0)

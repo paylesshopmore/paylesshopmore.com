@@ -207,6 +207,7 @@ export const supplierInvoices = {
     system: 'System',
     done: 'Done.',
     actionFailed: 'That did not work.',
+    actionServerError: 'The server hit an error and did not do this. Nothing was changed. Try once more; if it happens again, tell a developer the time it happened.',
     actionUnavailable: 'The server did not answer in time. Reload this page and look at the history below. If the invoice is still "Being read", wait a minute and press Read again.',
   },
   nl: {
@@ -406,6 +407,7 @@ export const supplierInvoices = {
     system: 'Systeem',
     done: 'Gelukt.',
     actionFailed: 'Dat is niet gelukt.',
+    actionServerError: 'De server had een fout en heeft dit niet uitgevoerd. Er is niets gewijzigd. Probeer het nog eens; blijft het gebeuren, geef dan het tijdstip door aan een ontwikkelaar.',
     actionUnavailable: 'De server antwoordde niet op tijd. Laad de pagina opnieuw en bekijk de geschiedenis hieronder. Staat de factuur nog op "Wordt gelezen", wacht dan een minuut en druk op Opnieuw lezen.',
   },
   pap: {
@@ -605,6 +607,7 @@ export const supplierInvoices = {
     system: 'Sistema',
     done: 'Hecho.',
     actionFailed: 'Esei no a traha.',
+    actionServerError: 'E sirbidó a tin un error i no a hasi esaki. Nada no a kambia. Purba un biaha mas; si e sigui pasa, bisa un programadó ki ora a pasa.',
     actionUnavailable: 'E sirbidó no a kontestá na tempu. Karga e página di nobo i wak e historial ariba. Si e fakturá ta ainda \'Ta wòrdu lesá\', warda un minüt i primi Lesa di nobo.',
   },
 };

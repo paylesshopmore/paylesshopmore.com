@@ -64,11 +64,13 @@ const LINE_CELLS = ['description', 'quantity', 'unit_price', 'discount', 'net_am
 const ROW_CELLS = ['rate', 'base', 'vat', 'page'];
 
 /** The server's own sentence for a refusal, or a general one. */
-function problem(err, fallback, unavailable) {
+function problem(err, fallback, unavailable, serverError) {
   // The server's own sentence when it gave one (a refusal). No sentence at all
   // means the server never answered properly (a timeout, a restart): say that,
   // and what to do, instead of a bare "That did not work".
   if (err?.fields?.detail) return err.fields.detail;
+  // A 500 is a bug on the server (it DID answer); no answer, 502, 503 or 504 is a timeout.
+  if (serverError && err?.status === 500) return serverError;
   if (unavailable && (err?.status == null || err.status >= 500)) return unavailable;
   return fallback;
 }
@@ -1047,7 +1049,7 @@ export default function SupplierInvoicePanel({ invoiceId, startEditing = false, 
         onChanged?.();
         return true;
       } catch (err) {
-        setMessage({ tone: 'error', text: problem(err, d('actionFailed'), d('actionUnavailable')) });
+        setMessage({ tone: 'error', text: problem(err, d('actionFailed'), d('actionUnavailable'), d('actionServerError')) });
         return false;
       } finally {
         setBusy(false);
@@ -1085,7 +1087,7 @@ export default function SupplierInvoicePanel({ invoiceId, startEditing = false, 
             <button
               type="button"
               className={dash.primaryButton}
-              disabled={busy || invoice.status === 'reviewed' || reading}
+              disabled={busy || invoice.status === 'reviewed' || invoice.status === 'failed' || reading}
               onClick={() => run(() => markSupplierInvoiceReviewed(invoice.id), d('markedChecked'))}
             >
               {d('markChecked')}

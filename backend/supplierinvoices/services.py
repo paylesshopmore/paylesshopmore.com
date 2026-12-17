@@ -452,6 +452,16 @@ def _timings_text(timings, started):
     return ", ".join(parts)
 
 
+def note_failed_attempt(invoice_id, actor, reason):
+    """Write a failed request to the history. Never raises: it runs while handling another error."""
+    try:
+        invoice = SupplierInvoice.objects.filter(pk=invoice_id).first()
+        if invoice is not None:
+            record(invoice, Action.READ_FAILED, actor, reason=reason)
+    except Exception:  # noqa: BLE001 - the original error is already in the log
+        logger.exception("The failed attempt on supplier invoice %s could not be written to the history.", invoice_id)
+
+
 INTERRUPTED_READ_ERROR = (
     "The reading was interrupted (the server restarted or ran out of time). Press Read again."
 )
@@ -741,6 +751,9 @@ def mark_reviewed(invoice_id, actor):
         invoice = _lock(invoice_id)
         if invoice.status in (Status.QUEUED, Status.READING):
             raise ReviewError("The invoice is still being read.")
+        if invoice.status == Status.FAILED or not invoice.original_extraction:
+            # Nothing was read, so there is no extraction to call correct (and no "not found" list to judge it by).
+            raise ReviewError("The reading failed, so there is no extraction to confirm. Press Read again.")
         blockers = checks.open_blockers(invoice)
         if blockers:
             raise ReviewError(f"{len(blockers)} point(s) still need attention: {blockers[0]['message']}")

@@ -37,6 +37,7 @@ answers 404, the same as one that does not exist.
 """
 
 import io
+import logging
 
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
@@ -55,9 +56,18 @@ from staff.permissions import IsStaff
 from . import reports, serializers, services
 from .models import SupplierInvoice
 
+logger = logging.getLogger(__name__)
 
-def _answer(call):
-    """Run a service action; turn its errors into 400 / 403 answers."""
+
+def _answer(call, on_crash=None):
+    """Run a service action; turn its errors into 400 / 403 answers.
+
+    Anything unexpected is logged WITH its traceback and answered as a 500 that
+    carries a short sentence (never the error itself), so the page can show it
+    instead of an HTML error page. `on_crash` lets the caller write the failed
+    attempt to the history: the action's own transaction was rolled back, so it
+    cannot have written it.
+    """
     try:
         return call()
     except services.NotAllowed as error:
@@ -66,6 +76,14 @@ def _answer(call):
         return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
     except SupplierInvoice.DoesNotExist:
         raise Http404 from None
+    except Exception:  # noqa: BLE001 - the traceback goes to the log, not to the person
+        logger.exception("A supplier invoice action failed.")
+        if on_crash is not None:
+            on_crash()
+        return Response(
+            {"detail": "The server hit an error and did not do this. Nothing was changed."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
 
 def _upload_inputs(request):
@@ -247,7 +265,12 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
             response.status_code = status.HTTP_202_ACCEPTED
             return response
 
-        return _answer(accepted)
+        return _answer(
+            accepted,
+            on_crash=lambda: services.note_failed_attempt(
+                int(pk), request.user, "Read again could not be started (server error). Nothing was changed."
+            ),
+        )
 
     @action(detail=True, methods=["post"])
     def order(self, request, pk=None):
