@@ -207,6 +207,7 @@ export const supplierInvoices = {
     system: 'System',
     done: 'Done.',
     actionFailed: 'That did not work.',
+    actionUnavailable: 'The server did not answer in time. Reload this page and look at the history below. If the invoice is still "Being read", wait a minute and press Read again.',
   },
   nl: {
     title: 'Leveranciersfacturen',
@@ -405,6 +406,7 @@ export const supplierInvoices = {
     system: 'Systeem',
     done: 'Gelukt.',
     actionFailed: 'Dat is niet gelukt.',
+    actionUnavailable: 'De server antwoordde niet op tijd. Laad de pagina opnieuw en bekijk de geschiedenis hieronder. Staat de factuur nog op "Wordt gelezen", wacht dan een minuut en druk op Opnieuw lezen.',
   },
   pap: {
     title: 'Fakturanan di furnidó',
@@ -603,5 +605,6 @@ export const supplierInvoices = {
     system: 'Sistema',
     done: 'Hecho.',
     actionFailed: 'Esei no a traha.',
+    actionUnavailable: 'E sirbidó no a kontestá na tempu. Karga e página di nobo i wak e historial ariba. Si e fakturá ta ainda \'Ta wòrdu lesá\', warda un minüt i primi Lesa di nobo.',
   },
 };

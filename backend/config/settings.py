@@ -1204,6 +1204,10 @@ if SENTRY_DSN:
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 # Any OpenAI model that reads PDFs and images and supports structured outputs.
 DOCUMENT_AI_MODEL = os.environ.get("DOCUMENT_AI_MODEL", "gpt-5.5")
+# Seconds one supplier-invoice reading may wait for the AI before it counts as
+# failed (supplierinvoices/extraction.py). The OpenAI library's own retries are
+# switched off there: reading has its own, limited, recorded ones.
+SUPPLIER_INVOICE_AI_TIMEOUT = float(os.environ.get("SUPPLIER_INVOICE_AI_TIMEOUT", "150"))
 # Read every document customers upload (receipts, booking attachments) by
 # itself. On by default when a key is set; set to 0 to only read documents
 # that staff upload or that arrive by e-mail.

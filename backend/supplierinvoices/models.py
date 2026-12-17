@@ -277,6 +277,7 @@ class SupplierInvoiceEvent(models.Model):
 
     class Action(models.TextChoices):
         RECEIVED = "received", "Received"
+        READ_STARTED = "read_started", "Reading started"
         READ = "read", "Read by AI"
         READ_FAILED = "read_failed", "Reading failed"
         FIELD_EDITED = "field_edited", "Field edited"

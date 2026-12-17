@@ -20,11 +20,13 @@ Plus: the money maths on its own, the rules for who may confirm, ownership
 """
 
 import io
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -162,12 +164,14 @@ class InvoiceCase(BookingWithOrdersTestCase):
         self.order.order_number = "ORD-555"
         self.order.save()
 
-    def upload(self, pdf, *, fake=None, order=None, name="factuur.pdf", user=None):
+    def upload(self, pdf, *, fake=None, order=None, name="factuur.pdf", user=None, error=None):
         """The customer uploads a PDF invoice on a store row; the reader (faked) runs."""
         order = order or self.order
         self.client.force_authenticate(user or self.customer)
         fake = fake if fake is not None else answer()
-        with mock.patch.object(extraction, "read_invoice", return_value=(fake, INFO)):
+        # `error`: the reader fails with this instead of answering.
+        reader = {"side_effect": error} if error else {"return_value": (fake, INFO)}
+        with mock.patch.object(extraction, "read_invoice", **reader):
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.client.post(
                     reverse("my-order-documents", args=[order.booking_id, order.pk]),
@@ -379,9 +383,10 @@ class UploadTests(InvoiceCase):
         invoice.save()
         error = ExtractionError("busy", retryable=True)
         with mock.patch.object(extraction, "read_invoice", side_effect=error):
-            self.assertEqual(services.read(invoice.pk), "retry")
-            self.assertEqual(services.read(invoice.pk), "retry")
-            self.assertEqual(services.read(invoice.pk), "done")
+            # A person pressed "Read again" (an automatic reading never replaces a reading).
+            self.assertEqual(services.read(invoice.pk, requested_by=self.office), "retry")
+            self.assertEqual(services.read(invoice.pk, requested_by=self.office), "retry")
+            self.assertEqual(services.read(invoice.pk, requested_by=self.office), "done")
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
         self.assertEqual(invoice.read_attempts, 3)
@@ -1311,3 +1316,209 @@ class BackgroundReadingTests(SimpleTestCase):
         ):
             services._read_on_thread(7)
         connection.close.assert_called_once()
+
+
+# ------------------------------------------------- reading can never get stuck
+
+
+def event_actions(invoice):
+    return list(invoice.events.order_by("pk").values_list("action", flat=True))
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA)
+class ReadingReliabilityTests(InvoiceCase):
+    """Every reading ends on "Needs review" or "Reading failed", and says so in the history."""
+
+    def stuck(self, minutes=20):
+        """An invoice that was never read, sitting on "Being read" since `minutes` ago."""
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(
+            status=SupplierInvoice.Status.READING,
+            read_attempts=1,
+            updated_at=timezone.now() - timedelta(minutes=minutes),
+        )
+        return SupplierInvoice.objects.get(pk=invoice.pk)
+
+    def test_a_successful_reading_is_recorded_from_start_to_finish(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES))
+        self.assertEqual(invoice.status, SupplierInvoice.Status.NEEDS_REVIEW)
+        self.assertEqual(event_actions(invoice), ["received", "read_started", "read"])
+        self.assertEqual(invoice.supplier_name, "Acme BV")
+        self.assertTrue(invoice.original_extraction)
+
+    def test_an_ai_error_ends_on_reading_failed_with_a_clear_message_and_no_missing_field_warnings(self):
+        invoice = self.upload(
+            text_pdf(INVOICE_LINES), error=ExtractionError("The AI service rejected our API key. Check OPENAI_API_KEY.")
+        )
+        self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
+        self.assertEqual(invoice.last_error, "The AI service rejected our API key. Check OPENAI_API_KEY.")
+        self.assertEqual(event_actions(invoice), ["received", "read_started", "read_failed"])
+        # Nothing was invented, and nothing is reported "not found" about a reading that never happened.
+        self.assertEqual((invoice.supplier_name, invoice.total_incl, invoice.original_extraction), ("", None, {}))
+        self.assertEqual(invoice.flags, [])
+
+    def test_retries_are_limited_and_each_one_is_recorded(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("busy", retryable=True))
+        self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
+        self.assertEqual(invoice.read_attempts, services.MAX_AUTOMATIC_ATTEMPTS)
+        actions = event_actions(invoice)
+        self.assertEqual(actions.count("read_started"), services.MAX_AUTOMATIC_ATTEMPTS)
+        self.assertEqual(actions.count("read_failed"), services.MAX_AUTOMATIC_ATTEMPTS)
+
+    @override_settings(OPENAI_API_KEY="test-key", SUPPLIER_INVOICE_AI_TIMEOUT=7)
+    def test_a_timeout_is_a_retryable_failure_and_the_library_does_not_retry_on_its_own(self):
+        import openai
+
+        client = mock.MagicMock()
+        client.responses.create.side_effect = openai.APITimeoutError(request=mock.MagicMock())
+        with mock.patch("openai.OpenAI", return_value=client) as factory:
+            with self.assertRaises(ExtractionError) as caught:
+                extraction.read_invoice(b"%PDF", [{"page": 1, "text": "x", "source": "layer"}])
+        self.assertTrue(caught.exception.retryable)
+        self.assertEqual(factory.call_args.kwargs["timeout"], 7)
+        self.assertEqual(factory.call_args.kwargs["max_retries"], 0)
+
+    @override_settings(OPENAI_API_KEY="test-key")
+    def test_an_answer_that_is_not_valid_json_is_a_retryable_failure(self):
+        client = mock.MagicMock()
+        client.responses.create.return_value = SimpleNamespace(
+            model="m", usage=None, output=[], status="completed", output_text="{not json"
+        )
+        with mock.patch("openai.OpenAI", return_value=client):
+            with self.assertRaises(ExtractionError) as caught:
+                extraction.read_invoice(b"%PDF", [{"page": 1, "text": "x", "source": "layer"}])
+        self.assertTrue(caught.exception.retryable)
+        self.assertIn("not valid JSON", str(caught.exception))
+
+    def test_a_missing_key_is_a_clear_failure_that_does_not_show_a_key(self):
+        with override_settings(OPENAI_API_KEY=""):
+            with self.assertRaises(ExtractionError) as caught:
+                extraction.read_invoice(b"%PDF", [])
+        self.assertIn("OPENAI_API_KEY is missing", str(caught.exception))
+        self.assertNotIn("sk-", str(caught.exception))
+
+    def test_a_stored_file_that_cannot_be_opened_fails_with_a_safe_message(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        invoice.file.storage.delete(invoice.file.name)
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.QUEUED)
+        self.assertEqual(services.read(invoice.pk), "done")
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
+        self.assertEqual(invoice.last_error, services.UNREADABLE_FILE_ERROR)
+        # No path, no storage details for the screen.
+        self.assertNotIn(invoice.file.name, invoice.last_error)
+
+    def test_a_crash_after_the_ai_answered_no_longer_leaves_it_on_being_read(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.QUEUED, read_attempts=0)
+        with (
+            mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)),
+            mock.patch.object(services, "refresh", side_effect=RuntimeError("secret detail /app/private/path")),
+            self.assertLogs("supplierinvoices.services", level="ERROR") as logged,
+        ):
+            outcomes = [services.read(invoice.pk) for _ in range(services.MAX_AUTOMATIC_ATTEMPTS)]
+        self.assertEqual(outcomes, ["retry", "retry", "done"])
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, SupplierInvoice.Status.FAILED)
+        self.assertEqual(invoice.last_error, services.UNEXPECTED_READ_ERROR)
+        self.assertNotIn("secret detail", invoice.last_error)
+        # The technical error is in the server log, for a developer.
+        self.assertIn("RuntimeError", "\n".join(logged.output))
+        # The half-saved reading was rolled back: no invented values, no first reading.
+        self.assertEqual((invoice.supplier_name, invoice.original_extraction), ("", {}))
+
+    def test_read_again_rescues_an_invoice_stuck_on_being_read(self):
+        invoice = self.stuck(minutes=20)
+        self.client.force_authenticate(self.office)
+        with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/", {}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, SupplierInvoice.Status.NEEDS_REVIEW)
+        self.assertEqual(invoice.supplier_name, "Acme BV")
+        self.assertIn("read", event_actions(invoice))
+
+    def test_read_again_is_refused_while_a_reading_is_really_going_on(self):
+        invoice = self.stuck(minutes=1)
+        response = self.staff_post(f"{invoice.pk}/reread/", {})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("being read", response.data["detail"])
+
+    def test_only_staff_can_read_again(self):
+        invoice = self.stuck()
+        self.assertEqual(self.staff_post(f"{invoice.pk}/reread/", {}, user=self.customer).status_code, 403)
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/").status_code, (401, 403))
+
+    def test_an_automatic_reading_never_replaces_a_reading_staff_may_have_edited(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES))
+        services.edit_fields(invoice.pk, self.office, {"supplier_name": "Corrected BV"}, "typo")
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.QUEUED)
+        with mock.patch.object(extraction, "read_invoice", return_value=(answer(supplier_name="Other"), INFO)) as ai_call:
+            self.assertEqual(services.read(invoice.pk), "skipped")
+        ai_call.assert_not_called()
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.supplier_name, "Corrected BV")
+        # The first reading is still exactly what the AI first said.
+        self.assertEqual(invoice.original_extraction["supplier_name"], "Acme BV")
+
+    def test_a_dutch_invoice_with_21_percent_btw_is_read_and_checked(self):
+        lines = [
+            "Stage Roads International B.V.   Factuur   Factuurnummer 260108616",
+            "Factuurdatum 8 december 2026   Bestelnummer ORD-555",
+            "Artikelnummer  Artikel  Aantal  Stukprijs  BTW  Totaal",
+            "FX56-L200  Fortex lasbril  25  100,00  21 %  2.500,00",
+            "Subtotaal 2.500,00   Totaal excl. BTW 2.500,00   BTW 21 % 525,00   Totaal 3.025,00",
+        ]
+        dutch = answer(
+            supplier_name="Stage Roads International B.V.",
+            supplier_vat_id="",
+            invoice_number="260108616",
+            invoice_date="2026-12-08",
+            lines=[
+                {
+                    "description": "Fortex lasbril",
+                    "quantity": "25",
+                    "unit_price": "100.00",
+                    "discount": "",
+                    "net_amount": "2500.00",
+                    "vat_rate": "21",
+                    "page": 1,
+                }
+            ],
+            vat_breakdown=[{"rate": "21", "base": "2500.00", "vat": "525.00", "page": 1}],
+            total_excl="2500.00",
+            total_vat="525.00",
+            total_incl="3025.00",
+        )
+        invoice = self.upload(text_pdf(lines), fake=dutch)
+        self.assertEqual(invoice.status, SupplierInvoice.Status.NEEDS_REVIEW)
+        self.assertEqual(
+            (invoice.total_excl, invoice.total_vat, invoice.total_incl),
+            (Decimal("2500.00"), Decimal("525.00"), Decimal("3025.00")),
+        )
+        self.assertEqual(invoice.invoice_date, date(2026, 12, 8))
+        # The amounts match the Dutch-formatted text on the page: nothing contradicts them.
+        self.assertFalse([flag for flag in invoice.flags if flag["code"].startswith("conflict:")], invoice.flags)
+
+    def test_the_reprocess_command_lists_first_and_only_reads_what_was_never_read(self):
+        stuck = self.stuck()
+        # One that was read before (staff may have edited it): never touched.
+        read_before = self.upload(text_pdf(INVOICE_LINES))
+        SupplierInvoice.objects.filter(pk=read_before.pk).update(
+            status=SupplierInvoice.Status.READING, updated_at=timezone.now() - timedelta(minutes=30)
+        )
+        out = io.StringIO()
+        call_command("reprocess_supplier_invoices", stdout=out)
+        self.assertIn(f"#{stuck.pk}", out.getvalue())
+        self.assertIn("Nothing was changed", out.getvalue())
+        stuck.refresh_from_db()
+        self.assertEqual(stuck.status, SupplierInvoice.Status.READING)  # a dry run changes nothing
+
+        with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)):
+            call_command("reprocess_supplier_invoices", "--apply", stdout=io.StringIO())
+        stuck.refresh_from_db()
+        read_before.refresh_from_db()
+        self.assertEqual(stuck.status, SupplierInvoice.Status.NEEDS_REVIEW)
+        self.assertEqual(read_before.status, SupplierInvoice.Status.READING)

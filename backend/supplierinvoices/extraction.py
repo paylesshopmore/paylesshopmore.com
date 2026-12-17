@@ -254,7 +254,14 @@ def read_invoice(data, page_texts):
     if not getattr(settings, "OPENAI_API_KEY", ""):
         raise ExtractionError("Invoice reading is not set up: OPENAI_API_KEY is missing.")
 
-    client = openai.OpenAI(api_key=settings.OPENAI_API_KEY, timeout=240.0)
+    # max_retries=0: the library would otherwise retry a timeout twice more, each
+    # waiting the full time, which is longer than an invoice may be "Being read".
+    # The reading's own retries (services.MAX_AUTOMATIC_ATTEMPTS) are limited and recorded.
+    client = openai.OpenAI(
+        api_key=settings.OPENAI_API_KEY,
+        timeout=getattr(settings, "SUPPLIER_INVOICE_AI_TIMEOUT", 150.0),
+        max_retries=0,
+    )
     try:
         response = client.responses.create(
             model=settings.DOCUMENT_AI_MODEL,

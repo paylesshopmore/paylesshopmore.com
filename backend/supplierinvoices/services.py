@@ -359,8 +359,23 @@ def read(invoice_id, requested_by=None):
     """Read the PDF and fill in the fields. Returns "done", "retry" or "skipped".
 
     Claimed with a conditional UPDATE so two workers never read the same
-    invoice at once.
+    invoice at once. Every outcome is written to the history: "Reading
+    started", then "Read by AI" or "Reading failed". Whatever goes wrong, at any
+    step, the invoice ends on "Waiting to be read" (it will be tried again) or
+    "Reading failed" - never on "Being read" for ever.
+
+    An AUTOMATIC reading (nobody asked) never overwrites an invoice that has
+    been read before: that invoice may have values staff corrected. Only a
+    person pressing "Read again" replaces them (and the first reading stays
+    in the history either way).
     """
+    current = SupplierInvoice.objects.filter(pk=invoice_id).values("original_extraction").first()
+    if current is None:
+        return "skipped"
+    if requested_by is None and current["original_extraction"]:
+        logger.info("Supplier invoice %s was read before; an automatic reading will not replace it.", invoice_id)
+        return "skipped"
+
     claimable = Q(status=Status.QUEUED) | Q(status=Status.READING, updated_at__lt=timezone.now() - READING_STALE_AFTER)
     # updated_at is set by hand: a queryset update() does not touch auto_now fields.
     claimed = SupplierInvoice.objects.filter(claimable, pk=invoice_id).update(
@@ -370,6 +385,8 @@ def read(invoice_id, requested_by=None):
         return "skipped"
     invoice = SupplierInvoice.objects.select_related("booking", "order", "customer").get(pk=invoice_id)
     invoice.read_attempts += 1
+    attempts = invoice.read_attempts
+    record(invoice, Action.READ_STARTED, requested_by, reason=f"Attempt {attempts} of {MAX_AUTOMATIC_ATTEMPTS}")
 
     try:
         with invoice.file.open("rb") as handle:
@@ -378,46 +395,72 @@ def read(invoice_id, requested_by=None):
         raw, info = extraction.read_invoice(data, page_texts)
         values = extraction.normalise(raw, page_count)
     except Exception as error:  # noqa: BLE001 - whatever went wrong, never leave it on "Being read"
-        known = isinstance(error, (ai.ExtractionError, OSError))
-        if not known:
-            logger.exception("Supplier invoice %s could not be read.", invoice_id)
-        retryable = (isinstance(error, ai.ExtractionError) and error.retryable) or not known
-        will_retry = retryable and invoice.read_attempts < MAX_AUTOMATIC_ATTEMPTS
-        message = (
-            str(error) if known else f"Unexpected problem while reading ({type(error).__name__}). Press Read again."
-        )
-        invoice.status = Status.QUEUED if will_retry else Status.FAILED
-        invoice.last_error = message
-        invoice.save(update_fields=["status", "last_error", "read_attempts", "updated_at"])
-        record(invoice, Action.READ_FAILED, reason=message)
-        return "retry" if will_retry else "done"
+        return _reading_failed(invoice, error, attempts)
 
     ocr_text = values.pop("ocr_text")
     values.pop("document_type")
     page_texts = extraction.merge_ocr(page_texts, ocr_text)
 
-    with transaction.atomic():
-        invoice = _lock(invoice_id)
-        before = _snapshot(invoice) if invoice.original_extraction else None
-        for name in READ_FIELDS:
-            setattr(invoice, name, values[name])
-        invoice.page_texts = page_texts
-        invoice.page_count = page_count
-        invoice.is_scanned = any(page["source"] != "layer" for page in page_texts)
-        invoice.text = "\n\n".join(f"[page {p['page']}]\n{p['text']}" for p in page_texts if p["text"])[:200_000]
-        if not invoice.original_extraction:
-            # Written once and never changed: "what the AI first said".
-            invoice.original_extraction = raw
-        invoice.extraction_model = info["model"][:60]
-        invoice.status = Status.NEEDS_REVIEW
-        invoice.last_error = ""
-        invoice.reviewed_by, invoice.reviewed_at = None, None
-        invoice.acknowledged = {}
-        invoice.save()
-        record(invoice, Action.READ, requested_by, before=before, after=raw)
-        refresh(invoice)
-        _sync_job(invoice)
+    try:
+        with transaction.atomic():
+            invoice = _lock(invoice_id)
+            before = _snapshot(invoice) if invoice.original_extraction else None
+            for name in READ_FIELDS:
+                setattr(invoice, name, values[name])
+            invoice.page_texts = page_texts
+            invoice.page_count = page_count
+            invoice.is_scanned = any(page["source"] != "layer" for page in page_texts)
+            invoice.text = "\n\n".join(f"[page {p['page']}]\n{p['text']}" for p in page_texts if p["text"])[:200_000]
+            if not invoice.original_extraction:
+                # Written once and never changed: "what the AI first said".
+                invoice.original_extraction = raw
+            invoice.extraction_model = info["model"][:60]
+            invoice.status = Status.NEEDS_REVIEW
+            invoice.last_error = ""
+            # The count is of tries in a row that failed: a reading that worked starts it again.
+            invoice.read_attempts = 0
+            invoice.reviewed_by, invoice.reviewed_at = None, None
+            invoice.acknowledged = {}
+            invoice.save()
+            record(invoice, Action.READ, requested_by, before=before, after=raw)
+            refresh(invoice)
+            _sync_job(invoice)
+    except Exception as error:  # noqa: BLE001 - saving went wrong: the transaction is rolled back, say so
+        return _reading_failed(SupplierInvoice.objects.get(pk=invoice_id), error, attempts)
     return "done"
+
+
+# What staff see when the reason is not one of ours. The technical error goes to the server log only.
+UNEXPECTED_READ_ERROR = "Unexpected problem while reading. Press Read again; if it keeps happening, ask a developer to check the server log."
+UNREADABLE_FILE_ERROR = "The PDF file could not be opened from storage. Upload it again or ask a developer to check the file."
+
+
+def _reading_failed(invoice, error, attempts):
+    """Put the invoice back to "waiting" (to be tried again) or on "Reading failed". Returns "retry" or "done".
+
+    The technical error is logged with its traceback; staff get a short,
+    safe sentence (never a file path, a key or a piece of the invoice).
+    """
+    known = isinstance(error, ai.ExtractionError)
+    unreadable_file = isinstance(error, OSError)
+    if known:
+        message = str(error)[:300]
+    elif unreadable_file:
+        message = UNREADABLE_FILE_ERROR
+    else:
+        message = UNEXPECTED_READ_ERROR
+    if not known:
+        logger.error(
+            "Supplier invoice %s could not be read (%s).", invoice.pk, type(error).__name__, exc_info=error
+        )
+    retryable = (known and error.retryable) or not (known or unreadable_file)
+    will_retry = retryable and attempts < MAX_AUTOMATIC_ATTEMPTS
+    invoice.status = Status.QUEUED if will_retry else Status.FAILED
+    invoice.last_error = message
+    invoice.read_attempts = attempts
+    invoice.save(update_fields=["status", "last_error", "read_attempts", "updated_at"])
+    record(invoice, Action.READ_FAILED, reason=message)
+    return "retry" if will_retry else "done"
 
 
 def _sync_job(invoice):
@@ -456,7 +499,9 @@ def request_read(invoice_id, actor):
         if invoice.status in (Status.READING, Status.QUEUED) and not abandoned:
             raise ReviewError("The invoice is being read. Try again in a moment.")
         invoice.status = Status.QUEUED
-        invoice.save(update_fields=["status", "updated_at"])
+        # A reading somebody asked for starts with a fresh count of tries.
+        invoice.read_attempts = 0
+        invoice.save(update_fields=["status", "read_attempts", "updated_at"])
         transaction.on_commit(lambda: _enqueue_with_actor(invoice.pk, actor.pk))
     return SupplierInvoice.objects.get(pk=invoice_id)
 

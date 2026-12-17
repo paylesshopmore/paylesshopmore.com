@@ -64,8 +64,13 @@ const LINE_CELLS = ['description', 'quantity', 'unit_price', 'discount', 'net_am
 const ROW_CELLS = ['rate', 'base', 'vat', 'page'];
 
 /** The server's own sentence for a refusal, or a general one. */
-function problem(err, fallback) {
-  return err?.fields?.detail ?? fallback;
+function problem(err, fallback, unavailable) {
+  // The server's own sentence when it gave one (a refusal). No sentence at all
+  // means the server never answered properly (a timeout, a restart): say that,
+  // and what to do, instead of a bare "That did not work".
+  if (err?.fields?.detail) return err.fields.detail;
+  if (unavailable && (err?.status == null || err.status >= 500)) return unavailable;
+  return fallback;
 }
 
 /** The original PDF, fetched with the staff session (never a public address). */
@@ -1042,7 +1047,7 @@ export default function SupplierInvoicePanel({ invoiceId, startEditing = false, 
         onChanged?.();
         return true;
       } catch (err) {
-        setMessage({ tone: 'error', text: problem(err, d('actionFailed')) });
+        setMessage({ tone: 'error', text: problem(err, d('actionFailed'), d('actionUnavailable')) });
         return false;
       } finally {
         setBusy(false);

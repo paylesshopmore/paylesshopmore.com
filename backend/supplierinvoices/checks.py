@@ -228,6 +228,12 @@ def derive_addressee(invoice):
 
 def compute_flags(invoice):
     """The full, current list of flags for one invoice (see the module docstring)."""
+    # Nothing is "missing" before the reading has finished: the fields are empty
+    # because nobody has looked yet, and a failed reading says so itself
+    # (last_error). Warnings about the invoice start once there is a reading.
+    if invoice.status not in (invoice.Status.NEEDS_REVIEW, invoice.Status.REVIEWED):
+        return []
+
     flags = []
     unreadable = set(invoice.unreadable_fields or [])
 

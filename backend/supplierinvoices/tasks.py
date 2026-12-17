@@ -18,5 +18,6 @@ def read_supplier_invoice(self, invoice_id, requested_by_id=None):
     actor = get_user_model().objects.filter(pk=requested_by_id).first() if requested_by_id else None
     outcome = services.read(invoice_id, requested_by=actor)
     if outcome == "retry":
-        read_supplier_invoice.apply_async((invoice_id,), countdown=RETRY_DELAY)
+        # Same person again, so a re-read somebody asked for stays theirs.
+        read_supplier_invoice.apply_async((invoice_id, requested_by_id), countdown=RETRY_DELAY)
     return outcome
