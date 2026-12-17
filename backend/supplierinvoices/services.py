@@ -28,11 +28,13 @@ NotAllowed = "you are not allowed" (HTTP 403).
 import hashlib
 import logging
 import re
+import threading
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -277,12 +279,48 @@ def set_visibility(invoice_id, user, visible, reason=""):
 
 
 def _enqueue(invoice_id):
+    _dispatch(invoice_id)
+
+
+def _dispatch(invoice_id, actor_id=None):
+    """Hand one invoice to the reader, without making anybody wait for it.
+
+    With a Celery worker (CELERY_BROKER_URL set) this just queues it.
+
+    WITHOUT one (the default on DigitalOcean: no broker, tasks run "eagerly"),
+    .delay() would read the PDF INSIDE the web request. Reading takes the AI a
+    minute or more, gunicorn kills a request after 60 seconds, and the invoice
+    was left on "Being read" for ever, with the person looking at "That did not
+    work". So the reading goes on a thread of its own and the request returns
+    at once; the invoice panel looks again every few seconds and shows the
+    result when it is there. Tests (and anything else outside a running site)
+    keep reading inline, so they see the result straight away.
+    """
+    args = (invoice_id, actor_id) if actor_id else (invoice_id,)
+    try:
+        if settings.CELERY_TASK_ALWAYS_EAGER and not getattr(settings, "TESTING", False):
+            threading.Thread(
+                target=_read_on_thread, args=args, name=f"supplier-invoice-{invoice_id}", daemon=True
+            ).start()
+        else:
+            from .tasks import read_supplier_invoice
+
+            read_supplier_invoice.delay(*args)
+    except Exception:  # noqa: BLE001 - it stays "queued" and can be read again
+        logger.exception("Supplier invoice %s could not be queued.", invoice_id)
+
+
+def _read_on_thread(*args):
+    """The body of that thread: read the invoice, then give back its own database connection."""
     from .tasks import read_supplier_invoice
 
     try:
-        read_supplier_invoice.delay(invoice_id)
-    except Exception:  # noqa: BLE001 - it stays "queued" and can be read again
-        logger.exception("Supplier invoice %s could not be queued.", invoice_id)
+        read_supplier_invoice.apply(args=args)
+    except Exception:  # noqa: BLE001 - nobody is waiting for this; the log is the only place to say so
+        logger.exception("Supplier invoice %s could not be read in the background.", args[0])
+    finally:
+        # A thread has a database connection of its own; leaving it open leaks one per reading.
+        connection.close()
 
 
 # -------------------------------------------------------------------- reading
@@ -424,12 +462,7 @@ def request_read(invoice_id, actor):
 
 
 def _enqueue_with_actor(invoice_id, actor_id):
-    from .tasks import read_supplier_invoice
-
-    try:
-        read_supplier_invoice.delay(invoice_id, actor_id)
-    except Exception:  # noqa: BLE001 - it stays "queued"; press Read again
-        logger.exception("Supplier invoice %s could not be queued.", invoice_id)
+    _dispatch(invoice_id, actor_id)
 
 
 # ---------------------------------------------------------------- refreshing

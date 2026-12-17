@@ -1264,3 +1264,50 @@ class StuckReadingTests(InvoiceCase):
         SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.READING)
         with self.assertRaises(services.ReviewError):
             services.request_read(invoice.pk, self.office)
+
+
+class BackgroundReadingTests(SimpleTestCase):
+    """With no Celery worker the reading must not run inside the web request.
+
+    gunicorn kills a request after 60 seconds and the AI takes longer than
+    that, which left invoices on "Being read" for ever.
+    """
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, TESTING=False)
+    def test_without_a_worker_the_reading_goes_on_its_own_thread(self):
+        with mock.patch("supplierinvoices.services.threading.Thread") as thread:
+            services._dispatch(7, 3)
+        thread.assert_called_once()
+        self.assertEqual(thread.call_args.kwargs["args"], (7, 3))
+        self.assertTrue(thread.call_args.kwargs["daemon"])
+        thread.return_value.start.assert_called_once()
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=False, TESTING=False)
+    def test_with_a_worker_it_is_queued(self):
+        with mock.patch("supplierinvoices.tasks.read_supplier_invoice.delay") as delay:
+            services._dispatch(7)
+        delay.assert_called_once_with(7)
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=True, TESTING=True)
+    def test_in_the_tests_it_still_reads_straight_away(self):
+        with mock.patch("supplierinvoices.tasks.read_supplier_invoice.delay") as delay:
+            services._dispatch(7)
+        delay.assert_called_once_with(7)
+
+    def test_the_thread_reads_and_gives_its_database_connection_back(self):
+        with (
+            mock.patch("supplierinvoices.tasks.read_supplier_invoice.apply") as apply,
+            mock.patch("supplierinvoices.services.connection") as connection,
+        ):
+            services._read_on_thread(7, 3)
+        apply.assert_called_once_with(args=(7, 3))
+        connection.close.assert_called_once()
+
+    def test_a_crash_on_the_thread_is_logged_not_raised(self):
+        with (
+            mock.patch("supplierinvoices.tasks.read_supplier_invoice.apply", side_effect=RuntimeError("boom")),
+            mock.patch("supplierinvoices.services.connection") as connection,
+            self.assertLogs("supplierinvoices.services", level="ERROR"),
+        ):
+            services._read_on_thread(7)
+        connection.close.assert_called_once()
