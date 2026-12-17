@@ -50,6 +50,21 @@ export async function getLoginMap(filters = {}, { background = false } = {}) {
   return request(`${BASE}/map/${query(filters)}`, { background });
 }
 
+/** Stops an address signing in (admins only; the server refuses private, Cloudflare and your own). */
+export async function blockIpAddress(ip) {
+  return request(`${BASE}/blocked-ips/`, { method: 'POST', body: { ip_address: ip } });
+}
+
+/** Lets a blocked address sign in again. */
+export async function unblockIpAddress(ip) {
+  return request(`${BASE}/blocked-ips/`, { method: 'DELETE', body: { ip_address: ip } });
+}
+
+/** One account: who it is, its last sign-ins and the devices it signs in from. */
+export async function getLoginUser(id) {
+  return request(`${BASE}/users/${id}/`);
+}
+
 /** "An administrator has looked at this flagged attempt." Answers the row. */
 export async function reviewLoginActivity(id) {
   return request(`${BASE}/suspicious/${id}/review/`, { method: 'POST' });

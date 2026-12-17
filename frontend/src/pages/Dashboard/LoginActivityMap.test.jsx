@@ -131,6 +131,25 @@ describe('the real map', () => {
     await waitFor(() => expect(container.querySelector('canvas.leaflet-heatmap-layer')).not.toBeNull(), SLOW);
   });
 
+  it('frames the data again, and closer, when a country is chosen', async () => {
+    const L = (await import('leaflet')).default;
+    const fit = vi.spyOn(L.Map.prototype, 'fitBounds');
+    const draw = (fitKey) => <LoginActivityMap data={DATA} showMarkers showHeat={false} text={text} fitKey={fitKey} />;
+
+    const { rerender } = render(draw(''));
+    await waitFor(() => expect(fit).toHaveBeenCalledTimes(1), SLOW);
+    expect(fit.mock.calls[0][1]).toMatchObject({ maxZoom: 6 });
+
+    // A country was chosen: frame the data again, close enough to see towns.
+    rerender(draw('CW'));
+    await waitFor(() => expect(fit).toHaveBeenCalledTimes(2), SLOW);
+    expect(fit.mock.calls[1][1]).toMatchObject({ maxZoom: 10 });
+
+    // The same choice again (a refresh) must not pull the map away.
+    rerender(draw('CW'));
+    expect(fit).toHaveBeenCalledTimes(2);
+  });
+
   it('removes the map when it goes away', async () => {
     const { container, unmount } = render(<LoginActivityMap data={DATA} showMarkers showHeat text={text} />);
     await waitFor(() => expect(container.querySelector('.leaflet-container')).not.toBeNull(), SLOW);

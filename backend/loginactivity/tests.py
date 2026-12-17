@@ -631,6 +631,101 @@ class ApiTests(ThrottleFreeAPITestCase):
         self.assertEqual(ids(search="Willem"), {"mary@example.com"})
         self.assertEqual(ids(search="198.51"), {"mary@example.com"})
 
+    def test_exclude_user_leaves_one_account_out(self):
+        # "Hide my own sign-ins": the page sends the admin's id. Attempts with
+        # no account at all (a stranger's typo) must stay in the list.
+        make_row(identifier="kantoor@example.com", user=self.office)
+        make_row(identifier="john@example.com", user=self.john)
+        make_row(identifier="typo@example.com")
+        ids = lambda **p: {row["identifier"] for row in self.rows(**p)}  # noqa: E731
+        self.assertEqual(ids(exclude_user=str(self.office.pk)), {"john@example.com", "typo@example.com"})
+        # Not a number: ignored, nothing is hidden.
+        self.assertEqual(len(ids(exclude_user="abc")), 3)
+
+    def test_user_detail_lists_devices_and_recent_attempts(self):
+        make_row(user=self.john, identifier="john@example.com", os="Windows 10/11", browser="Chrome", city="Rotterdam")
+        make_row(user=self.john, identifier="john@example.com", os="Windows 10/11", browser="Chrome")
+        make_row(user=self.john, identifier="john@example.com", os="iOS", browser="Safari", device_type="mobile")
+        make_row(user=self.john, identifier="john@example.com", status="failed", os="Linux", browser="Firefox")
+        make_row(identifier="other@example.com")
+        response = self.client.get(reverse("login-activity-user", args=[self.john.pk]))
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual((response.data["total"], response.data["failed"]), (4, 1))
+        self.assertEqual(len(response.data["recent"]), 4)
+        # One line per device; a failed guess is not a device it signed in from.
+        devices = {(d["device"], d["browser"]): d["count"] for d in response.data["devices"]}
+        self.assertEqual(devices, {("Windows 10/11", "Chrome"): 2, ("iOS", "Safari"): 1})
+        # Nothing secret leaves the server.
+        self.assertNotIn("password", response.data)
+        self.assertNotIn("session_hash", response.data["recent"][0])
+
+    def test_user_detail_is_for_staff_only(self):
+        self.client.force_authenticate(self.john)
+        response = self.client.get(reverse("login-activity-user", args=[self.john.pk]))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_user_detail_unknown_account_is_404(self):
+        response = self.client.get(reverse("login-activity-user", args=[999999]))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    # ---- block / unblock an address -------------------------------------
+
+    def block_url(self):
+        return reverse("login-activity-block-ip")
+
+    def test_an_admin_can_block_and_unblock_an_address(self):
+        admin = make_user("admin@example.com", role="admin")
+        self.client.force_authenticate(admin)
+        make_row(ip_address="8.8.8.8")
+        sent = self.client.post(self.block_url(), {"ip_address": "8.8.8.8", "reason": "Guessing"}, format="json")
+        self.assertEqual(sent.status_code, status.HTTP_201_CREATED, sent.data)
+        block = BlockedIP.objects.get(ip_address="8.8.8.8")
+        self.assertEqual((block.reason, block.created_by), ("Guessing", admin))
+        # The table now says so.
+        [row] = self.rows()
+        self.assertTrue(row["ip_blocked"])
+        # Blocking twice is harmless.
+        self.client.post(self.block_url(), {"ip_address": "8.8.8.8"}, format="json")
+        self.assertEqual(BlockedIP.objects.filter(ip_address="8.8.8.8").count(), 1)
+
+        gone = self.client.delete(self.block_url(), {"ip_address": "8.8.8.8"}, format="json")
+        self.assertEqual(gone.status_code, status.HTTP_200_OK)
+        self.assertFalse(BlockedIP.objects.exists())
+
+    def test_office_staff_cannot_block(self):
+        # self.office is office staff, not an admin.
+        sent = self.client.post(self.block_url(), {"ip_address": "8.8.8.8"}, format="json")
+        self.assertEqual(sent.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(BlockedIP.objects.exists())
+
+    def test_blocking_refuses_the_addresses_where_it_would_do_harm(self):
+        self.client.force_authenticate(make_user("admin@example.com", role="admin"))
+        for address in ("192.168.1.5", "127.0.0.1", "172.68.12.57", "2606:4700::1", "not-an-ip", ""):
+            sent = self.client.post(self.block_url(), {"ip_address": address}, format="json")
+            self.assertEqual(sent.status_code, status.HTTP_400_BAD_REQUEST, address)
+        # Your own address.
+        own = self.client.post(self.block_url(), {"ip_address": "8.8.4.4"}, format="json", REMOTE_ADDR="8.8.4.4")
+        self.assertEqual(own.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(BlockedIP.objects.exists())
+
+    def test_the_table_marks_cloudflare_addresses(self):
+        make_row(identifier="a@example.com", ip_address="172.68.12.57")
+        make_row(identifier="b@example.com", ip_address="8.8.8.8")
+        flags = {row["identifier"]: row["ip_via_proxy"] for row in self.rows()}
+        self.assertEqual(flags, {"a@example.com": True, "b@example.com": False})
+
+    def test_the_cards_say_where_from_and_how_many_went_through_cloudflare(self):
+        make_row(ip_address="172.68.12.57", country="United States", country_code="US")
+        make_row(ip_address="8.8.8.8", country="Curaçao", country_code="CW")
+        make_row(ip_address="8.8.4.4", country="Curaçao", country_code="CW")
+        make_row(ip_address="9.9.9.9", country="", country_code="", latitude=None, longitude=None)
+        data = self.client.get(reverse("login-activity-stats")).data
+        self.assertEqual(
+            data["countries"],
+            [{"code": "CW", "name": "Curaçao", "count": 2}, {"code": "US", "name": "United States", "count": 1}],
+        )
+        self.assertEqual((data["unknown_country"], data["proxy_attempts"]), (1, 1))
+
     def test_sorting_only_by_allowed_columns(self):
         make_row(identifier="b@example.com", city="Zwolle")
         make_row(identifier="a@example.com", city="Amsterdam")
@@ -676,6 +771,7 @@ class ApiTests(ThrottleFreeAPITestCase):
         self.assertEqual(counted, {
             "total": 0, "successful": 0, "failed": 0, "suspicious": 0, "last_24h": 0,
             "unique_users": 0, "unique_countries": 0,
+            "countries": [], "unknown_country": 0, "proxy_attempts": 0,
         })
 
     def test_the_map_has_points_a_heatmap_and_the_unknown(self):

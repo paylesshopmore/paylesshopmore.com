@@ -7,7 +7,8 @@ models.py), and this list is the second wall.
 
 from rest_framework import serializers
 
-from .models import LoginActivity
+from .client import is_proxy_ip
+from .models import BlockedIP, LoginActivity
 
 
 class LoginActivitySerializer(serializers.ModelSerializer):
@@ -16,6 +17,9 @@ class LoginActivitySerializer(serializers.ModelSerializer):
     # "Windows 10/11", or "iPhone (iOS)": what the popup calls the device.
     device = serializers.CharField(source="device_label", read_only=True)
     reviewed_by_name = serializers.SerializerMethodField()
+    # Is this address on the block list / is it a shared Cloudflare address?
+    ip_blocked = serializers.SerializerMethodField()
+    ip_via_proxy = serializers.SerializerMethodField()
 
     class Meta:
         model = LoginActivity
@@ -40,6 +44,8 @@ class LoginActivitySerializer(serializers.ModelSerializer):
             "flags",
             "reviewed_at",
             "reviewed_by_name",
+            "ip_blocked",
+            "ip_via_proxy",
             "created_at",
         ]
         read_only_fields = fields
@@ -47,3 +53,13 @@ class LoginActivitySerializer(serializers.ModelSerializer):
     def get_reviewed_by_name(self, row):
         who = row.reviewed_by
         return (who.get_full_name() or who.get_username()) if who else ""
+
+    def get_ip_blocked(self, row):
+        # The block list is read once per request, not once per row.
+        context = self.context
+        if "blocked_ips" not in context:
+            context["blocked_ips"] = set(BlockedIP.objects.values_list("ip_address", flat=True))
+        return row.ip_address in context["blocked_ips"]
+
+    def get_ip_via_proxy(self, row):
+        return bool(row.ip_address) and is_proxy_ip(row.ip_address)

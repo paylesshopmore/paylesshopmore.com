@@ -52,11 +52,13 @@ const UNKNOWN_SPOT = [0, -25];
  * @param {boolean} props.showHeat     draw the heatmap
  * @param {object} props.text          labels for the popups (see popupFor)
  * @param {(message: string) => void} [props.onError]
+ * @param {string} [props.fitKey]      when this changes (say, a country was chosen) the map frames the
+ *                                     new data again; left out, it frames the data only once
  */
-export default function LoginActivityMap({ data, showMarkers, showHeat, text, onError }) {
+export default function LoginActivityMap({ data, showMarkers, showHeat, text, onError, fitKey }) {
   const boxRef = useRef(null);
   // Everything Leaflet: the library, the map and our two layers.
-  const mapRef = useRef({ L: null, map: null, markers: null, heat: null, unknown: null, fitted: false });
+  const mapRef = useRef({ L: null, map: null, markers: null, heat: null, unknown: null, fitted: false, fitKey: undefined });
   // Becomes true once the map exists, so the drawing effect below knows it
   // can start. (A state, not just the ref, because it must cause a redraw.)
   const [ready, setReady] = useState(false);
@@ -101,7 +103,7 @@ export default function LoginActivityMap({ data, showMarkers, showHeat, text, on
     return () => {
       cancelled = true;
       if (state.map) state.map.remove();
-      Object.assign(state, { L: null, map: null, markers: null, heat: null, unknown: null, fitted: false });
+      Object.assign(state, { L: null, map: null, markers: null, heat: null, unknown: null, fitted: false, fitKey: undefined });
     };
     // Created once: the props it needs later are read in the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -124,6 +126,9 @@ export default function LoginActivityMap({ data, showMarkers, showHeat, text, on
     if (showMarkers) {
       const group = L.markerClusterGroup({
         maxClusterRadius: 45,
+        // From street-of-the-island zoom on, show every attempt on its own
+        // instead of a number, so nearby places can be told apart.
+        disableClusteringAtZoom: 10,
         chunkedLoading: true,
         // Neutral blue clusters: green / red / orange already mean something.
         iconCreateFunction: (cluster) =>
@@ -175,14 +180,20 @@ export default function LoginActivityMap({ data, showMarkers, showHeat, text, on
 
     // Frame the data once, the first time there is some. Not on every
     // refresh: that would pull the map away from where somebody is looking.
+    // A new fitKey (a country was chosen or cleared) asks for it again.
+    if (fitKey !== undefined && state.fitKey !== fitKey) {
+      state.fitted = false;
+      state.fitKey = fitKey;
+    }
     if (!state.fitted && data.points.length > 0) {
       map.fitBounds(L.latLngBounds(data.points.map((row) => [row.latitude, row.longitude])), {
         padding: [40, 40],
-        maxZoom: 6,
+        // One country: get close enough to see an island's towns.
+        maxZoom: fitKey ? 10 : 6,
       });
       state.fitted = true;
     }
-  }, [ready, data, showMarkers, showHeat, text]);
+  }, [ready, data, showMarkers, showHeat, text, fitKey]);
 
   return (
     <div

@@ -5411,6 +5411,29 @@ button.bkAction:disabled {
   background: #fff7ed;
 }
 
+/* A card that is a button: same box, but it must not look like a default button. */
+.loginStatButton {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The account window's lists: devices and latest attempts. */
+.loginPanelList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.5rem 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.loginPanelList li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
 .loginStatWarn .statValue {
   color: #c2410c;
 }

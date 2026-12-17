@@ -9,6 +9,8 @@ READ THIS FIRST
     GET  /api/admin/login-activity/suspicious/       flagged attempts to review
     POST /api/admin/login-activity/suspicious/<id>/review/   "I have looked at this"
     GET  /api/admin/login-activity/export/           CSV download
+    POST/DELETE /api/admin/login-activity/blocked-ips/   block / unblock an address (admins)
+    GET  /api/admin/login-activity/users/<id>/       one account's recent sign-ins and devices
 
 WHO MAY USE IT
 --------------
@@ -29,6 +31,7 @@ table and the dots on the map:
     ?security=suspicious|notice|normal|blocked|flagged
     ?country=NL | unknown      a country code, or the unknown ones
     ?user=<id or part of an e-mail address>
+    ?exclude_user=<id>         leave one account out (the page's "hide my sign-ins")
     ?search=<text>             matches the account name, IP, country or city
     ?ordering=-created_at      one of ORDERING_FIELDS, "-" for descending
 
@@ -36,23 +39,27 @@ Everything here reads real rows from the database. Nothing is invented.
 """
 
 import csv
+import ipaddress
 import logging
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.db.models import Count, F, Q
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from accounts.reauth import require_recent_reauth
 from staff.permissions import IsStaff
 
-from .models import LoginActivity
+from .client import client_ip, is_proxy_ip, is_public_ip
+from .models import BlockedIP, LoginActivity
 from .serializers import LoginActivitySerializer
 
 logger = logging.getLogger(__name__)
@@ -118,6 +125,11 @@ def filter_rows(rows, params):
     elif user:
         rows = rows.filter(Q(identifier__icontains=user) | Q(user__email__icontains=user))
 
+    # "Hide my own sign-ins": the page sends the signed-in admin's id.
+    exclude_user = params.get("exclude_user", "").strip()
+    if exclude_user.isdigit():
+        rows = rows.exclude(user_id=int(exclude_user))
+
     search = params.get("search", "").strip()
     if search:
         rows = rows.filter(
@@ -167,6 +179,23 @@ class Stats(StaffOnly):
         counts["unique_countries"] = (
             rows.exclude(country_code="").values("country_code").distinct().count()
         )
+        # Where the attempts came from, biggest first: the buttons above the map.
+        counts["countries"] = [
+            {"code": row["country_code"], "name": row["country"], "count": row["n"]}
+            for row in rows.exclude(country="")
+            .order_by()
+            .values("country_code", "country")
+            .annotate(n=Count("id"))
+            .order_by("-n", "country")[:12]
+        ]
+        counts["unknown_country"] = rows.filter(country="").count()
+        # Attempts logged with a Cloudflare address: their "place" is the
+        # Cloudflare data centre, not the visitor (see client.is_proxy_ip).
+        counts["proxy_attempts"] = sum(
+            row["n"]
+            for row in rows.exclude(ip_address__isnull=True).order_by().values("ip_address").annotate(n=Count("id"))
+            if is_proxy_ip(row["ip_address"])
+        )
         # Sessions that exist right now and have not expired. This is a real
         # count of the django_session table, so it also includes customers who
         # are signed in; it does not depend on the filters above.
@@ -208,6 +237,105 @@ class MapData(StaffOnly):
                 },
             }
         )
+
+
+class UserDetail(StaffOnly):
+    """One account's recent sign-ins and the devices it signs in from.
+
+    What the office sees when it clicks a name in the table: who the account
+    is, its last ten attempts, and one line per device (so a phone nobody
+    recognises stands out). Read only. Only successful sign-ins count as a
+    "device": a stranger's failed guess did not get in from anywhere.
+    """
+
+    RECENT = 10
+    SCAN = 300  # most rows read to work out the devices
+    DEVICES = 8
+
+    def get(self, request, pk):
+        account = get_object_or_404(get_user_model(), pk=pk)
+        rows = LoginActivity.objects.filter(user=account)
+
+        devices = {}
+        for row in rows.filter(status=LoginActivity.Status.SUCCESS).order_by("-created_at", "-id")[: self.SCAN]:
+            key = (row.device_label, row.browser)
+            if key not in devices:
+                # Newest first, so the first sighting is the latest one.
+                devices[key] = {
+                    "device": row.device_label,
+                    "browser": row.browser,
+                    "last_seen": row.created_at,
+                    "city": row.city,
+                    "country": row.country,
+                    "count": 0,
+                }
+            devices[key]["count"] += 1
+
+        counts = rows.aggregate(
+            total=Count("id"),
+            failed=Count("id", filter=Q(status=LoginActivity.Status.FAILED)),
+        )
+        recent = rows.select_related("reviewed_by").order_by("-created_at", "-id")[: self.RECENT]
+        return Response(
+            {
+                "id": account.pk,
+                "name": account.get_full_name() or account.get_username(),
+                "email": account.email,
+                "role": account.role,
+                "is_active": account.is_active,
+                "is_superuser": account.is_superuser,
+                **counts,
+                "devices": list(devices.values())[: self.DEVICES],
+                "recent": LoginActivitySerializer(recent, many=True).data,
+            }
+        )
+
+
+class BlockIP(StaffOnly):
+    """POST {ip_address, reason?}: stop an address signing in. DELETE {ip_address}: let it back.
+
+    Admins only. Refuses the addresses where a block would do harm:
+      * private ones (they mean nothing outside the building);
+      * Cloudflare's (one of those is shared by thousands of real visitors, so
+        blocking it would lock all of them out);
+      * the address the admin is using right now (no locking yourself out).
+    The block list itself is the same one as Django's admin (BlockedIP); a
+    blocked address can no longer sign in, and its attempts are flagged.
+    """
+
+    def _admin_only(self, request):
+        if not request.user.is_admin:
+            raise PermissionDenied("Only an admin can block or unblock an address.")
+
+    def _address(self, request):
+        try:
+            return str(ipaddress.ip_address(str(request.data.get("ip_address", "")).strip()))
+        except ValueError:
+            raise ValidationError({"ip_address": "That is not an IP address."}) from None
+
+    def post(self, request):
+        self._admin_only(request)
+        ip = self._address(request)
+        if not is_public_ip(ip):
+            raise ValidationError({"ip_address": "That is a private address; it cannot be blocked."})
+        if is_proxy_ip(ip):
+            raise ValidationError(
+                {"ip_address": "That is a shared Cloudflare address; blocking it would block many real visitors."}
+            )
+        if ip == client_ip(request):
+            raise ValidationError({"ip_address": "That is the address you are using right now."})
+
+        reason = str(request.data.get("reason", "")).strip()[:200] or "Blocked from Login activity"
+        BlockedIP.objects.get_or_create(ip_address=ip, defaults={"reason": reason, "created_by": request.user})
+        logger.warning("Staff account %s blocked IP address %s.", request.user.pk, ip)
+        return Response({"ip_address": ip, "blocked": True}, status=status.HTTP_201_CREATED)
+
+    def delete(self, request):
+        self._admin_only(request)
+        ip = self._address(request)
+        BlockedIP.objects.filter(ip_address=ip).delete()
+        logger.warning("Staff account %s unblocked IP address %s.", request.user.pk, ip)
+        return Response({"ip_address": ip, "blocked": False})
 
 
 class Suspicious(generics.ListAPIView, StaffOnly):
