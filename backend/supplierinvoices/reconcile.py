@@ -160,6 +160,15 @@ def _problem(code, field, message, expected, actual):
     }
 
 
+def line_tolerance(quantity):
+    """Rounding allowed on ONE line: quantity x unit price - discount against the printed line amount.
+
+    A printed unit price is usually rounded to 2 decimals (9.99 for 9.9949), and
+    that rounding is multiplied by the quantity: half a cent per unit, plus a cent
+    for the rounding of the line amount itself."""
+    return abs(quantity or Decimal(1)) * Decimal("0.005") + CENT
+
+
 def _near(a, b, allowed):
     return abs(a - b) <= allowed
 
@@ -199,7 +208,7 @@ def reconcile(*, lines, breakdown, total_excl, total_vat, total_incl, document_d
         line_nets.append(net)
         if values["quantity"] is not None and values["unit_price"] is not None:
             expected = values["quantity"] * values["unit_price"] - values["discount"]
-            if not _near(expected, net, tolerance()):
+            if not _near(expected, net, line_tolerance(values["quantity"])):
                 problems.append(
                     _problem(
                         f"line_math:{number}",
@@ -219,7 +228,12 @@ def reconcile(*, lines, breakdown, total_excl, total_vat, total_incl, document_d
                 _problem(
                     "line_sum",
                     "total_excl",
-                    "The lines (less any discount) do not add up to the total excluding VAT.",
+                    "The lines (less any discount) do not add up to the total excluding VAT."
+                    + (
+                        " A shipping or other cost on the invoice may be missing from the lines: check the document."
+                        if excl > expected
+                        else ""
+                    ),
                     expected,
                     excl,
                 )

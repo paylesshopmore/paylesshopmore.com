@@ -145,6 +145,9 @@ class SupplierInvoice(models.Model):
     # ---- the PDF (our own private copy, so it survives the customer deleting theirs)
     file = models.FileField(upload_to=invoice_file_path)
     original_name = models.CharField(max_length=255, blank=True)
+    # The REAL type, found from the file's own first bytes (never from its name):
+    # application/pdf, image/png or image/jpeg.
+    content_type = models.CharField(max_length=40, default="application/pdf")
     size_bytes = models.PositiveIntegerField(default=0)
     sha256 = models.CharField(max_length=64, db_index=True)
     page_count = models.PositiveIntegerField(default=0)
@@ -165,6 +168,10 @@ class SupplierInvoice(models.Model):
     supplier_name = models.CharField(max_length=200, blank=True)
     supplier_vat_id = models.CharField(max_length=40, blank=True)
     buyer_name = models.CharField(max_length=200, blank=True)
+    # Two DIFFERENT addresses: where the invoice is billed to, and where the goods go.
+    # They are read and stored separately and one is never copied into the other.
+    billing_address = models.TextField(blank=True, max_length=500)
+    delivery_address = models.TextField(blank=True, max_length=500)
     invoice_number = models.CharField(max_length=100, blank=True)
     invoice_date = models.DateField(null=True, blank=True, db_index=True)
     order_reference = models.CharField(max_length=100, blank=True)
@@ -252,6 +259,10 @@ class SupplierInvoice(models.Model):
         indexes = [
             models.Index(fields=["booking", "order"]),
             models.Index(fields=["invoice_date"]),
+            # The overview filters: supplier, customer + date, and status + date.
+            models.Index(fields=["supplier_name"], name="supinv_supplier_idx"),
+            models.Index(fields=["customer", "invoice_date"], name="supinv_cust_date_idx"),
+            models.Index(fields=["status", "invoice_date"], name="supinv_status_date_idx"),
         ]
 
     def __str__(self):
@@ -278,6 +289,8 @@ class SupplierInvoiceEvent(models.Model):
     class Action(models.TextChoices):
         RECEIVED = "received", "Received"
         READ_STARTED = "read_started", "Reading started"
+        OVERWRITE_CONFIRMED = "overwrite_confirmed", "Replacing reviewed values confirmed"
+        ASSIGNED = "assigned", "Assigned to a customer and booking"
         READ = "read", "Read by AI"
         READ_FAILED = "read_failed", "Reading failed"
         FIELD_EDITED = "field_edited", "Field edited"

@@ -18,6 +18,7 @@ import {
   confirmSupplierVat,
   getSupplierEvidenceCandidates,
   getSupplierInvoice,
+  rereadSupplierInvoice,
 } from '../../../api/supplierInvoices';
 import SupplierInvoicePanel from './SupplierInvoicePanel';
 
@@ -264,6 +265,105 @@ describe('an invoice stuck on "Being read"', () => {
     renderWithProviders(<SupplierInvoicePanel invoiceId={5} />);
 
     expect(await screen.findByRole('button', { name: /read again/i })).toBeEnabled();
+  });
+});
+
+describe('what was found', () => {
+  const WITH_STATUS = {
+    ...INVOICE,
+    billing_address: 'Kade 1, Amsterdam',
+    delivery_address: '',
+    quarter: '2026-Q2',
+    year: 2026,
+    vat_rates: ['21', '9'],
+    field_status: {
+      billing_address: { status: 'found', value: 'Kade 1, Amsterdam' },
+      delivery_address: { status: 'not_found', value: null },
+      total_incl: { status: 'needs_review', value: '175.50' },
+      vat_rate: { status: 'found', value: '21, 9' },
+    },
+  };
+
+  it('shows two separate addresses, the quarter and year, and every VAT rate', async () => {
+    getSupplierInvoice.mockResolvedValue(WITH_STATUS);
+    await open();
+    expect(screen.getByText('Kade 1, Amsterdam')).toBeInTheDocument();
+    const delivery = document.querySelector('[data-field="delivery_address"]');
+    expect(delivery).toHaveTextContent('Delivery address');
+    expect(delivery).toHaveTextContent('not found');
+    expect(document.querySelector('[data-field="quarter"]')).toHaveTextContent('2026 Q2 · 2026');
+    expect(document.querySelector('[data-field="vat_rate"]')).toHaveTextContent('21%, 9%');
+  });
+
+  it('says "Needs review" in words next to a doubtful value', async () => {
+    getSupplierInvoice.mockResolvedValue(WITH_STATUS);
+    await open();
+    expect(document.querySelector('[data-field="total_incl"]')).toHaveTextContent('Needs review');
+  });
+
+  it('labels a shipping line so it is not mistaken for a product', async () => {
+    getSupplierInvoice.mockResolvedValue({
+      ...WITH_STATUS,
+      lines: [
+        ...INVOICE.lines,
+        { description: 'Freight', quantity: '1', unit_price: '99.00', discount: '', net_amount: '99.00', vat_rate: '21', page: 1, line_type: 'shipping' },
+      ],
+    });
+    await open();
+    expect(await screen.findByText('Shipping')).toBeInTheDocument();
+  });
+
+  it('shows a photo or scan as a picture', async () => {
+    getSupplierInvoice.mockResolvedValue({ ...WITH_STATUS, content_type: 'image/png', page_count: 1, is_scanned: true });
+    await open();
+    expect(await screen.findByRole('img', { name: /preview|original/i })).toBeInTheDocument();
+  });
+});
+
+describe('Read again on an invoice a person worked on', () => {
+  it('asks the clearer question and sends the confirmation', async () => {
+    const user = userEvent.setup();
+    getSupplierInvoice.mockResolvedValue({ ...INVOICE, has_reviewed_values: true });
+    rereadSupplierInvoice.mockResolvedValue({ ...INVOICE, status: 'queued' });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await open();
+    await user.click(await screen.findByRole('button', { name: /read again/i }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/REPLACES those values/));
+    expect(rereadSupplierInvoice).toHaveBeenCalledWith(5, { confirmOverwrite: true });
+  });
+
+  it('does nothing when the person says no', async () => {
+    const user = userEvent.setup();
+    getSupplierInvoice.mockResolvedValue({ ...INVOICE, has_reviewed_values: true });
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await open();
+    await user.click(await screen.findByRole('button', { name: /read again/i }));
+    expect(rereadSupplierInvoice).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for the confirmation when nothing was reviewed', async () => {
+    const user = userEvent.setup();
+    getSupplierInvoice.mockResolvedValue({ ...INVOICE, status: 'needs_review', has_reviewed_values: false });
+    rereadSupplierInvoice.mockResolvedValue({ ...INVOICE, status: 'queued' });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await open();
+    await user.click(await screen.findByRole('button', { name: /read again/i }));
+    expect(rereadSupplierInvoice).toHaveBeenCalledWith(5, { confirmOverwrite: false });
+  });
+});
+
+describe('customer and booking', () => {
+  it('shows where an unassigned invoice is and offers administrators to assign it', async () => {
+    getSupplierInvoice.mockResolvedValue({ ...INVOICE, booking_id: null, customer: '', customer_id: null, shipping_number: '', can_confirm_vat: true });
+    await open();
+    expect(screen.getByText('Now: Unassigned · Unassigned')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assign or move' })).toBeInTheDocument();
+  });
+
+  it('does not offer the move to anyone who is not an administrator', async () => {
+    getSupplierInvoice.mockResolvedValue({ ...INVOICE, can_confirm_vat: false });
+    await open();
+    expect(screen.queryByRole('button', { name: 'Assign or move' })).not.toBeInTheDocument();
   });
 });
 

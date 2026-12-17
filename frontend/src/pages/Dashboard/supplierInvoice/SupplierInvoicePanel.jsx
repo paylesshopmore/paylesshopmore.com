@@ -38,12 +38,14 @@ import {
   getSupplierInvoice,
   linkSupplierCreditNote,
   markSupplierInvoiceReviewed,
+  assignSupplierInvoice,
   rereadSupplierInvoice,
   setSupplierInvoiceOrder,
   setSupplierTaxPeriod,
   withdrawSupplierVat,
 } from '../../../api/supplierInvoices';
 import Loading from '../../../components/Loading/Loading';
+import CustomerBookingPicker from './CustomerBookingPicker';
 import { formatDateTime } from '../format';
 import { Chip } from '../sheet';
 import { Banner } from '../ui';
@@ -54,7 +56,28 @@ import styles from './SupplierInvoice.module.css';
 
 const PARTIES = ['paylessshopmore', 'customer', 'other', 'unknown'];
 const ROLES = ['buyer', 'freight_forwarder', 'unclear'];
-const TEXT_FIELDS = ['supplier_name', 'supplier_vat_id', 'buyer_name', 'invoice_number', 'invoice_date', 'order_reference', 'currency'];
+const TEXT_FIELDS = [
+  'supplier_name',
+  'supplier_vat_id',
+  'buyer_name',
+  'billing_address',
+  'delivery_address',
+  'invoice_number',
+  'invoice_date',
+  'order_reference',
+  'currency',
+];
+
+/** The words (never only a colour) for what the reader found: shown next to the value. */
+function StatusTag({ info, d }) {
+  if (!info || info.status === 'found') return null;
+  return (
+    <span className={styles.reviewTag} data-status={info.status}>
+      {' '}
+      {info.status === 'needs_review' ? d('statusNeedsReview') : d('statusNotFound')}
+    </span>
+  );
+}
 const AMOUNTS = [
   ['total_excl', 'amountExcl'],
   ['total_vat', 'amountVat'],
@@ -99,6 +122,15 @@ function Preview({ invoice, page, onPage, d }) {
   if (state.failed) return <Banner tone="error">{d('previewFailed')}</Banner>;
   if (!state.url) return <Loading inline />;
   const pages = Array.from({ length: invoice.page_count }, (_, index) => index + 1);
+  if (invoice.content_type && invoice.content_type !== 'application/pdf') {
+    // A photo or a scan: one picture, shown as it was sent.
+    return (
+      <div className={styles.preview}>
+        <img className={styles.frame} src={state.url} alt={d('preview')} />
+        <p className={styles.muted}>{d('scannedNote')}</p>
+      </div>
+    );
+  }
   return (
     <div className={styles.preview}>
       {pages.length > 1 && (
@@ -203,6 +235,70 @@ function flaggedFields(invoice) {
     fields.add(flag.field);
   }
   return fields;
+}
+
+/**
+ * Which customer and booking the invoice belongs to, and (administrators only)
+ * "Assign or move". The server checks that the booking is the customer's and
+ * writes every move to the history.
+ */
+function AssignSection({ invoice, busy, run, d }) {
+  const [open, setOpen] = useState(false);
+  const [where, setWhere] = useState({ customerId: '', bookingId: '', orderId: '' });
+  const [reason, setReason] = useState('');
+
+  function start() {
+    setWhere({
+      customerId: invoice.customer_id ? String(invoice.customer_id) : '',
+      bookingId: invoice.booking_id ? String(invoice.booking_id) : '',
+      orderId: invoice.order_id ? String(invoice.order_id) : '',
+    });
+    setReason('');
+    setOpen(true);
+  }
+
+  async function save() {
+    const done = await run(
+      () => assignSupplierInvoice(invoice.id, { ...where, reason: reason.trim() }),
+      d('assignDone'),
+    );
+    if (done) setOpen(false);
+  }
+
+  return (
+    <div className={styles.section}>
+      <h3>{d('assignTitle')}</h3>
+      <p>
+        {d('assignNow', {
+          customer: invoice.customer || d('assignNobody'),
+          booking: invoice.booking_id ? invoice.shipping_number || `#${invoice.booking_id}` : d('unassigned'),
+        })}
+      </p>
+      {/* Only administrators can assign: can_confirm_vat is true for exactly them. The server decides anyway. */}
+      {invoice.can_confirm_vat && !open && (
+        <button type="button" className={dash.rowButton} disabled={busy} onClick={start}>
+          {d('assignChange')}
+        </button>
+      )}
+      {open && (
+        <div>
+          <CustomerBookingPicker value={where} onChange={setWhere} disabled={busy} />
+          <label className={styles.formLabel}>
+            {d('assignReason')}
+            <input className={dash.docInput} value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} />
+          </label>
+          <div className={dash.docActionRow}>
+            <button type="button" className={dash.rowButton} disabled={busy} onClick={() => setOpen(false)}>
+              {d('cancel')}
+            </button>
+            <button type="button" className={dash.primaryButton} disabled={busy} onClick={save}>
+              {d('assignSave')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The extracted values, the form to correct them, and the lines. */
@@ -452,9 +548,23 @@ function Extraction({ invoice, startEditing, busy, onSave, onPage, d }) {
           {TEXT_FIELDS.map((name) => (
             <tr key={name} className={flagged.has(name) ? styles.problem : undefined} data-field={name}>
               <th scope="row">{d(`field.${name}`)}</th>
-              <td>{invoice[name] || <span className={styles.waiting}>{d('missing')}</span>}</td>
+              <td>
+                {invoice[name] || <span className={styles.waiting}>{d('missing')}</span>}
+                {invoice[name] ? <StatusTag info={invoice.field_status?.[name]} d={d} /> : null}
+              </td>
             </tr>
           ))}
+          <tr data-field="quarter">
+            <th scope="row">{d('quarterYear')}</th>
+            <td>{invoice.quarter ? `${invoice.quarter.replace('-', ' ')} · ${invoice.year}` : <span className={styles.waiting}>{d('missing')}</span>}</td>
+          </tr>
+          <tr data-field="vat_rate">
+            <th scope="row">{d('vatRates')}</th>
+            <td>
+              {invoice.vat_rates?.length ? invoice.vat_rates.map((rate) => `${rate}%`).join(', ') : <span className={styles.waiting}>{d('missing')}</span>}
+              <StatusTag info={invoice.vat_rates?.length ? invoice.field_status?.vat_rate : null} d={d} />
+            </td>
+          </tr>
           <tr>
             <th scope="row">{d('field.kind')}</th>
             <td>{d(`kind.${invoice.kind}`)}</td>
@@ -467,6 +577,7 @@ function Extraction({ invoice, startEditing, busy, onSave, onPage, d }) {
                   ? showMoney(invoice.vat_charged, invoice.currency)
                   : showMoney(invoice[name], invoice.currency)}{' '}
                 <SourcePage page={invoice.amount_pages?.[name]} onPage={onPage} d={d} />
+                <StatusTag info={invoice.field_status?.[name]} d={d} />
               </td>
             </tr>
           ))}
@@ -489,7 +600,12 @@ function Extraction({ invoice, startEditing, busy, onSave, onPage, d }) {
             <tbody>
               {invoice.lines.map((line, index) => (
                 <tr key={index}>
-                  <td>{line.description}</td>
+                  <td>
+                    {line.description}
+                    {line.line_type && line.line_type !== 'product' ? (
+                      <span className={styles.reviewTag}> {d(`lineType.${line.line_type}`)}</span>
+                    ) : null}
+                  </td>
                   <td>{line.quantity}</td>
                   <td className={styles.num}>{showMoney(line.net_amount, invoice.currency)}</td>
                   <td>{line.vat_rate ? `${line.vat_rate}%` : '—'}</td>
@@ -1072,7 +1188,7 @@ export default function SupplierInvoicePanel({ invoiceId, startEditing = false, 
             <Chip tone={invoice.status === 'reviewed' ? 'good' : 'bad'}>{d(`status.${invoice.status}`)}</Chip>{' '}
             {invoice.duplicate_status !== 'none' && <Chip tone="bad">{d(`duplicate.${invoice.duplicate_status}`)}</Chip>}{' '}
             <span className={styles.muted}>
-              {invoice.shipping_number || `#${invoice.booking_id}`} · {invoice.shop_name} {invoice.order_number}
+              {invoice.booking_id ? invoice.shipping_number || `#${invoice.booking_id}` : d('unassigned')} · {invoice.shop_name} {invoice.order_number}
             </span>
           </p>
           {invoice.last_error && <p className={dash.docIssue}>{invoice.last_error}</p>}
@@ -1100,7 +1216,11 @@ export default function SupplierInvoicePanel({ invoiceId, startEditing = false, 
               // server refuses it while a reading is really still going.
               disabled={busy || invoice.confirmation.confirmed}
               onClick={() => {
-                if (window.confirm(d('rereadConfirm'))) run(() => rereadSupplierInvoice(invoice.id), d('rereadStarted'));
+                // Reviewed or corrected values are only replaced after a clearer question; the server insists on it too.
+                const reviewed = invoice.has_reviewed_values;
+                if (window.confirm(d(reviewed ? 'rereadReviewedConfirm' : 'rereadConfirm'))) {
+                  run(() => rereadSupplierInvoice(invoice.id, { confirmOverwrite: reviewed }), d('rereadStarted'));
+                }
               }}
             >
               {d('reread')}
@@ -1112,6 +1232,8 @@ export default function SupplierInvoicePanel({ invoiceId, startEditing = false, 
             )}
           </div>
         </div>
+
+        <AssignSection invoice={invoice} busy={busy} run={run} d={d} />
 
         <Extraction
           invoice={invoice}

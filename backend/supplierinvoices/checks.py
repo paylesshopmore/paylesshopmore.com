@@ -35,6 +35,9 @@ The groups of flags:
 """
 
 import re
+from datetime import timedelta
+
+from django.utils import timezone
 
 from . import extraction, reconcile
 from .models import SupplierInvoice
@@ -51,6 +54,8 @@ BLOCKING_FIELDS = {
 WARNING_FIELDS = {
     "supplier_vat_id": "supplier VAT ID",
     "buyer_name": "buyer name",
+    "billing_address": "billing address",
+    "delivery_address": "delivery address",
     "order_reference": "order reference",
 }
 
@@ -250,6 +255,12 @@ def compute_flags(invoice):
             flags.append(
                 flag(f"missing:{name}", severity, name, f"The {label} was not found.", acknowledgeable=not blocking)
             )
+    # A date that exists but cannot be right (years ago, or in the future) is for a person to look at.
+    day = invoice.invoice_date
+    if day is not None and (day.year < 2000 or day > timezone.localdate() + timedelta(days=1)):
+        flags.append(
+            flag("date:implausible", "blocking", "invoice_date", f"The invoice date {day.isoformat()} looks wrong. Check it in the document.", True)
+        )
     if "document_type" in unreadable:
         flags.append(
             flag(
@@ -338,6 +349,74 @@ def compute_flags(invoice):
             flag("vat:addressee_unknown", "info", "addressed_to", "Who the invoice is addressed to is unclear.")
         )
     return flags
+
+
+# The fields shown with a status: found, not found or needs review.
+STATUS_FIELDS = (
+    "supplier_name",
+    "billing_address",
+    "delivery_address",
+    "invoice_date",
+    "total_excl",
+    "total_vat",
+    "vat_rate",
+    "total_incl",
+    "currency",
+)
+# A flag on one of these belongs to the status of that field.
+_FLAG_FIELDS = {"vat_rate": ("vat_breakdown", "lines", "vat_rate")}
+
+
+def vat_rates(invoice):
+    """The VAT rates on the invoice, from its own VAT summary (or its lines when it prints none). Never guessed."""
+    rates = []
+    for row in invoice.vat_breakdown or []:
+        if row.get("rate") not in (None, "") and row["rate"] not in rates:
+            rates.append(row["rate"])
+    if not rates:
+        for line in invoice.lines or []:
+            if line.get("vat_rate") not in (None, "") and line["vat_rate"] not in rates:
+                rates.append(line["vat_rate"])
+    return rates
+
+
+def field_statuses(invoice):
+    """{field: {"status": "found" | "not_found" | "needs_review", "value": ...}} once a reading has finished.
+
+    * not_found     the document did not say (the value is empty, never guessed or assumed)
+    * needs_review  the reader was unsure, or a check on this field failed and nobody has accepted it.
+                    The value that was read (if any) is still given.
+    * found         a value, and nothing against it.
+    A check is not the AI's own confidence: sums, VAT against the rate and the date are checked in code.
+    """
+    if invoice.status not in (invoice.Status.NEEDS_REVIEW, invoice.Status.REVIEWED):
+        return {}
+    unreadable = set(invoice.unreadable_fields or [])
+    accepted = invoice.acknowledged or {}
+    result = {}
+    for name in STATUS_FIELDS:
+        if name == "vat_rate":
+            rates = vat_rates(invoice)
+            value = ", ".join(rates) if rates else None
+        else:
+            value = getattr(invoice, name)
+            value = None if value in ("", None) else (value.isoformat() if hasattr(value, "isoformat") else str(value))
+        watched = _FLAG_FIELDS.get(name, (name,))
+        doubtful = any(
+            item["field"] in watched
+            and not item["code"].startswith("missing:")
+            and item["severity"] in ("blocking", "warning")
+            and item["code"] not in accepted
+            for item in invoice.flags or []
+        )
+        if name in unreadable or doubtful:
+            status = "needs_review"
+        elif value is None:
+            status = "not_found"
+        else:
+            status = "found"
+        result[name] = {"status": status, "value": value}
+    return result
 
 
 def open_blockers(invoice):

@@ -63,6 +63,10 @@ class ReviewError(Exception):
     """An action that cannot be done, worded for the person who tried."""
 
 
+class NeedsConfirmation(ReviewError):
+    """The action would replace values a person already reviewed: ask first, then repeat it with confirmation."""
+
+
 class NotAllowed(ReviewError):
     """The person may not do this."""
 
@@ -129,7 +133,17 @@ def create_from_attachment(attachment):
     )
 
 
-def create_from_email(booking, user, uploaded, order=None, note=""):
+def _customer_account(customer_id):
+    """A customer account (never a staff or warehouse account), or ReviewError."""
+    from django.contrib.auth import get_user_model
+
+    customer = get_user_model().objects.filter(pk=customer_id, is_staff=False, is_warehouse=False).first()
+    if customer is None:
+        raise ReviewError("Choose a customer account.")
+    return customer
+
+
+def create_from_email(booking, user, uploaded, order=None, note="", customer=None):
     """An ADMIN adds a supplier invoice PDF that arrived by e-mail.
 
     The invoice goes on `booking` (the customer is the booking's own customer,
@@ -141,14 +155,27 @@ def create_from_email(booking, user, uploaded, order=None, note=""):
     """
     if not (user and user.is_authenticated and user.is_admin):
         raise NotAllowed("Only an administrator can add a supplier invoice.")
-    if booking.user_id is None:
-        raise ReviewError("The booking has no customer account.")
+    if booking is not None:
+        if booking.user_id is None:
+            raise ReviewError("The booking has no customer account.")
+        # The customer is the booking's own. A different one that was picked is a mistake, never a move.
+        if customer is not None and customer.pk != booking.user_id:
+            raise ReviewError("That booking does not belong to the selected customer.")
+        customer = booking.user
+    elif order is not None:
+        raise ReviewError("A store can only be chosen together with a booking.")
     if order is not None and order.booking_id != booking.pk:
         raise ReviewError("That store does not belong to this booking.")
     data = uploaded.read()
     uploaded.seek(0)
-    if not data.startswith(b"%PDF-"):
-        raise ReviewError("Only a PDF can be added as a supplier invoice.")
+    if not extraction.sniff(data):
+        raise ReviewError("Only a PDF, JPG or PNG can be added as a supplier invoice.")
+    if extraction.sniff(data) != "application/pdf":
+        # A picture that cannot be opened is refused now, instead of becoming an invoice that can only fail.
+        try:
+            extraction.look_at_file(data)
+        except ai.ExtractionError as problem:
+            raise ReviewError(str(problem)) from None
     return _create(
         booking,
         order,
@@ -157,40 +184,44 @@ def create_from_email(booking, user, uploaded, order=None, note=""):
         source=SupplierInvoice.Source.EMAIL,
         uploaded_by=user,
         note=(note or "").strip()[:500],
+        customer=customer,
     )
 
 
-def exact_copies(booking, data):
-    """Invoices already stored with byte-for-byte the same PDF (any booking of
-    this customer). The upload form shows these BEFORE saving, so the person
-    can stop. A same-content-different-file duplicate is caught after reading."""
+def exact_copies(data):
+    """Invoices already stored with byte-for-byte the same file, for anybody (the office sees every
+    customer). The upload form shows these BEFORE saving, so the person can stop. The same supplier
+    and invoice number cannot be known before the reading: that is caught right after it
+    (checks.find_duplicate), and the newer invoice is kept out of the totals until a person decides."""
     digest = hashlib.sha256(data).hexdigest()
     return list(
-        SupplierInvoice.objects.filter(sha256=digest, customer_id=booking.user_id)
+        SupplierInvoice.objects.filter(sha256=digest)
         .select_related("booking")
         .order_by("-created_at")[:10]
     )
 
 
-def _create(booking, order, data, name, *, source, attachment=None, uploaded_by=None, note=""):
+def _create(booking, order, data, name, *, source, attachment=None, uploaded_by=None, note="", customer=None):
     """The one place a SupplierInvoice is born, whoever sent the PDF."""
     digest = hashlib.sha256(data).hexdigest()
     try:
-        page_texts, page_count = extraction.look_at_pdf(data)
+        page_texts, page_count, content_type = extraction.look_at_file(data)
         error = ""
     except ai.ExtractionError as problem:
         page_texts, page_count, error = [], 0, str(problem)
+        content_type = extraction.sniff(data) or "application/pdf"
 
     with transaction.atomic():
         invoice = SupplierInvoice(
             booking=booking,
             order=order,
-            customer=booking.user,
+            customer=customer if customer is not None else (booking.user if booking is not None else None),
             attachment=attachment,
             source=source,
             uploaded_by=uploaded_by,
             internal_note=note,
             original_name=name,
+            content_type=content_type,
             size_bytes=len(data),
             sha256=digest,
             page_count=page_count,
@@ -199,13 +230,18 @@ def _create(booking, order, data, name, *, source, attachment=None, uploaded_by=
             status=Status.FAILED if error else Status.QUEUED,
             last_error=error,
         )
-        invoice.file.save("invoice.pdf", ContentFile(data), save=False)
+        invoice.file.save("invoice" + extraction.EXTENSIONS.get(content_type, ".pdf"), ContentFile(data), save=False)
         invoice.save()
         record(
             invoice,
             Action.RECEIVED,
             uploaded_by,
-            after={"source": source, "booking": booking.pk, "order": order.pk if order else None},
+            after={
+                "source": source,
+                "booking": booking.pk if booking else None,
+                "order": order.pk if order else None,
+                "customer": invoice.customer_id,
+            },
         )
         if error:
             record(invoice, Action.READ_FAILED, reason=error)
@@ -237,7 +273,7 @@ def _document_review_job(invoice, attachment, digest, uploaded_by=None):
             "status": DocumentJob.Status.NEEDS_REVIEW,
             "booking_attachment": attachment,
             "original_name": invoice.original_name,
-            "content_type": "application/pdf",
+            "content_type": invoice.content_type,
             "size_bytes": invoice.size_bytes,
             "sha256": digest,
             "uploaded_by": uploaded_by,
@@ -347,6 +383,8 @@ READ_FIELDS = (
     "supplier_name",
     "supplier_vat_id",
     "buyer_name",
+    "billing_address",
+    "delivery_address",
     "invoice_number",
     "invoice_date",
     "order_reference",
@@ -410,10 +448,10 @@ def read(invoice_id, requested_by=None):
         with invoice.file.open("rb") as handle:
             data = handle.read()
         timings["file"] = time.monotonic() - clock
-        page_texts, page_count = extraction.look_at_pdf(data)
+        page_texts, page_count, content_type = extraction.look_at_file(data)
         timings["pdf"] = time.monotonic() - clock - timings["file"]
         ai_started = time.monotonic()
-        raw, info = extraction.read_invoice(data, page_texts)
+        raw, info = extraction.read_invoice(data, page_texts, content_type)
         timings["ai"] = time.monotonic() - ai_started
         values = extraction.normalise(raw, page_count)
     except Exception as error:
@@ -555,8 +593,24 @@ def _sync_job(invoice):
     job.save(update_fields=["text", "extracted", "review_reasons", "status", "updated_at"])
 
 
-def request_read(invoice_id, actor):
-    """ "Read again": overwrite the fields with a fresh reading. Refused once VAT is confirmed."""
+def has_reviewed_values(invoice):
+    """Did a person put their work into this invoice? A checked invoice, a corrected field or an accepted point.
+
+    A fresh reading would replace those values, so it needs an explicit yes (and the old values stay in the history)."""
+    return (
+        invoice.status == Status.REVIEWED
+        or bool(invoice.acknowledged)
+        or invoice.events.filter(action=Action.FIELD_EDITED).exists()
+    )
+
+
+def request_read(invoice_id, actor, confirm_overwrite=False):
+    """ "Read again": overwrite the fields with a fresh reading. Refused once VAT is confirmed.
+
+    When a person has reviewed or corrected the values, nothing is replaced unless
+    confirm_overwrite is True. The reviewed values are then kept in the history
+    (the "Read by AI" event holds the values before and after), and the first AI
+    reading is never touched."""
     with transaction.atomic():
         if connection.vendor == "postgresql":
             # Never wait for a stuck lock: answer "busy" instead of hanging the request.
@@ -574,6 +628,13 @@ def request_read(invoice_id, actor):
         )
         if invoice.status in (Status.READING, Status.QUEUED) and not abandoned:
             raise ReviewError("The invoice is being read. Try again in a moment.")
+        if has_reviewed_values(invoice):
+            if not confirm_overwrite:
+                raise NeedsConfirmation(
+                    "A person has already checked or corrected this invoice. Reading again replaces those values "
+                    "(they stay in the history). Confirm to continue."
+                )
+            record(invoice, Action.OVERWRITE_CONFIRMED, actor, reason="Reviewed values will be replaced by a new reading")
         invoice.status = Status.QUEUED
         # A reading somebody asked for starts with a fresh count of tries.
         invoice.read_attempts = 0
@@ -626,6 +687,8 @@ TEXT_FIELDS = {
     "supplier_name": 200,
     "supplier_vat_id": 40,
     "buyer_name": 200,
+    "billing_address": 500,
+    "delivery_address": 500,
     "invoice_number": 100,
     "order_reference": 100,
 }
@@ -775,6 +838,56 @@ def mark_reviewed(invoice_id, actor):
 
 
 # ---------------------------------------------------------------- booking links
+
+
+def assign(invoice_id, actor, *, customer_id=None, booking_id=None, order_id=None, reason=""):
+    """An administrator puts an invoice on a customer's booking, moves it to another, or makes it unassigned.
+
+    The server checks that the booking belongs to the customer; a store must belong to the booking.
+    Nothing a customer uploaded can move to another customer. Every change is written to the history
+    with where it was and where it went. A moved invoice is hidden from its customer again."""
+    from bookings.models import Booking
+
+    if not (actor and actor.is_authenticated and actor.is_admin):
+        raise NotAllowed("Only an administrator can assign a supplier invoice.")
+    with transaction.atomic():
+        invoice = _lock(invoice_id)
+        if invoice.vat_confirmed:
+            raise ReviewError("The recoverable VAT is already confirmed. Withdraw the confirmation first.")
+        booking = order = customer = None
+        if booking_id not in (None, ""):
+            booking = Booking.objects.select_related("user").filter(pk=booking_id).first()
+            if booking is None:
+                raise ReviewError("That booking does not exist.")
+            if booking.user_id is None:
+                raise ReviewError("The booking has no customer account.")
+            if customer_id not in (None, "") and int(customer_id) != booking.user_id:
+                raise ReviewError("That booking does not belong to the selected customer.")
+            customer = booking.user
+        elif customer_id not in (None, ""):
+            customer = _customer_account(customer_id)
+        if order_id not in (None, ""):
+            if booking is None:
+                raise ReviewError("A store can only be chosen together with a booking.")
+            order = booking.orders.filter(pk=order_id).first()
+            if order is None:
+                raise ReviewError("That store is not on this booking.")
+        customer_id_now = customer.pk if customer else None
+        if invoice.source == SupplierInvoice.Source.CUSTOMER_UPLOAD and customer_id_now != invoice.customer_id:
+            raise ReviewError("An invoice a customer uploaded cannot be moved to another customer or made unassigned.")
+        before = {"customer": invoice.customer_id, "booking": invoice.booking_id, "order": invoice.order_id}
+        after = {"customer": customer_id_now, "booking": booking.pk if booking else None, "order": order.pk if order else None}
+        if before == after:
+            return invoice
+        if customer_id_now != invoice.customer_id:
+            invoice.visible_to_customer = False
+            invoice.shared_by, invoice.shared_at = None, None
+        invoice.customer, invoice.booking, invoice.order = customer, booking, order
+        invoice.save()
+        record(invoice, Action.ASSIGNED, actor, field="booking", before=before, after=after, reason=(reason or "").strip()[:300])
+        refresh(invoice)
+        _sync_job(invoice)
+    return invoice
 
 
 def set_order(invoice_id, actor, order_id, reason=""):

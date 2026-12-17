@@ -70,7 +70,7 @@ function AddForm({ booking, d, onClose, onAdded }) {
     event.preventDefault();
     setError('');
     if (!file) return setError(d('chooseFile'));
-    if (!/\.pdf$/i.test(file.name)) return setError(d('notPdf'));
+    if (!/\.(pdf|png|jpe?g)$/i.test(file.name)) return setError(d('notPdf'));
     setBusy(true);
     try {
       setCopies(await checkSupplierInvoiceUpload(booking.id, file));
@@ -149,7 +149,7 @@ function AddForm({ booking, d, onClose, onAdded }) {
         <input
           className={styles.fileInput}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />
       </label>

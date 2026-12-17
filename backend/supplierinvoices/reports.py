@@ -34,6 +34,8 @@ are not read yet is counted in `incomplete`.
 
 from decimal import Decimal
 
+from .models import SupplierInvoice
+
 ZERO = Decimal("0.00")
 NOT_YET_LABEL = "Nog te beoordelen"
 
@@ -72,6 +74,7 @@ def row(invoice):
         "invoice_number": invoice.invoice_number,
         "invoice_date": invoice.invoice_date.isoformat() if invoice.invoice_date else None,
         "quarter": quarter_of(invoice.invoice_date),
+        "year": invoice.invoice_date.year if invoice.invoice_date else None,
         "currency": invoice.currency,
         "total_excl": None if invoice.total_excl is None else str(invoice.total_excl),
         "vat_charged": None if invoice.total_vat is None else str(invoice.total_vat),
@@ -139,6 +142,53 @@ def _add(totals, invoice, adjustments):
 
 def _text(totals):
     return {name: (money_text(value) if isinstance(value, Decimal) else value) for name, value in totals.items()}
+
+
+def overview_totals(queryset, include_unreviewed=False):
+    """The totals of the overview: one set per currency, over ALL the invoices of the (already filtered) queryset.
+
+    Rules, in this order, for each invoice:
+      * a suspected or confirmed duplicate            -> left out ("duplicates")
+      * not read (waiting, being read, reading failed) -> left out ("not_read")
+      * not reviewed yet                               -> left out ("not_reviewed"), unless include_unreviewed
+      * no currency                                    -> left out ("unknown_currency"): it cannot be added to any total
+      * one of the three amounts missing               -> left out ("missing_amounts")
+    A credit note is SUBTRACTED whatever sign was stored. Currencies are never added together
+    or converted: EUR and USD get a line each. Everything is Decimal.
+    """
+    Status = SupplierInvoice.Status
+    per_currency = {}
+    excluded = {"duplicates": 0, "not_read": 0, "not_reviewed": 0, "unknown_currency": 0, "missing_amounts": 0}
+    for invoice in queryset.prefetch_related(None).select_related(None):
+        if not invoice.counts_in_totals:
+            excluded["duplicates"] += 1
+        elif invoice.status in (Status.QUEUED, Status.READING, Status.FAILED):
+            excluded["not_read"] += 1
+        elif invoice.status == Status.NEEDS_REVIEW and not include_unreviewed:
+            excluded["not_reviewed"] += 1
+        elif not invoice.currency:
+            excluded["unknown_currency"] += 1
+        elif None in (invoice.total_excl, invoice.total_vat, invoice.total_incl):
+            excluded["missing_amounts"] += 1
+        else:
+            entry = per_currency.setdefault(
+                invoice.currency,
+                {"currency": invoice.currency, "invoice_count": 0, "credit_notes": 0, "total_excl": ZERO, "total_vat": ZERO, "total_incl": ZERO},
+            )
+            sign = -1 if invoice.kind == SupplierInvoice.Kind.CREDIT_NOTE else 1
+            entry["invoice_count"] += 1
+            entry["credit_notes"] += 1 if sign < 0 else 0
+            for name in ("total_excl", "total_vat", "total_incl"):
+                entry[name] += sign * abs(getattr(invoice, name))
+    return {
+        "totals": [
+            {key: (money_text(value) if isinstance(value, Decimal) else value) for key, value in entry.items()}
+            for _currency, entry in sorted(per_currency.items())
+        ],
+        "excluded": excluded,
+        "excluded_count": sum(excluded.values()),
+        "include_unreviewed": bool(include_unreviewed),
+    }
 
 
 def build(queryset, view, year=None):

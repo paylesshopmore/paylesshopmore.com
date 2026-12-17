@@ -52,6 +52,8 @@ MAX_PAGES = 30
 MAX_LINES = 200
 
 DOCUMENT_TYPES = ["invoice", "credit_note", "other"]
+# A product, or a cost that is not a product but is part of the total.
+LINE_TYPES = ["product", "shipping", "other_cost"]
 
 _STRING = {"type": "string"}
 _PAGE = {"type": "integer"}
@@ -63,6 +65,8 @@ SCHEMA = {
         "supplier_name": _STRING,
         "supplier_vat_id": _STRING,
         "buyer_name": _STRING,
+        "billing_address": _STRING,
+        "delivery_address": _STRING,
         "invoice_number": _STRING,
         "invoice_date": _STRING,
         "order_reference": _STRING,
@@ -79,8 +83,18 @@ SCHEMA = {
                     "net_amount": _STRING,
                     "vat_rate": _STRING,
                     "page": _PAGE,
+                    "line_type": {"type": "string", "enum": LINE_TYPES},
                 },
-                "required": ["description", "quantity", "unit_price", "discount", "net_amount", "vat_rate", "page"],
+                "required": [
+                    "description",
+                    "quantity",
+                    "unit_price",
+                    "discount",
+                    "net_amount",
+                    "vat_rate",
+                    "page",
+                    "line_type",
+                ],
                 "additionalProperties": False,
             },
         },
@@ -118,6 +132,8 @@ SCHEMA = {
         "supplier_name",
         "supplier_vat_id",
         "buyer_name",
+        "billing_address",
+        "delivery_address",
         "invoice_number",
         "invoice_date",
         "order_reference",
@@ -155,6 +171,11 @@ unreadable_fields. If it is simply not on the document, leave it "" without list
 - supplier_name / supplier_vat_id: the company that SENT the invoice and its VAT number (BTW-nummer, VAT ID, e.g. \
 NL123456789B01, DE123456789).
 - buyer_name: the company or person the invoice is ADDRESSED to (the bill-to party), exactly as printed.
+- billing_address: the address the invoice is BILLED to (invoice address, factuuradres), as printed, on one line \
+with commas between the parts. delivery_address: the address the goods are SENT to (delivery / shipping address, \
+afleveradres, verzendadres). They are two different things: fill each only from its own label. Never copy one into \
+the other, and if the invoice prints only one address, label it by what the document says it is; if the document does \
+not say, leave both "".
 - invoice_number, invoice_date (as YYYY-MM-DD), order_reference (the order / PO / customer reference number of the \
 purchase), currency (ISO code such as EUR).
 - Amounts are strings of digits with a dot for decimals and no thousands separators, e.g. "1234.50". For a credit \
@@ -163,6 +184,11 @@ note give the amounts as printed (positive or negative, either is fine).
 unit_price is excluding VAT. discount is the amount taken off that line (not a percentage), "" if none. vat_rate is \
 the percentage as a number, e.g. "21". If the invoice only shows prices including VAT, still copy what is printed \
 and do not convert.
+- Shipping, delivery, handling, packaging, payment or service fees, surcharges, deposits and similar costs that are \
+printed on the invoice and are part of its total are lines too: line_type "shipping" for delivery and shipping \
+costs, "other_cost" for the rest, "product" for goods. Copy them exactly as printed (quantity "1" only when the \
+invoice says so, otherwise ""). Only add a line that is really printed. NEVER add, split or invent a line to make the \
+lines add up to the total: if the printed lines do not add up, return exactly what is printed.
 - document_discount: a discount on the whole invoice, excluding VAT, "" if none.
 - vat_breakdown: the VAT summary of the invoice, one entry per rate (base = amount excluding VAT at that rate, vat \
 = VAT amount at that rate). If the invoice prints none, return an empty list.
@@ -177,6 +203,58 @@ USER_INSTRUCTION = "Read the supplier invoice above and fill in the fields."
 
 
 # ----------------------------------------------------------------- step 1: the PDF
+
+
+# Files we accept. The type comes from the file's own first bytes, never from its name.
+MAX_FILE_BYTES = 15 * 1024 * 1024
+MAX_IMAGE_PIXELS = 40_000_000
+_SIGNATURES = (
+    (b"%PDF-", "application/pdf"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+)
+EXTENSIONS = {"application/pdf": ".pdf", "image/png": ".png", "image/jpeg": ".jpg"}
+
+
+def sniff(data):
+    """The real type of the file ("application/pdf", "image/png", "image/jpeg") or "" for anything else."""
+    for signature, content_type in _SIGNATURES:
+        if data.startswith(signature):
+            return content_type
+    return ""
+
+
+def look_at_file(data):
+    """Check and open an uploaded invoice: a PDF (any number of pages up to MAX_PAGES), or a JPG / PNG photo or scan.
+
+    Returns (page_texts, page_count, content_type). A picture is one page
+    without a text layer: the AI reads it like a scanned page. Raises
+    ExtractionError (a sentence staff can read) for anything else, too big, too
+    many pages or damaged.
+    """
+    if len(data) > MAX_FILE_BYTES:
+        raise ExtractionError(f"The file is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.")
+    content_type = sniff(data)
+    if not content_type:
+        raise ExtractionError("Only a PDF, JPG or PNG can be read as a supplier invoice.")
+    if content_type == "application/pdf":
+        pages, count = look_at_pdf(data)
+        if count > MAX_PAGES:
+            raise ExtractionError(f"The PDF has {count} pages; at most {MAX_PAGES} can be read.")
+        return pages, count, content_type
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as picture:
+            picture.verify()
+        with Image.open(io.BytesIO(data)) as picture:
+            if picture.width * picture.height > MAX_IMAGE_PIXELS:
+                raise ExtractionError("The picture is too large to read.")
+    except ExtractionError:
+        raise
+    except Exception as error:  # noqa: BLE001 - Pillow raises many kinds of errors
+        raise ExtractionError("The picture could not be opened. It may be damaged.") from error
+    return [{"page": 1, "text": "", "source": "none"}], 1, content_type
 
 
 def look_at_pdf(data):
@@ -213,7 +291,7 @@ def look_at_pdf(data):
 # ----------------------------------------------------------------- step 2: the AI
 
 
-def build_content(data, page_texts):
+def build_content(data, page_texts, content_type="application/pdf"):
     """The user message: the PDF, then the text layer per page (as a second
     opinion, clearly marked as untrusted), then the instruction."""
     scanned = [page["page"] for page in page_texts if page["source"] == "none"]
@@ -230,18 +308,19 @@ def build_content(data, page_texts):
     )
     import base64
 
+    encoded = base64.b64encode(data).decode()
+    if content_type == "application/pdf":
+        document = {"type": "input_file", "filename": "invoice.pdf", "file_data": "data:application/pdf;base64," + encoded}
+    else:
+        document = {"type": "input_image", "image_url": f"data:{content_type};base64,{encoded}"}
     return [
-        {
-            "type": "input_file",
-            "filename": "invoice.pdf",
-            "file_data": "data:application/pdf;base64," + base64.b64encode(data).decode(),
-        },
+        document,
         {"type": "input_text", "text": note},
         {"type": "input_text", "text": USER_INSTRUCTION},
     ]
 
 
-def read_invoice(data, page_texts):
+def read_invoice(data, page_texts, content_type="application/pdf"):
     """Send the PDF to OpenAI. Returns (fields: dict, info: dict).
 
     Raises ExtractionError (with .retryable) on any failure, using the same
@@ -266,7 +345,7 @@ def read_invoice(data, page_texts):
         response = client.responses.create(
             model=settings.DOCUMENT_AI_MODEL,
             instructions=SYSTEM_PROMPT,
-            input=[{"role": "user", "content": build_content(data, page_texts)}],
+            input=[{"role": "user", "content": build_content(data, page_texts, content_type)}],
             text={"format": {"type": "json_schema", "name": SCHEMA_NAME, "schema": SCHEMA, "strict": True}},
             max_output_tokens=32000,
             store=False,
@@ -352,6 +431,7 @@ def clean_lines(raw_lines, page_count, negate=False):
                 "net_amount": _amount_text(line.get("net_amount"), negate),
                 "vat_rate": rate_key(rate) if rate is not None else "",
                 "page": _page(line.get("page"), page_count),
+                "line_type": line.get("line_type") if line.get("line_type") in LINE_TYPES else "product",
             }
         )
     return lines
@@ -401,6 +481,8 @@ def normalise(raw, page_count):
         "supplier_name": _text(raw.get("supplier_name"), 200),
         "supplier_vat_id": _VAT_ID_JUNK.sub("", _text(raw.get("supplier_vat_id"), 40)).upper(),
         "buyer_name": _text(raw.get("buyer_name"), 200),
+        "billing_address": _text(raw.get("billing_address"), 500),
+        "delivery_address": _text(raw.get("delivery_address"), 500),
         "invoice_number": _text(raw.get("invoice_number"), 100),
         "order_reference": _text(raw.get("order_reference"), 100),
         "currency": _text(raw.get("currency"), 3).upper(),

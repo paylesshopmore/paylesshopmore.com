@@ -9,12 +9,15 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../test/utils';
-import { getSupplierInvoiceSummary, listSupplierInvoices } from '../../api/supplierInvoices';
+import { getSupplierInvoiceSummary, getSupplierInvoiceTotals, listSupplierInvoices } from '../../api/supplierInvoices';
 import SupplierInvoices from './SupplierInvoices';
 
+vi.mock('../../auth/useAuth', () => ({ useAuth: () => ({ user: { isAdmin: true } }) }));
 vi.mock('../../api/supplierInvoices', () => ({
   listSupplierInvoices: vi.fn(),
   getSupplierInvoiceSummary: vi.fn(),
+  getSupplierInvoiceTotals: vi.fn(() => new Promise(() => {})),
+  searchInvoiceCustomers: vi.fn(() => Promise.resolve([])),
   getSupplierInvoice: vi.fn(() => new Promise(() => {})),
 }));
 
@@ -62,6 +65,14 @@ beforeEach(() => {
   getSupplierInvoiceSummary.mockReset().mockResolvedValue(SUMMARY);
 });
 
+describe('the upload button', () => {
+  it('is there for administrators', async () => {
+    listSupplierInvoices.mockResolvedValue({ results: [] });
+    renderWithProviders(<SupplierInvoices />);
+    expect(await screen.findByRole('button', { name: 'Upload invoice' })).toBeInTheDocument();
+  });
+});
+
 describe('the invoice list', () => {
   it('shows one row per invoice with the printed VAT and "Still to be reviewed"', async () => {
     renderWithProviders(<SupplierInvoices />);
@@ -98,5 +109,85 @@ describe('the order and quarter views', () => {
     await user.click(screen.getByRole('button', { name: 'VAT report' }));
     expect(await screen.findByText(/confirmed by accounting/)).toBeInTheDocument();
     expect(getSupplierInvoiceSummary).toHaveBeenLastCalledWith('vat', { year: String(new Date().getFullYear()) });
+  });
+});
+
+describe('filters and totals', () => {
+  const TOTALS = {
+    totals: [
+      { currency: 'EUR', invoice_count: 2, credit_notes: 1, total_excl: '80.00', total_vat: '16.80', total_incl: '96.80' },
+      { currency: 'USD', invoice_count: 1, credit_notes: 0, total_excl: '10.00', total_vat: '0.00', total_incl: '10.00' },
+    ],
+    excluded: { duplicates: 1, not_read: 0, not_reviewed: 2, unknown_currency: 1, missing_amounts: 0 },
+    excluded_count: 4,
+    include_unreviewed: false,
+    selected: false,
+  };
+  const ROWS = [
+    { ...ROW, id: 5, quarter: '2026-Q2', year: 2026 },
+    { ...ROW, id: 6, invoice_number: 'INV-200', quarter: '2026-Q3', year: 2026 },
+  ];
+
+  beforeEach(() => {
+    listSupplierInvoices.mockReset().mockResolvedValue({ results: ROWS, count: 2 });
+    getSupplierInvoiceTotals.mockReset().mockResolvedValue(TOTALS);
+  });
+
+  it('shows the quarter and year of every invoice', async () => {
+    renderWithProviders(<SupplierInvoices />);
+    expect(await screen.findByText('2026 Q2 · 2026')).toBeInTheDocument();
+    expect(screen.getByText('2026 Q3 · 2026')).toBeInTheDocument();
+  });
+
+  it('shows one total per currency, the credit notes subtracted and what was left out', async () => {
+    renderWithProviders(<SupplierInvoices />);
+    const totals = await screen.findByRole('region', { name: 'Totals' });
+    expect(await within(totals).findByRole('rowheader', { name: 'EUR' })).toBeInTheDocument();
+    expect(within(totals).getByRole('rowheader', { name: 'USD' })).toBeInTheDocument();
+    expect(within(totals).getByText(/1 credit note\(s\) subtracted/)).toBeInTheDocument();
+    expect(within(totals).getByText(/4 left out:/)).toBeInTheDocument();
+    expect(within(totals).getByText(/2 not reviewed yet/)).toBeInTheDocument();
+    expect(within(totals).getByText(/1 without a currency/)).toBeInTheDocument();
+    expect(within(totals).getByText('All 2 invoice(s) that match the filters')).toBeInTheDocument();
+  });
+
+  it('asks the server for the filters, keeps them in the address and clears them', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SupplierInvoices />, { route: '/dashboard/supplier-invoices?supplier=acme&year=2026&q=2' });
+    await screen.findByRole('region', { name: 'Totals' });
+    expect(listSupplierInvoices).toHaveBeenLastCalledWith(
+      expect.objectContaining({ supplier: 'acme', year: '2026', quarter: '2026-Q2' }),
+    );
+    expect(screen.getByLabelText('Supplier')).toHaveValue('acme');
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByLabelText('Supplier')).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    expect(listSupplierInvoices).toHaveBeenLastCalledWith(expect.objectContaining({ supplier: '', quarter: '' }));
+  });
+
+  it('totals only the ticked rows', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SupplierInvoices />);
+    await screen.findByRole('region', { name: 'Totals' });
+    await user.click(screen.getByRole('checkbox', { name: 'Select invoice INV-200' }));
+    expect(await screen.findByText('Only the 1 ticked invoice(s)')).toBeInTheDocument();
+    expect(getSupplierInvoiceTotals).toHaveBeenLastCalledWith(expect.objectContaining({ ids: '6' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select all invoices shown' }));
+    expect(getSupplierInvoiceTotals).toHaveBeenLastCalledWith(expect.objectContaining({ ids: '5,6' }));
+  });
+
+  it('can include the invoices that are not reviewed yet', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<SupplierInvoices />);
+    await screen.findByRole('region', { name: 'Totals' });
+    await user.click(screen.getByRole('checkbox', { name: 'Include invoices that are not reviewed yet' }));
+    expect(getSupplierInvoiceTotals).toHaveBeenLastCalledWith(expect.objectContaining({ include_unreviewed: '1' }));
+  });
+
+  it('never prints a question mark in front of an amount when the currency is unknown', async () => {
+    const { showMoney } = await import('./supplierInvoice/money');
+    expect(showMoney('0.00', '?')).not.toMatch(/\?/);
+    expect(showMoney('12.5', '')).toBe('12,50');
+    expect(showMoney('12.5', 'EUR')).toMatch(/12,50/);
   });
 });

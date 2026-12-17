@@ -38,6 +38,7 @@ answers 404, the same as one that does not exist.
 
 import io
 import logging
+from datetime import date
 
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
@@ -53,7 +54,7 @@ from bookings.models import Booking, BookingOrder
 from bookings.serializers import validate_attachment
 from staff.permissions import IsStaff
 
-from . import reports, serializers, services
+from . import extraction, reports, serializers, services
 from .models import SupplierInvoice
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,9 @@ def _answer(call, on_crash=None):
         return call()
     except services.NotAllowed as error:
         return Response({"detail": str(error)}, status=status.HTTP_403_FORBIDDEN)
+    except services.NeedsConfirmation as error:
+        # 409: nothing was done. The page asks, then repeats the request with confirm_overwrite.
+        return Response({"detail": str(error), "needs_confirmation": True}, status=status.HTTP_409_CONFLICT)
     except services.ReviewError as error:
         return Response({"detail": str(error)}, status=status.HTTP_400_BAD_REQUEST)
     except SupplierInvoice.DoesNotExist:
@@ -87,20 +91,29 @@ def _answer(call, on_crash=None):
 
 
 def _upload_inputs(request):
-    """The booking and the PDF of an administrator's "add supplier invoice" form.
-    The booking is looked up here; the customer is always that booking's own
-    customer, never something the form says. Only administrators may upload."""
+    """The customer, the booking and the file of an administrator's "add supplier invoice" form.
+
+    Both are optional ("Unassigned" is allowed), but a booking must belong to the selected customer:
+    that is decided here, on the server, whatever the form showed. Only administrators may upload.
+    Returns (booking, customer, uploaded)."""
     if not request.user.is_admin:
         raise PermissionDenied("Only an administrator can add a supplier invoice.")
-    if not str(request.data.get("booking", "")).isdigit():
-        raise ValidationError({"booking": "Choose a booking."})
-    booking = get_object_or_404(Booking, pk=int(request.data["booking"]))
+    customer = booking = None
+    if str(request.data.get("customer", "")).isdigit():
+        try:
+            customer = services._customer_account(int(request.data["customer"]))
+        except services.ReviewError as error:
+            raise ValidationError({"customer": str(error)}) from None
+    if str(request.data.get("booking", "")).isdigit():
+        booking = get_object_or_404(Booking, pk=int(request.data["booking"]))
+        if customer is not None and booking.user_id != customer.pk:
+            raise ValidationError({"booking": "That booking does not belong to the selected customer."})
     uploaded = request.FILES.get("file")
     if uploaded is None:
-        raise ValidationError({"file": "Choose the PDF you received."})
-    if validate_attachment(uploaded) != "application/pdf":
-        raise ValidationError({"file": "Only a PDF can be added as a supplier invoice."})
-    return booking, uploaded
+        raise ValidationError({"file": "Choose the PDF, JPG or PNG you received."})
+    if validate_attachment(uploaded) not in ("application/pdf", "image/png", "image/jpeg"):
+        raise ValidationError({"file": "Only a PDF, JPG or PNG can be added as a supplier invoice."})
+    return booking, customer, uploaded
 
 
 def pdf_response(invoice):
@@ -112,10 +125,11 @@ def pdf_response(invoice):
             data = handle.read()
     except (FileNotFoundError, OSError):
         raise Http404("The original document is no longer stored.") from None
-    response = FileResponse(
-        io.BytesIO(data), content_type="application/pdf", as_attachment=False, filename=f"invoice-{invoice.pk}.pdf"
-    )
-    response["Content-Disposition"] = f'inline; filename="invoice-{invoice.pk}.pdf"'
+    # One of three fixed types, found from the file's own bytes when it was uploaded.
+    content_type = invoice.content_type if invoice.content_type in extraction.EXTENSIONS else "application/pdf"
+    name = f"invoice-{invoice.pk}{extraction.EXTENSIONS[content_type]}"
+    response = FileResponse(io.BytesIO(data), content_type=content_type, as_attachment=False, filename=name)
+    response["Content-Disposition"] = f'inline; filename="{name}"'
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "default-src 'none'; sandbox"
     response["Cache-Control"] = "private, no-store"
@@ -147,10 +161,26 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
             invoices = invoices.filter(
                 invoice_date__year=int(quarter[:4]), invoice_date__month__gte=first, invoice_date__month__lte=first + 2
             )
+        if params.get("customer", "").isdigit():
+            invoices = invoices.filter(customer_id=int(params["customer"]))
+        if params.get("year", "").isdigit() and len(params["year"]) == 4:
+            invoices = invoices.filter(invoice_date__year=int(params["year"]))
+        for name, lookup in (("date_from", "invoice_date__gte"), ("date_to", "invoice_date__lte")):
+            if params.get(name):
+                try:
+                    invoices = invoices.filter(**{lookup: date.fromisoformat(params[name])})
+                except ValueError:
+                    raise ValidationError({name: "Use a date like 2026-05-15."}) from None
+        if params.get("ids"):
+            # The ticked rows. Still inside every other filter above, so nothing outside them can be reached.
+            invoices = invoices.filter(pk__in=[int(part) for part in params["ids"].split(",") if part.strip().isdigit()][:2000])
+        from django.db.models import Q
+
+        supplier = params.get("supplier", "").strip()
+        if supplier:
+            invoices = invoices.filter(Q(supplier_name__icontains=supplier) | Q(supplier_vat_id__icontains=supplier))
         term = params.get("search", "").strip()
         if term:
-            from django.db.models import Q
-
             invoices = invoices.filter(
                 Q(supplier_name__icontains=term)
                 | Q(invoice_number__icontains=term)
@@ -159,6 +189,17 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
                 | Q(booking__shipping_number__icontains=term)
             )
         return invoices.prefetch_related("adjustments")
+
+    @action(detail=False, methods=["get"])
+    def totals(self, request):
+        """The totals of the overview, per currency, over EVERYTHING the filters match (not one page).
+
+        Same filters as the list; `ids=1,2,3` narrows it to the ticked rows; `include_unreviewed=1`
+        also counts invoices nobody has checked yet. What was left out is counted, by reason."""
+        include = request.query_params.get("include_unreviewed") == "1"
+        data = reports.overview_totals(self.get_queryset(), include_unreviewed=include)
+        data["selected"] = bool(request.query_params.get("ids"))
+        return Response(data)
 
     def list(self, request):
         services.recover_interrupted()
@@ -184,8 +225,8 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
     @action(detail=False, methods=["post"], url_path="check-upload", parser_classes=[MultiPartParser])
     def check_upload(self, request):
         """Before saving: is this exact PDF already stored? The form shows the answer."""
-        booking, uploaded = _upload_inputs(request)
-        copies = services.exact_copies(booking, uploaded.read())
+        _booking, _customer, uploaded = _upload_inputs(request)
+        copies = services.exact_copies(uploaded.read())
         return Response(
             [
                 {
@@ -202,20 +243,76 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
     @action(detail=False, methods=["post"], url_path="upload", parser_classes=[MultiPartParser])
     def upload(self, request):
         """An administrator adds a supplier invoice PDF received by e-mail."""
-        booking, uploaded = _upload_inputs(request)
+        booking, customer, uploaded = _upload_inputs(request)
         order = None
         if str(request.data.get("order", "")).isdigit():
+            if booking is None:
+                raise ValidationError({"order": "A store can only be chosen together with a booking."})
             order = get_object_or_404(BookingOrder, pk=int(request.data["order"]), booking=booking)
 
         def add():
             invoice = services.create_from_email(
-                booking, request.user, uploaded, order=order, note=str(request.data.get("note", ""))
+                booking, request.user, uploaded, order=order, note=str(request.data.get("note", "")), customer=customer
             )
             response = self._detail(invoice)
             response.status_code = status.HTTP_201_CREATED
             return response
 
         return _answer(add)
+
+    @action(detail=True, methods=["post"])
+    def assign(self, request, pk=None):
+        """Body {"customer"?, "booking"?, "order"?, "reason"?}: put the invoice on a booking, move it, or empty = unassigned."""
+        data = request.data
+        return _answer(
+            lambda: self._detail(
+                services.assign(
+                    int(pk),
+                    request.user,
+                    customer_id=data.get("customer"),
+                    booking_id=data.get("booking"),
+                    order_id=data.get("order"),
+                    reason=str(data.get("reason", "")),
+                )
+            )
+        )
+
+    @action(detail=False, methods=["get"])
+    def customers(self, request):
+        """The customer picker of the upload form: accounts matching ?search=, at most 20."""
+        if not request.user.is_admin:
+            raise PermissionDenied("Only an administrator can add a supplier invoice.")
+        from django.contrib.auth import get_user_model
+        from django.db.models import Q
+
+        users = get_user_model().objects.filter(is_staff=False, is_warehouse=False, is_active=True)
+        term = request.query_params.get("search", "").strip()
+        for word in term.split()[:4]:
+            users = users.filter(Q(email__icontains=word) | Q(first_name__icontains=word) | Q(last_name__icontains=word))
+        return Response(
+            [
+                {"id": user.pk, "name": services.person(user), "email": user.email}
+                for user in users.order_by("first_name", "last_name", "email")[:20]
+            ]
+        )
+
+    @action(detail=False, methods=["get"], url_path=r"customers/(?P<customer_id>\d+)/bookings")
+    def customer_bookings(self, request, customer_id=None):
+        """The bookings of ONE customer, with their stores: the second step of the upload form."""
+        if not request.user.is_admin:
+            raise PermissionDenied("Only an administrator can add a supplier invoice.")
+        bookings = Booking.objects.filter(user_id=int(customer_id)).prefetch_related("orders").order_by("-created_at")[:100]
+        return Response(
+            [
+                {
+                    "id": booking.pk,
+                    "shipping_number": booking.shipping_number,
+                    "status": booking.status,
+                    "orders": [{"id": order.pk, "shop_name": order.shop_name} for order in booking.orders.all()],
+                }
+                for booking in bookings
+            ]
+        )
 
     @action(detail=True, methods=["post"])
     def share(self, request, pk=None):
@@ -261,7 +358,8 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
     def reread(self, request, pk=None):
         # 202 Accepted: the reading happens in the background; the page looks again for the result.
         def accepted():
-            response = self._detail(services.request_read(int(pk), request.user))
+            confirmed = request.data.get("confirm_overwrite") is True
+            response = self._detail(services.request_read(int(pk), request.user, confirm_overwrite=confirmed))
             response.status_code = status.HTTP_202_ACCEPTED
             return response
 

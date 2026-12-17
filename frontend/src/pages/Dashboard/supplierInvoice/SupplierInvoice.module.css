@@ -300,3 +300,26 @@
 .fileInput::file-selector-button:hover {
   background: #075985;
 }
+
+/* Words, not only colour: "Needs review" / "Not found" next to a value. */
+.reviewTag {
+  font-weight: 600;
+  font-size: 0.85em;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 0.35em;
+}
+
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+}
+.filterBar label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}

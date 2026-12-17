@@ -37,6 +37,14 @@ export async function listSupplierInvoices(filters) {
   return { results: rows, count: rows.length };
 }
 
+/**
+ * The overview totals, per currency, over EVERY invoice the filters match.
+ * @param {{ supplier?, customer?, date_from?, date_to?, year?, quarter?, search?, ids?: string, include_unreviewed?: string }} filters
+ */
+export async function getSupplierInvoiceTotals(filters = {}) {
+  return request(`${base}/totals/${query(filters)}`);
+}
+
 /** Totals. view: 'order' | 'quarter' | 'vat'. */
 export async function getSupplierInvoiceSummary(view, filters = {}) {
   return request(`${base}/summary/${query({ view, ...filters })}`);
@@ -60,8 +68,9 @@ export async function markSupplierInvoiceReviewed(id) {
   return request(`${base}/${id}/review/`, { method: 'POST' });
 }
 
-export async function rereadSupplierInvoice(id) {
-  return request(`${base}/${id}/reread/`, { method: 'POST' });
+export async function rereadSupplierInvoice(id, { confirmOverwrite = false } = {}) {
+  // The server refuses (409) to replace values a person reviewed unless this is exactly true.
+  return request(`${base}/${id}/reread/`, { method: 'POST', body: confirmOverwrite ? { confirm_overwrite: true } : {} });
 }
 
 /** Move to another store of the SAME booking (orderId null = no store). */
@@ -116,9 +125,10 @@ export async function setSupplierTaxPeriod(id, taxPeriod) {
  * ([{ id, booking_id, shipping_number, original_name, uploaded_at }]), [] if none.
  * Administrators only (the server refuses anyone else).
  */
-export async function checkSupplierInvoiceUpload(bookingId, file) {
+export async function checkSupplierInvoiceUpload(bookingId, file, customerId = null) {
   const formData = new FormData();
-  formData.append('booking', String(bookingId));
+  if (customerId) formData.append('customer', String(customerId));
+  if (bookingId) formData.append('booking', String(bookingId));
   formData.append('file', file);
   return request(`${base}/check-upload/`, { method: 'POST', formData });
 }
@@ -129,13 +139,36 @@ export async function checkSupplierInvoiceUpload(bookingId, file) {
  * invoice. It is scanned and shows up in Document review; the customer sees
  * nothing until shareSupplierInvoice(id, true).
  */
-export async function uploadSupplierInvoice({ bookingId, file, orderId, note }) {
+export async function uploadSupplierInvoice({ bookingId, customerId, file, orderId, note }) {
   const formData = new FormData();
-  formData.append('booking', String(bookingId));
+  // Both optional: no booking = "Unassigned". The server checks the booking is the customer's.
+  if (customerId) formData.append('customer', String(customerId));
+  if (bookingId) formData.append('booking', String(bookingId));
   formData.append('file', file);
   if (orderId) formData.append('order', String(orderId));
   if (note) formData.append('note', note);
   return request(`${base}/upload/`, { method: 'POST', formData });
+}
+
+/** Customers matching `search` (at most 20): the first step of the upload and assign forms. Administrators only. */
+export async function searchInvoiceCustomers(search) {
+  return request(`${base}/customers/`, { query: search ? { search } : undefined });
+}
+
+/** The bookings (with their stores) of ONE customer: [{ id, shipping_number, status, orders: [{ id, shop_name }] }]. */
+export async function getInvoiceCustomerBookings(customerId) {
+  return request(`${base}/customers/${customerId}/bookings/`);
+}
+
+/**
+ * Put an invoice on a customer's booking, move it, or (everything empty) make it unassigned.
+ * The server refuses a booking that is not the customer's. Recorded in the invoice history.
+ */
+export async function assignSupplierInvoice(id, { customerId, bookingId, orderId, reason }) {
+  return request(`${base}/${id}/assign/`, {
+    method: 'POST',
+    body: { customer: customerId || null, booking: bookingId || null, order: orderId || null, reason: reason || '' },
+  });
 }
 
 /** "Zichtbaar voor klant": show (true) or hide (false) the PDF on the customer's booking. */

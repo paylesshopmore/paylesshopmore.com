@@ -127,10 +127,10 @@ describe('adding an e-mailed PDF', () => {
     expect(await screen.findByText('Choose the PDF first.')).toBeInTheDocument();
     await user.upload(
       screen.getByLabelText('PDF received by e-mail'),
-      new File(['x'], 'photo.png', { type: 'image/png' }),
+      new File(['x'], 'notes.txt', { type: 'text/plain' }),
     );
     await user.click(screen.getByRole('button', { name: 'Check and continue' }));
-    expect(await screen.findByText('Only a PDF can be added as a supplier invoice.')).toBeInTheDocument();
+    expect(await screen.findByText('Only a PDF, JPG or PNG can be added as a supplier invoice.')).toBeInTheDocument();
     expect(checkSupplierInvoiceUpload).not.toHaveBeenCalled();
   });
 });

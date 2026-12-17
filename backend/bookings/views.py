@@ -498,7 +498,7 @@ class MyOrderDocumentView(APIView):
         # read, checked against the booking and put in Document review for the
         # VAT review (supplierinvoices/). It is made FIRST, so the general
         # reader below finds that document already has its job and leaves it.
-        if kind == BookingAttachment.Kind.INVOICE and content_type == "application/pdf":
+        if kind == BookingAttachment.Kind.INVOICE and content_type in ("application/pdf", "image/png", "image/jpeg"):
             from supplierinvoices.services import create_from_attachment
 
             create_from_attachment(attachment)
