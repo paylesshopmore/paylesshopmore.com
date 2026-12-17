@@ -112,6 +112,21 @@ describe('the order and quarter views', () => {
   });
 });
 
+describe('the Review button', () => {
+  it('opens the invoice from the row, only for invoices that still need a look', async () => {
+    const user = userEvent.setup();
+    listSupplierInvoices.mockResolvedValue({
+      results: [ROW, { ...ROW, id: 6, invoice_number: 'INV-200', status: 'reviewed' }],
+      count: 2,
+    });
+    renderWithProviders(<SupplierInvoices />);
+    const button = await screen.findByRole('button', { name: 'Review invoice INV-100' });
+    expect(screen.queryByRole('button', { name: 'Review invoice INV-200' })).not.toBeInTheDocument();
+    await user.click(button);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+});
+
 describe('filters and totals', () => {
   const TOTALS = {
     totals: [

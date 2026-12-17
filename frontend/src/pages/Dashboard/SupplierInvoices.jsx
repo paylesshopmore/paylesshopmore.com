@@ -82,6 +82,22 @@ function InvoiceRows({ rows, onOpen, d, selected, onToggle }) {
       </td>
       <td>
         <StatusBadge tone={TONES[row.status] ?? 'neutral'}>{d(`status.${row.status}`)}</StatusBadge>
+        {/* A real button for what the whole row already does, so it can be reached with the keyboard too. */}
+        {(row.status === 'needs_review' || row.status === 'failed') && (
+          <div>
+            <button
+              type="button"
+              className={dash.primaryButton}
+              aria-label={d('reviewRow', { name: row.invoice_number || row.supplier_name || row.id })}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen(row.id);
+              }}
+            >
+              {d('review')}
+            </button>
+          </div>
+        )}
         {!row.counts_in_totals && <div className={dash.mutedCell}>{d('notCounted')}</div>}
       </td>
     </tr>
