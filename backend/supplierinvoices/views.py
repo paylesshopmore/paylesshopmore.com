@@ -143,9 +143,11 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
         return invoices.prefetch_related("adjustments")
 
     def list(self, request):
+        services.recover_interrupted()
         return Response([reports.row(invoice) for invoice in self.get_queryset()])
 
     def retrieve(self, request, pk=None):
+        services.recover_interrupted()
         invoice = get_object_or_404(self.get_queryset(), pk=pk)
         return Response(serializers.staff_detail(invoice, request.user))
 
@@ -239,7 +241,13 @@ class StaffSupplierInvoiceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
 
     @action(detail=True, methods=["post"])
     def reread(self, request, pk=None):
-        return _answer(lambda: self._detail(services.request_read(int(pk), request.user)))
+        # 202 Accepted: the reading happens in the background; the page looks again for the result.
+        def accepted():
+            response = self._detail(services.request_read(int(pk), request.user))
+            response.status_code = status.HTTP_202_ACCEPTED
+            return response
+
+        return _answer(accepted)
 
     @action(detail=True, methods=["post"])
     def order(self, request, pk=None):

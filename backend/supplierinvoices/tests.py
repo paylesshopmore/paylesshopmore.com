@@ -1288,10 +1288,19 @@ class BackgroundReadingTests(SimpleTestCase):
         thread.return_value.start.assert_called_once()
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=False, TESTING=False)
-    def test_with_a_worker_it_is_queued(self):
-        with mock.patch("supplierinvoices.tasks.read_supplier_invoice.delay") as delay:
+    def test_with_a_worker_the_request_still_never_waits_for_the_broker(self):
+        # An unreachable Redis can block .delay() for minutes: it runs on a thread, not in the request.
+        with mock.patch("supplierinvoices.services.threading.Thread") as thread:
             services._dispatch(7)
-        delay.assert_called_once_with(7)
+        thread.assert_called_once()
+        thread.return_value.start.assert_called_once()
+
+    @override_settings(CELERY_TASK_ALWAYS_EAGER=False, TESTING=False)
+    def test_the_thread_hands_the_invoice_to_the_worker_without_retrying_the_broker(self):
+        with mock.patch("supplierinvoices.tasks.read_supplier_invoice.apply_async") as queue:
+            with mock.patch("supplierinvoices.services.connection.close"):
+                services._read_on_thread(7)
+        queue.assert_called_once_with(args=(7,), retry=False)
 
     @override_settings(CELERY_TASK_ALWAYS_EAGER=True, TESTING=True)
     def test_in_the_tests_it_still_reads_straight_away(self):
@@ -1433,11 +1442,44 @@ class ReadingReliabilityTests(InvoiceCase):
         with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)):
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/", {}, format="json")
-        self.assertEqual(response.status_code, 200, response.data)
+        # 202: accepted, the reading happens in the background.
+        self.assertEqual(response.status_code, 202, response.data)
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, SupplierInvoice.Status.NEEDS_REVIEW)
         self.assertEqual(invoice.supplier_name, "Acme BV")
         self.assertIn("read", event_actions(invoice))
+
+    def test_an_interrupted_reading_is_marked_failed_when_the_list_or_invoice_is_opened(self):
+        # A killed process cannot run any handler: the next page load gives the invoice its answer.
+        invoice = self.stuck(minutes=20)
+        recent = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        SupplierInvoice.objects.filter(pk=recent.pk).update(status=SupplierInvoice.Status.READING)
+        self.client.force_authenticate(self.office)
+        response = self.client.get(f"/api/staff/supplier-invoices/{invoice.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "failed")
+        self.assertIn("interrupted", response.data["last_error"])
+        failures = event_actions(invoice).count("read_failed")
+        self.assertEqual(event_actions(invoice)[-1], "read_failed")
+        # One that started a minute ago is left alone, and Read again works on the failed one.
+        recent.refresh_from_db()
+        self.assertEqual(recent.status, SupplierInvoice.Status.READING)
+        self.client.get("/api/staff/supplier-invoices/")
+        self.assertEqual(event_actions(invoice).count("read_failed"), failures)  # not recorded twice
+        with self.captureOnCommitCallbacks(execute=True):
+            with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)):
+                again = self.client.post(f"/api/staff/supplier-invoices/{invoice.pk}/reread/", {}, format="json")
+        self.assertEqual(again.status_code, 202)
+
+    def test_two_readings_of_one_invoice_never_run_at_once(self):
+        invoice = self.upload(text_pdf(INVOICE_LINES), error=ExtractionError("down", retryable=False))
+        SupplierInvoice.objects.filter(pk=invoice.pk).update(status=SupplierInvoice.Status.QUEUED, read_attempts=0)
+        with mock.patch.object(extraction, "read_invoice", return_value=(answer(), INFO)) as ai_call:
+            first = services.read(invoice.pk, requested_by=self.office)
+            # The second one finds it already read/claimed and does not call the AI again.
+            second = services.read(invoice.pk, requested_by=self.office)
+        self.assertEqual((first, second), ("done", "skipped"))
+        self.assertEqual(ai_call.call_count, 1)
 
     def test_read_again_is_refused_while_a_reading_is_really_going_on(self):
         invoice = self.stuck(minutes=1)

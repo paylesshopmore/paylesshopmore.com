@@ -29,12 +29,13 @@ import hashlib
 import logging
 import re
 import threading
+import time
 from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -298,15 +299,18 @@ def _dispatch(invoice_id, actor_id=None):
     """
     args = (invoice_id, actor_id) if actor_id else (invoice_id,)
     try:
-        if settings.CELERY_TASK_ALWAYS_EAGER and not getattr(settings, "TESTING", False):
-            threading.Thread(
-                target=_read_on_thread, args=args, name=f"supplier-invoice-{invoice_id}", daemon=True
-            ).start()
-        else:
+        if getattr(settings, "TESTING", False):
             from .tasks import read_supplier_invoice
 
             read_supplier_invoice.delay(*args)
-    except Exception:  # noqa: BLE001 - it stays "queued" and can be read again
+        else:
+            # Always on a thread of its own, also when there IS a broker: talking to
+            # an unreachable Redis can block for a long time, and the request that
+            # pressed "Read again" must never wait for that.
+            threading.Thread(
+                target=_read_on_thread, args=args, name=f"supplier-invoice-{invoice_id}", daemon=True
+            ).start()
+    except Exception:  # noqa: BLE001 - it stays "queued" and the sweep below reports it
         logger.exception("Supplier invoice %s could not be queued.", invoice_id)
 
 
@@ -315,7 +319,10 @@ def _read_on_thread(*args):
     from .tasks import read_supplier_invoice
 
     try:
-        read_supplier_invoice.apply(args=args)
+        if settings.CELERY_TASK_ALWAYS_EAGER:
+            read_supplier_invoice.apply(args=args)  # no worker: read right here, on this thread
+        else:
+            read_supplier_invoice.apply_async(args=args, retry=False)  # a worker reads it
     except Exception:  # noqa: BLE001 - nobody is waiting for this; the log is the only place to say so
         logger.exception("Supplier invoice %s could not be read in the background.", args[0])
     finally:
@@ -388,13 +395,20 @@ def read(invoice_id, requested_by=None):
     attempts = invoice.read_attempts
     record(invoice, Action.READ_STARTED, requested_by, reason=f"Attempt {attempts} of {MAX_AUTOMATIC_ATTEMPTS}")
 
+    clock = time.monotonic()
+    timings = {}
     try:
         with invoice.file.open("rb") as handle:
             data = handle.read()
+        timings["file"] = time.monotonic() - clock
         page_texts, page_count = extraction.look_at_pdf(data)
+        timings["pdf"] = time.monotonic() - clock - timings["file"]
+        ai_started = time.monotonic()
         raw, info = extraction.read_invoice(data, page_texts)
+        timings["ai"] = time.monotonic() - ai_started
         values = extraction.normalise(raw, page_count)
-    except Exception as error:  # noqa: BLE001 - whatever went wrong, never leave it on "Being read"
+    except Exception as error:
+        logger.warning("Supplier invoice %s failed after %s.", invoice_id, _timings_text(timings, clock))  # noqa: BLE001 - whatever went wrong, never leave it on "Being read"
         return _reading_failed(invoice, error, attempts)
 
     ocr_text = values.pop("ocr_text")
@@ -427,7 +441,43 @@ def read(invoice_id, requested_by=None):
             _sync_job(invoice)
     except Exception as error:  # noqa: BLE001 - saving went wrong: the transaction is rolled back, say so
         return _reading_failed(SupplierInvoice.objects.get(pk=invoice_id), error, attempts)
+    # Only durations and the id: never a piece of the invoice.
+    logger.info("Supplier invoice %s read: %s.", invoice_id, _timings_text(timings, clock))
     return "done"
+
+
+def _timings_text(timings, started):
+    parts = [f"{name} {seconds:.1f}s" for name, seconds in timings.items()]
+    parts.append(f"total {time.monotonic() - started:.1f}s")
+    return ", ".join(parts)
+
+
+INTERRUPTED_READ_ERROR = (
+    "The reading was interrupted (the server restarted or ran out of time). Press Read again."
+)
+
+
+def recover_interrupted():
+    """Give up on readings whose process was killed. Returns how many.
+
+    A killed process (gunicorn timeout, out of memory, a deploy) cannot run any
+    exception handler, so its invoice would say "Being read" for ever. Anything
+    still on "Being read" after READING_STALE_AFTER is set to "Reading failed"
+    with a clear reason; "Read again" then works as usual. Nothing is read here
+    and no value is touched. Called whenever the list or one invoice is opened.
+    """
+    cutoff = timezone.now() - READING_STALE_AFTER
+    stuck = list(SupplierInvoice.objects.filter(status=Status.READING, updated_at__lt=cutoff).values_list("pk", flat=True))
+    recovered = 0
+    for pk in stuck:
+        # Conditional, so a reading that finishes right now is not overwritten.
+        changed = SupplierInvoice.objects.filter(pk=pk, status=Status.READING, updated_at__lt=cutoff).update(
+            status=Status.FAILED, last_error=INTERRUPTED_READ_ERROR, updated_at=timezone.now()
+        )
+        if changed:
+            record(SupplierInvoice.objects.get(pk=pk), Action.READ_FAILED, reason=INTERRUPTED_READ_ERROR)
+            recovered += 1
+    return recovered
 
 
 # What staff see when the reason is not one of ours. The technical error goes to the server log only.
@@ -489,7 +539,14 @@ def _sync_job(invoice):
 def request_read(invoice_id, actor):
     """ "Read again": overwrite the fields with a fresh reading. Refused once VAT is confirmed."""
     with transaction.atomic():
-        invoice = _lock(invoice_id)
+        if connection.vendor == "postgresql":
+            # Never wait for a stuck lock: answer "busy" instead of hanging the request.
+            with connection.cursor() as cursor:
+                cursor.execute("SET LOCAL lock_timeout = '5s'")
+        try:
+            invoice = _lock(invoice_id)
+        except OperationalError as error:
+            raise ReviewError("The invoice is busy. Try again in a moment.") from error
         if invoice.vat_confirmed:
             raise ReviewError("The recoverable VAT is already confirmed. Withdraw the confirmation first.")
         abandoned = (
